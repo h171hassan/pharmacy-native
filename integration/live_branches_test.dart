@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/local_db.dart';
 import 'package:pharmacy_native/data/catalog_sync.dart';
+import 'package:pharmacy_native/data/pricing_math.dart';
 import 'package:pharmacy_native/data/product_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
 
@@ -74,7 +75,7 @@ void main() {
 
   tearDownAll(() async => db.close());
 
-  test('١) دخول المدير + سحب البيانات + بيع على الفرع 1003 بينقص المخزون', () async {
+  test('١) دخول المدير + سحب البيانات + بيع على الفرع 1003 بينقص المخزون', timeout: const Timeout(Duration(minutes: 3)), () async {
     final report = await CatalogSync(api: api, db: db).pullAll();
     final localCount = (await db.query('products')).length;
     final stock1003 = await _stockByProduct(api, 1003);
@@ -102,6 +103,19 @@ void main() {
     final priceStrip = branchPrice.isEmpty ? _num(p['price_strip']) : _num(branchPrice['price_strip']);
     final perBox = (p['strips_per_box'] as num?)?.toInt() ?? 1;
 
+    final offers = ((boot['offers'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((o) => Offer.fromApi(Map<String, dynamic>.from(o)))
+        .toList();
+    final settingsMap = (boot['settings'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final totals = computeTotals(
+      [PricingLine(productId: productId, category: '${p['category']}', unitPrice: priceStrip, qty: 1)],
+      offers: offers,
+      taxRate: _num(settingsMap['tax_rate']),
+      taxIncluded: '${settingsMap['tax_included']}' == '1',
+      roundingStep: _num(settingsMap['price_rounding']),
+    );
+
     final sale = await api.raw('POST', '/api/checkout', body: {
       'client_uuid': 'branch-test-${DateTime.now().millisecondsSinceEpoch}',
       'branch_id': 1003,
@@ -114,7 +128,7 @@ void main() {
           'strips_per_box': perBox,
         },
       ],
-      'paid_cash': priceStrip,
+      'paid_cash': totals.total,
       'paid_card': 0,
       'paid_wallet': 0,
       'discount': 0,
@@ -126,7 +140,7 @@ void main() {
     expect(after, before - 1, reason: 'المخزون لازم ينقص ١ في الفرع 1003');
   });
 
-  test('٢) تحويل كامل 1003 → 1004 والتشغيلة بتوصل بنفس الرقم والصلاحية', () async {
+  test('٢) تحويل كامل 1003 → 1004 والتشغيلة بتوصل بنفس الرقم والصلاحية', timeout: const Timeout(Duration(minutes: 3)), () async {
     final stock1003 = await _stockByProduct(api, 1003);
     final source = stock1003.entries.where((e) => e.value >= 3).toList()..sort((a, b) => b.value.compareTo(a.value));
     expect(source, isNotEmpty);
@@ -167,13 +181,13 @@ void main() {
     expect(arrived, isNotEmpty, reason: 'التشغيلة لازم توصل 1004 بنفس الرقم والصلاحية');
   });
 
-  test('٣) كاشير 1004 بيدخل ويشوف فرعه وباع عليه والأرصدة اتغيرت', () async {
+  test('٣) كاشير 1004 بيدخل ويشوف فرعه وباع عليه والأرصدة اتغيرت', timeout: const Timeout(Duration(minutes: 3)), () async {
     if (_cashierEmail.isEmpty) {
       // ignore: avoid_print
       print('CASHIER: مفيش بيانات كاشير — متخطى');
       return;
     }
-    final cashier = ApiClient(baseUrl: _base, tenantSlug: _tenant, deviceId: '$_device-cashier2');
+    final cashier = ApiClient(baseUrl: _base, tenantSlug: _tenant, deviceId: _device);
     await cashier.loginPassword(email: _cashierEmail, password: _cashierPassword);
     final boot = await cashier.bootstrap();
     final user = (boot['user'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -201,6 +215,19 @@ void main() {
         );
     final price = bp.isEmpty ? _num(p['price_strip']) : _num(bp['price_strip']);
 
+    final offers2 = ((boot2['offers'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((o) => Offer.fromApi(Map<String, dynamic>.from(o)))
+        .toList();
+    final settings2 = (boot2['settings'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final totals2 = computeTotals(
+      [PricingLine(productId: productId, category: '${p['category']}', unitPrice: price, qty: 1)],
+      offers: offers2,
+      taxRate: _num(settings2['tax_rate']),
+      taxIncluded: '${settings2['tax_included']}' == '1',
+      roundingStep: _num(settings2['price_rounding']),
+    );
+
     final sale = await cashier.raw('POST', '/api/checkout', body: {
       'client_uuid': 'branch2-test-${DateTime.now().millisecondsSinceEpoch}',
       'branch_id': 1004,
@@ -213,7 +240,7 @@ void main() {
           'strips_per_box': (p['strips_per_box'] as num?)?.toInt() ?? 1,
         },
       ],
-      'paid_cash': price,
+      'paid_cash': totals2.total,
       'paid_card': 0,
       'paid_wallet': 0,
       'discount': 0,
@@ -228,7 +255,7 @@ void main() {
     await cashier.logout();
   });
 
-  test('٤) تقرير لكل فرع + التطبيق بيعرض مخزون الفرعين', () async {
+  test('٤) تقرير لكل فرع + التطبيق بيعرض مخزون الفرعين', timeout: const Timeout(Duration(minutes: 3)), () async {
     final today = DateTime.now();
     final from = '${today.year}-${today.month.toString().padLeft(2, '0')}-01';
     final to = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
@@ -240,10 +267,21 @@ void main() {
     try {
       b1 = await api.raw('GET', '/api/reports?from=$from&to=$to&branch_id=1003');
     } catch (_) {}
+    Map<String, dynamic>? b2;
+    try {
+      b2 = await api.raw('GET', '/api/reports?from=$from&to=$to&branch_id=1004');
+    } catch (_) {}
+    final allCount = (all['summary']?['n'] as num?)?.toInt() ?? 0;
+    final b1Count = (b1?['summary']?['n'] as num?)?.toInt() ?? -1;
+    final b2Count = (b2?['summary']?['n'] as num?)?.toInt() ?? -1;
     // ignore: avoid_print
-    print('REPORTS: all invoices=${all['summary']?['n']} total=${all['summary']?['total']} '
-        'branch1003=${b1 == null ? "مش مدعوم" : b1['summary']?['n']}');
+    print('REPORTS: all=$allCount branch1003=$b1Count branch1004=$b2Count '
+        'totals: all=${all['summary']?['total']} b1003=${b1?['summary']?['total']} b1004=${b2?['summary']?['total']}');
+    expect(b1Count, greaterThan(0), reason: 'تقرير الفرع 1003 لازم يرجع فواتير');
+    expect(b2Count, greaterThan(0), reason: 'تقرير الفرع 1004 لازم يرجع فاتورة الكاشير');
+    expect(b1Count + b2Count, allCount, reason: 'مجموع الفرعين = تقرير كل الفروع');
 
+    await CatalogSync(api: api, db: db).pullAll();
     final repo = ProductRepository(db: db);
     final rows = await repo.list();
     // ignore: avoid_print

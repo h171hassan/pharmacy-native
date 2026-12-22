@@ -6,6 +6,9 @@ import '../../data/cart_math.dart';
 import '../../data/product_repository.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt.dart';
+import '../../data/api_client.dart';
+import '../../data/party_models.dart';
+import '../../data/party_repository.dart';
 import '../../data/pricing_math.dart';
 import '../../data/pricing_repository.dart';
 import '../../data/sale_repository.dart';
@@ -45,6 +48,7 @@ class _PosScreenState extends State<PosScreen> {
   Map<int, ({double box, double strip})> _branchPrices = const {};
   List<Offer> _offers = const [];
   PricingSettings _pricing = const PricingSettings();
+  List<Customer> _customers = const [];
 
   @override
   void initState() {
@@ -52,6 +56,7 @@ class _PosScreenState extends State<PosScreen> {
     _loadHeld();
     _loadBranchPrices();
     _loadPricing();
+    _loadCustomers();
   }
 
   /// أسعار الفرع الحالي — السيرفر بيرفض أي سعر غير سعر الفرع.
@@ -60,6 +65,23 @@ class _PosScreenState extends State<PosScreen> {
     if (!mounted) return;
     setState(() => _branchPrices = prices);
   }
+
+  Future<void> _loadCustomers() async {
+    final customers = await PartyRepository().customers();
+    if (!mounted) return;
+    setState(() => _customers = customers);
+  }
+
+  /// سطور السلة بشكل يصلح لحساب التسعير.
+  List<PricingLine> get _pricingLines => [
+        for (final line in _cart.lines)
+          PricingLine(
+            productId: line.productId,
+            category: '',
+            unitPrice: line.unitPrice,
+            qty: line.strips.toDouble(),
+          ),
+      ];
 
   /// العروض وإعدادات الضريبة/التقريب — السيرفر بيحسب الإجمالي بيها.
   Future<void> _loadPricing() async {
@@ -75,15 +97,7 @@ class _PosScreenState extends State<PosScreen> {
 
   /// إجمالي السلة بنفس معادلة السيرفر (عروض + ضريبة + تقريب).
   CartTotals get _totals => computeTotals(
-        [
-          for (final line in _cart.lines)
-            PricingLine(
-              productId: line.productId,
-              category: '',
-              unitPrice: line.unitPrice,
-              qty: line.strips.toDouble(),
-            ),
-        ],
+        _pricingLines,
         offers: _offers,
         manualDiscount: _cart.invoiceDiscount + _cart.linesDiscount,
         taxRate: _pricing.taxRate,
@@ -151,7 +165,13 @@ class _PosScreenState extends State<PosScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _CheckoutSheet(cart: _cart, totals: _totals),
+      builder: (_) => _CheckoutSheet(
+        cart: _cart,
+        lines: _pricingLines,
+        offers: _offers,
+        pricing: _pricing,
+        customers: _customers,
+      ),
     );
     if (result == null) return;
 
@@ -163,6 +183,9 @@ class _PosScreenState extends State<PosScreen> {
         totalOverride: result.total,
         userName: widget.userName,
         branchId: widget.branchId,
+        customerId: result.customerId,
+        couponCode: result.couponCode,
+        loyaltyPoints: result.loyaltyPoints,
       );
       if (!mounted) return;
       setState(() => _cart = const Cart());
@@ -515,7 +538,7 @@ class _PosScreenState extends State<PosScreen> {
             children: [
               Text('${_cart.itemCount} صنف · ${_cart.stripsCount} شريط',
                   style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
-              Text('${_cart.total.toStringAsFixed(2)} ج.م',
+              Text('${_totals.total.toStringAsFixed(2)} ج.م',
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
             ],
@@ -538,20 +561,39 @@ class _PosScreenState extends State<PosScreen> {
 }
 
 class _CheckoutResult {
-  const _CheckoutResult({required this.method, required this.paid, required this.total});
+  const _CheckoutResult({
+    required this.method,
+    required this.paid,
+    required this.total,
+    this.customerId,
+    this.couponCode = '',
+    this.loyaltyPoints = 0,
+  });
 
   final String method;
   final double paid;
 
   /// الإجمالي المحسوب (نفس إجمالي السيرفر) — هو اللي بيتبعت في الفاتورة.
   final double total;
+  final int? customerId;
+  final String couponCode;
+  final int loyaltyPoints;
 }
 
 class _CheckoutSheet extends StatefulWidget {
-  const _CheckoutSheet({required this.cart, required this.totals});
+  const _CheckoutSheet({
+    required this.cart,
+    required this.lines,
+    required this.offers,
+    required this.pricing,
+    required this.customers,
+  });
 
   final Cart cart;
-  final CartTotals totals;
+  final List<PricingLine> lines;
+  final List<Offer> offers;
+  final PricingSettings pricing;
+  final List<Customer> customers;
 
   @override
   State<_CheckoutSheet> createState() => _CheckoutSheetState();
@@ -560,24 +602,103 @@ class _CheckoutSheet extends StatefulWidget {
 class _CheckoutSheetState extends State<_CheckoutSheet> {
   String _method = 'cash';
   final _paid = TextEditingController();
+  final _coupon = TextEditingController();
+  final _points = TextEditingController();
+  int? _customerId;
+  double _couponDiscount = 0;
+  String? _couponError;
+  bool _checkingCoupon = false;
 
   @override
   void initState() {
     super.initState();
-    _paid.text = widget.totals.total.toStringAsFixed(2);
+    _syncPaidToTotal();
+  }
+
+  void _syncPaidToTotal() {
+    _paid.text = _totals.total.toStringAsFixed(2);
   }
 
   @override
   void dispose() {
     _paid.dispose();
+    _coupon.dispose();
+    _points.dispose();
     super.dispose();
   }
 
+  Customer? get _customer {
+    final id = _customerId;
+    if (id == null) return null;
+    for (final c in widget.customers) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  int get _pointsToUse {
+    final entered = int.tryParse(_points.text.trim()) ?? 0;
+    final available = _customer?.loyaltyPoints ?? 0;
+    return entered <= 0 ? 0 : (entered > available ? available : entered);
+  }
+
+  double get _loyaltyDiscount => _pointsToUse * 0.5;
+
+  /// الإجمالي الحالي بنفس معادلة السيرفر (عروض + خصم يدوي + كوبون + نقاط + ضريبة + تقريب).
+  CartTotals get _totals => computeTotals(
+        widget.lines,
+        offers: widget.offers,
+        manualDiscount: widget.cart.invoiceDiscount + widget.cart.linesDiscount,
+        couponDiscount: _couponDiscount,
+        loyaltyDiscount: _loyaltyDiscount,
+        taxRate: widget.pricing.taxRate,
+        taxIncluded: widget.pricing.taxIncluded,
+        roundingStep: widget.pricing.roundingStep,
+      );
+
   double get _paidValue => double.tryParse(_paid.text.trim()) ?? 0;
+
+  /// كود الخصم بيتحقق من السيرفر (زي الموقع) وبيرجع قيمة الخصم.
+  Future<void> _previewCoupon() async {
+    final code = _coupon.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _couponDiscount = 0;
+        _couponError = null;
+      });
+      return;
+    }
+    setState(() {
+      _checkingCoupon = true;
+      _couponError = null;
+    });
+    try {
+      final api = await ApiClient.fromSettings();
+      final res = await api.raw('POST', '/api/coupon/preview', body: {
+        'code': code,
+        'subtotal': computeTotals(widget.lines, offers: widget.offers).subtotal,
+      });
+      if (!mounted) return;
+      setState(() {
+        _couponDiscount = (res['discount'] as num?)?.toDouble() ?? 0;
+        _checkingCoupon = false;
+      });
+      _syncPaidToTotal();
+    } catch (e) {
+      if (!mounted) return;
+      final text = e.toString().replaceFirst('Exception: ', '');
+      setState(() {
+        _couponDiscount = 0;
+        _couponError = text;
+        _checkingCoupon = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final payment = CheckoutMath.settle(widget.totals.total, _paidValue);
+    final totals = _totals;
+    final payment = CheckoutMath.settle(totals.total, _paidValue);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -598,23 +719,86 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 decoration: BoxDecoration(color: PharmColors.line, borderRadius: BorderRadius.circular(4)),
               ),
             ),
-            Text('الإجمالي ${widget.totals.total.toStringAsFixed(2)} ج.م',
+            Text('الإجمالي ${totals.total.toStringAsFixed(2)} ج.م',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            if (widget.totals.discountTotal > 0 || widget.totals.taxAmount > 0) ...[
+            if (totals.discountApplied > 0 || totals.taxAmount > 0) ...[
               const SizedBox(height: 6),
               Text(
                 [
-                  'مجموع ${widget.totals.subtotal.toStringAsFixed(2)}',
-                  if (widget.totals.offerDiscount > 0)
-                    'خصم عروض −${widget.totals.offerDiscount.toStringAsFixed(2)}',
-                  if (widget.totals.manualDiscount > 0)
-                    'خصم يدوي −${widget.totals.manualDiscount.toStringAsFixed(2)}',
-                  if (widget.totals.taxAmount > 0) 'ضريبة ${widget.totals.taxAmount.toStringAsFixed(2)}',
+                  'مجموع ${totals.subtotal.toStringAsFixed(2)}',
+                  if (totals.offerDiscount > 0) 'خصم عروض −${totals.offerDiscount.toStringAsFixed(2)}',
+                  if (totals.manualDiscount > 0) 'خصم يدوي −${totals.manualDiscount.toStringAsFixed(2)}',
+                  if (totals.couponDiscount > 0) 'كود خصم −${totals.couponDiscount.toStringAsFixed(2)}',
+                  if (totals.loyaltyDiscount > 0) 'نقاط ولاء −${totals.loyaltyDiscount.toStringAsFixed(2)}',
+                  if (totals.taxAmount > 0) 'ضريبة ${totals.taxAmount.toStringAsFixed(2)}',
+                  if (totals.roundingAmount != 0)
+                    'تقريب ${totals.roundingAmount > 0 ? '+' : ''}${totals.roundingAmount.toStringAsFixed(2)}',
                 ].join(' · '),
                 style: const TextStyle(fontSize: 12, color: PharmColors.muted),
               ),
             ],
             const SizedBox(height: 14),
+            if (widget.customers.isNotEmpty) ...[
+              DropdownButtonFormField<int?>(
+                initialValue: _customerId,
+                decoration: const InputDecoration(labelText: 'العميل (للآجل ونقاط الولاء)', isDense: true),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('بدون عميل')),
+                  for (final c in widget.customers)
+                    DropdownMenuItem<int?>(
+                      value: c.id,
+                      child: Text('${c.name}${c.loyaltyPoints > 0 ? " · ${c.loyaltyPoints} نقطة" : ""}',
+                          style: const TextStyle(fontSize: 13)),
+                    ),
+                ],
+                onChanged: (v) => setState(() {
+                  _customerId = v;
+                  _points.clear();
+                }),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _coupon,
+                      decoration: InputDecoration(
+                        labelText: 'كود خصم',
+                        isDense: true,
+                        errorText: _couponError,
+                        suffixIcon: _checkingCoupon
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : IconButton(
+                                icon: const Icon(Icons.check_circle_outline, size: 18),
+                                onPressed: _previewCoupon,
+                                tooltip: 'تحقق من الكود',
+                              ),
+                      ),
+                      onSubmitted: (_) => _previewCoupon(),
+                    ),
+                  ),
+                  if (_customer != null && _customer!.loyaltyPoints > 0) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 120,
+                      child: TextField(
+                        controller: _points,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'نقاط (${_customer!.loyaltyPoints})',
+                          isDense: true,
+                        ),
+                        onChanged: (_) {
+                          setState(() {});
+                          _syncPaidToTotal();
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 for (final m in const [
@@ -679,7 +863,14 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               icon: Icons.check_rounded,
               onPressed: () => Navigator.pop(
                 context,
-                _CheckoutResult(method: _method, paid: _paidValue, total: widget.totals.total),
+                _CheckoutResult(
+                  method: _method,
+                  paid: _paidValue,
+                  total: _totals.total,
+                  customerId: _customerId,
+                  couponCode: _coupon.text.trim(),
+                  loyaltyPoints: _pointsToUse,
+                ),
               ),
             ),
           ],

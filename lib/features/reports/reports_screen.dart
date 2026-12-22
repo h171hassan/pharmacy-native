@@ -9,10 +9,14 @@ import 'stocktake_view.dart';
 
 /// المرحلة ٩: التقارير والجرد.
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key, this.reports, this.stocktake});
+  const ReportsScreen({super.key, this.reports, this.stocktake, this.branchId, this.branchName = ''});
 
   final ReportRepository? reports;
   final StocktakeRepository? stocktake;
+
+  /// فرع الموظف الحالي — التقرير بيتفلتر بيه افتراضيًا.
+  final int? branchId;
+  final String branchName;
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -28,6 +32,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   late String _to = _presets.last.to;
 
   ReportData? _data;
+  late bool _allBranches = widget.branchId == null;
   bool _loading = true;
   bool _stale = false;
   String? _error;
@@ -50,7 +55,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       _error = null;
     });
     try {
-      final data = await _repo.fetch(from: _from, to: _to);
+      final data = await _repo.fetch(from: _from, to: _to, branchId: _allBranches ? null : widget.branchId);
       if (!mounted) return;
       setState(() {
         _data = data;
@@ -58,7 +63,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         _loading = false;
       });
     } catch (e) {
-      final cached = await _repo.cached(from: _from, to: _to);
+      final cached = await _repo.cached(from: _from, to: _to, branchId: _allBranches ? null : widget.branchId);
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -137,6 +142,15 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       spacing: 8,
       runSpacing: 8,
       children: [
+        if (widget.branchId != null)
+          FilterChip(
+            label: Text(_allBranches ? 'كل الفروع' : (widget.branchName.isEmpty ? 'فرعي' : widget.branchName)),
+            selected: !_allBranches,
+            onSelected: (_) {
+              setState(() => _allBranches = !_allBranches);
+              _load();
+            },
+          ),
         for (final p in _presets)
           ChoiceChip(
             label: Text(p.label),

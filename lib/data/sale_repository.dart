@@ -47,6 +47,9 @@ class SaleRepository {
     int? branchId,
     DateTime? now,
     double? totalOverride,
+    int? customerId,
+    String couponCode = '',
+    int loyaltyPoints = 0,
   }) async {
     final db = await _db;
     final when = now ?? DateTime.now();
@@ -122,7 +125,7 @@ class SaleRepository {
         'payload': jsonEncode({
           'client_uuid': clientUuid,
           'branch_id': branchId,
-          'customer_id': null,
+          'customer_id': customerId,
           'discount': cart.linesDiscount + cart.invoiceDiscount,
           'offline_cashier_email': userName,
           // السيرفر بيرفض الفاتورة لو مجموع المدفوع مش مساوي للإجمالي،
@@ -133,8 +136,8 @@ class SaleRepository {
           'paid_credit': 0,
           'paid_insurance': 0,
           'insurance_company_id': null,
-          'coupon_code': '',
-          'loyalty_points': 0,
+          'coupon_code': couponCode,
+          'loyalty_points': loyaltyPoints,
           'items': [
             for (final l in cart.lines)
               {

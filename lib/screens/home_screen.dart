@@ -354,7 +354,13 @@ class HomeScreen extends StatelessWidget {
         }
         if (m.phase == 9) {
           Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => const ReportsScreen(),
+            builder: (_) => ReportsScreen(
+              branchId: user.branchId,
+              branchName: user.branchList
+                  .where((b) => b.id == user.branchId)
+                  .map((b) => b.name)
+                  .join(),
+            ),
           ));
           return;
         }
