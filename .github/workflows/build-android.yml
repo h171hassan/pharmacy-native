@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '1.10.0'
+  VERSION_NAME_OVERRIDE: '1.11.0'
 
 on:
   workflow_dispatch:
@@ -150,13 +150,13 @@ jobs:
         run: flutter test --exclude-tags golden
 
       - name: Build release APK
-        run: flutter build apk --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+        run: flutter build apk --release --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
 
       - name: Build split APKs (per ABI)
-        run: flutter build apk --release --split-per-abi --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+        run: flutter build apk --release --split-per-abi --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
 
       - name: Build release AAB
-        run: flutter build appbundle --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+        run: flutter build appbundle --release --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
 
       - name: Show outputs
         run: |

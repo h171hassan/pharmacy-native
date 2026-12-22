@@ -21,7 +21,7 @@ jobs:
         run: flutter analyze || true
       - name: flutter test (golden excluded; any real failure fails the build)
         run: flutter test --exclude-tags golden
-      - run: flutter build windows --release
+      - run: flutter build windows --release --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev
 
       - name: تحضير شهادة التوقيع (self-signed) من الـSecrets
         shell: pwsh
