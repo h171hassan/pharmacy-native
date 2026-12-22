@@ -54,6 +54,9 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
+      - name: Build split APKs (per ABI)
+        run: flutter build apk --release --split-per-abi
+
       - name: Build release AAB
         run: flutter build appbundle --release
 
@@ -67,6 +70,13 @@ jobs:
         with:
           name: pharmacy-native-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload split APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-native-apk-split
+          path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
 
       - name: Upload AAB
