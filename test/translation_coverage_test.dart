@@ -17,6 +17,9 @@ Set<String> _dictionaryKeys() {
 
 bool _hasArabic(String text) => RegExp(r'[\u0600-\u06FF]').hasMatch(text);
 
+/// مسار موحّد بشرطة عادية — عشان الاختبار يشتغل على ويندوز وأندرويد/لينكس.
+String _posix(String path) => path.replaceAll(r'\', '/');
+
 void main() {
   test('كل نص عربي في الواجهة ملفوف بـtr/trf وله ترجمة', () {
     final dictionary = _dictionaryKeys();
@@ -25,7 +28,8 @@ void main() {
 
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
-      if (entity.path.endsWith('strings_en.dart')) continue;
+      final path = _posix(entity.path);
+      if (path.endsWith('strings_en.dart')) continue;
       final source = entity.readAsStringSync();
 
       // 1) نصوص عربية جوه tr('...') / trf('...')
@@ -34,7 +38,7 @@ void main() {
         if (!_hasArabic(key)) continue;
         if (!dictionary.contains(key)) {
           final line = source.substring(0, match.start).split('\n').length;
-          missing.add('${entity.path}:$line → $key');
+          missing.add('$path:$line → $key');
         }
       }
 
@@ -48,7 +52,7 @@ void main() {
         final wrapped = before.endsWith('tr(') || before.endsWith('trf(');
         if (!wrapped) {
           final line = before.split('\n').length;
-          unwrapped.add('${entity.path}:$line → $text');
+          unwrapped.add('$path:$line → $text');
         }
       }
     }
@@ -68,7 +72,8 @@ void main() {
 
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
-      if (skipped.contains(entity.path)) continue;
+      final path = _posix(entity.path);
+      if (skipped.contains(path)) continue;
       final source = entity.readAsStringSync();
       for (final match in RegExp(r"'((?:[^'\\\n]|\\.)*)'").allMatches(source)) {
         final text = match.group(1)!;
@@ -84,7 +89,7 @@ void main() {
         if (fullLine.contains('i18n-ignore')) continue;
         final tail = before.trimRight();
         if (tail.endsWith('tr(') || tail.endsWith('trf(') || tail.endsWith('t(')) continue;
-        leaks.add('${entity.path}:${before.split('\n').length} → $text');
+        leaks.add('$path:${before.split('\n').length} → $text');
       }
     }
 

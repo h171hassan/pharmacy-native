@@ -29,7 +29,8 @@ import 'package:pharmacy_native/widgets/telegram_link_prompt.dart';
 import 'package:pharmacy_native/screens/activation_screen.dart';
 
 Future<void> _loadFonts() async {
-  final home = Platform.environment['HOME'] ?? '';
+  // HOME على لينكس/ماك، USERPROFILE على ويندوز.
+  final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
   final icons = '$home/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
   for (final entry in {
     'Tajawal': ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf'],
