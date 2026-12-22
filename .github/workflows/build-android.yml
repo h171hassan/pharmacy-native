@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '0.6.1'
+  VERSION_NAME_OVERRIDE: '0.7.0'
 
 on:
   workflow_dispatch:
@@ -45,6 +45,24 @@ jobs:
             printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
           } >> "$f"
           cat "$f"
+
+      - name: Enable compressed native libs (smaller APK)
+        run: |
+          set -e
+          f=android/app/build.gradle.kts
+          if ! grep -q 'useLegacyPackaging' "$f"; then
+            python3 - "$f" <<'PYEOF'
+          import sys
+          p=sys.argv[1]
+          s=open(p).read()
+          idx=s.index('android {')
+          end=idx+len('android {')
+          ins='\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n'
+          open(p,'w').write(s[:end]+ins+s[end:])
+          print('patched packaging block')
+          PYEOF
+          fi
+          grep -n -A4 'packaging {' "$f" || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

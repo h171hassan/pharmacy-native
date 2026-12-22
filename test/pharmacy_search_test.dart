@@ -41,14 +41,41 @@ void main() {
     });
   });
 
-  test('أقل من ٣ حروف = need_more من غير أي طلب', () {
+  test('البحث بيبدأ من أول حرف (طلب واحد)', () {
     fakeAsync((async) {
       var calls = 0;
       final controller = PharmacySearchController(directory: _dir(onCall: () => calls++));
       PharmacySearchState? last;
-      controller.onChanged('صي', (s) => last = s);
+      controller.onChanged('ص', (s) => last = s);
       async.elapse(const Duration(seconds: 1));
-      expect(calls, 0);
+      expect(calls, 1);
+      expect(last!.status, PharmacySearchStatus.results);
+    });
+  });
+
+  test('حرفين برضه بيبعتوا طلب', () {
+    fakeAsync((async) {
+      var calls = 0;
+      final controller = PharmacySearchController(directory: _dir(onCall: () => calls++));
+      controller.onChanged('صي', (_) {});
+      async.elapse(const Duration(seconds: 1));
+      expect(calls, 1);
+    });
+  });
+
+  test('لو السيرفر رجّع need_more بنعرض رسالته', () {
+    fakeAsync((async) {
+      final dir = PharmacyDirectory(
+        baseUrl: 'https://example.test',
+        httpClient: MockClient((req) async => http.Response.bytes(
+              utf8.encode(jsonEncode({'ok': false, 'need_more': true, 'message': 'اكتب ٣ حروف على الأقل'})),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            )),
+      );
+      PharmacySearchState? last;
+      PharmacySearchController(directory: dir).onChanged('ص', (s) => last = s);
+      async.elapse(const Duration(seconds: 1));
       expect(last!.status, PharmacySearchStatus.needMore);
       expect(last!.message, contains('٣'));
     });

@@ -20,8 +20,9 @@ class InsuranceRepository {
     final db = await _db;
     if (db == null || api == null) return 'المستودع مش جاهز';
     try {
-      final companies = await api!.raw('GET', '/api/insurance');
-      await _upsertCompanies(db, (companies['rows'] as List?) ?? const []);
+      // شركات التأمين بتيجي من bootstrap (مسار /api/insurance مش موجود).
+      final boot = await api!.bootstrap();
+      await _upsertCompanies(db, (boot['insurance'] as List?) ?? const []);
       final claims = await api!.raw('GET', '/api/claims');
       await _upsertClaims(db, (claims['rows'] as List?) ?? const []);
       final chronic = await api!.raw('GET', '/api/chronic_meds');

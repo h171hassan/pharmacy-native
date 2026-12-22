@@ -44,7 +44,8 @@ class PharmacyDirectory {
   final String baseUrl;
   final http.Client _http;
 
-  static const int minQueryLength = 3;
+  /// البحث بيبدأ من أول حرف (قرار المستخدم) — السيرفر لو رجّع need_more بنعرض رسالته.
+  static const int minQueryLength = 1;
 
   Future<PharmacySearchResult> search(String query) async {
     final q = normalizeQuery(query);

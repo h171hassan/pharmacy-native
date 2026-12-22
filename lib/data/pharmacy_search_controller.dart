@@ -57,7 +57,7 @@ class PharmacySearchController {
       _lastQuery = query;
       emit(PharmacySearchState(
         status: PharmacySearchStatus.needMore,
-        message: 'اكتب ٣ حروف على الأقل',
+        message: 'اكتب حرف واحد على الأقل',
         query: query,
       ));
       return;

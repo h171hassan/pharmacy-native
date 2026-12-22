@@ -6,7 +6,26 @@ import 'package:http/testing.dart';
 import 'package:pharmacy_native/data/pharmacy_directory.dart';
 
 void main() {
-  test('does not call the server for queries shorter than 3 chars', () async {
+  test('البحث بيتبعت من أول حرف (طلب واحد)', () async {
+    var calls = 0;
+    final dir = PharmacyDirectory(
+      baseUrl: 'https://example.test',
+      httpClient: MockClient((req) async {
+        calls++;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'ok': true, 'results': [], 'count': 0})),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    final r = await dir.search('ص');
+    expect(calls, 1, reason: 'الطلب بيتبعت من أول حرف');
+    expect(r.items, isEmpty);
+    expect(r.error, isNull);
+  });
+
+  test('نص فاضي مبيتبعتش للسيرفر', () async {
     var calls = 0;
     final dir = PharmacyDirectory(
       baseUrl: 'https://example.test',
@@ -15,8 +34,7 @@ void main() {
         return http.Response('{}', 200);
       }),
     );
-    final r = await dir.search('صي');
-    expect(r.items, isEmpty);
+    await dir.search('   ');
     expect(calls, 0);
   });
 
