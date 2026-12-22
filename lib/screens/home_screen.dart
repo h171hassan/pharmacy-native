@@ -22,6 +22,7 @@ import '../features/reports/reports_screen.dart';
 import '../features/branches/branches_screen.dart';
 import '../features/hr/attendance_card.dart';
 import '../features/accounting/accounting_screen.dart';
+import '../features/settings/audit_log_screen.dart';
 import '../features/hr/payroll_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../data/inventory_repository.dart';
@@ -198,6 +199,16 @@ class HomeScreen extends StatelessWidget {
               _branchesTile(context),
             ],
             if (const {'owner', 'manager'}.contains(user.role)) ...[
+              const SizedBox(height: 10),
+              _ownerTile(
+                context,
+                title: tr('سجل التدقيق'),
+                subtitle: tr('مين عمل إيه وامتى — بحث وفلترة'),
+                icon: Icons.history_rounded,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => AuditLogScreen(role: user.role, api: api),
+                )),
+              ),
               const SizedBox(height: 10),
               _ownerTile(
                 context,

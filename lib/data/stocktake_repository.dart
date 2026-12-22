@@ -93,7 +93,8 @@ class StocktakeRepository {
   /// بيبدأ جلسة جرد جديدة على السيرفر وبيرجّع رقمها.
   Future<int> start() async {
     final api = await _client();
-    final res = await api.raw('POST', '/api/stocktake/start', body: const {});
+    // بدء الجلسة بيلف على كل التشغيلات، فبيدّي وقت أطول من الطلبات العادية.
+    final res = await api.raw('POST', '/api/stocktake/start', body: const {}, timeout: const Duration(seconds: 90));
     final id = _num(res['id']).toInt();
     if (id == 0) throw StateError('السيرفر مرجّعش رقم جلسة الجرد');
     return id;
@@ -101,7 +102,7 @@ class StocktakeRepository {
 
   Future<List<StocktakeLine>> items(int sessionId) async {
     final api = await _client();
-    final res = await api.raw('GET', '/api/stocktake/items?id=$sessionId');
+    final res = await api.raw('GET', '/api/stocktake/items?id=$sessionId', timeout: const Duration(seconds: 90));
     final rows = (res['rows'] as List?) ?? const [];
     final lines = rows
         .whereType<Map>()

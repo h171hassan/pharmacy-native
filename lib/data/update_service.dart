@@ -84,21 +84,26 @@ class UpdateService {
     }
   }
 
-  UpdateInfo? _parse(Map<String, dynamic> res) {
-    final row = res['app'] is Map ? Map<String, dynamic>.from(res['app'] as Map) : res;
-    final version = '${row['version'] ?? ''}'.trim();
-    if (version.isEmpty) return null;
-    final androidUrl = '${row['android_url'] ?? row['apk_url'] ?? row['url'] ?? ''}'.trim();
-    final windowsUrl = '${row['windows_url'] ?? row['url'] ?? ''}'.trim();
-    final url = _os == 'windows' ? windowsUrl : androidUrl;
+  /// شكل الرد من `/api/app/version`:
+  /// `{ok, android:{version, version_code, url, notes, configured}, windows:{...}}`
+  static UpdateInfo? parsePayload(Map<String, dynamic> res, String os) {
+    final key = os == 'windows' ? 'windows' : 'android';
+    final block = res[key] is Map
+        ? Map<String, dynamic>.from(res[key] as Map)
+        : (res['app'] is Map ? Map<String, dynamic>.from(res['app'] as Map) : res);
+    if (block['configured'] == false) return null;
+    final version = '${block['version'] ?? ''}'.trim();
+    if (version.isEmpty || version == 'null') return null;
     return UpdateInfo(
       version: version,
-      build: int.tryParse('${row['build'] ?? row['build_number'] ?? ''}'),
-      url: url,
-      notes: '${row['notes'] ?? ''}'.trim(),
-      mandatory: row['mandatory'] == true || '${row['mandatory']}' == '1',
+      build: int.tryParse('${block['version_code'] ?? block['build'] ?? ''}'),
+      url: '${block['url'] ?? block['apk_url'] ?? ''}'.trim(),
+      notes: '${block['notes'] ?? ''}'.trim(),
+      mandatory: block['mandatory'] == true || '${block['mandatory']}' == '1',
     );
   }
+
+  UpdateInfo? _parse(Map<String, dynamic> res) => parsePayload(res, _os);
 
   Future<String> currentVersion() async {
     final info = await PackageInfo.fromPlatform();

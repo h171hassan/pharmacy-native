@@ -3,6 +3,7 @@ import '../../app/i18n.dart';
 
 import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
+import '../../data/api_client.dart';
 import '../../data/alert_service.dart';
 import '../../data/alerts.dart';
 import '../../data/notifications_bridge.dart';
@@ -25,6 +26,9 @@ class _AlertsBellState extends State<AlertsBell> {
   List<AppAlert> _alerts = const [];
   Set<String> _read = const {};
   bool _loading = true;
+
+  /// إشعارات السيرفر (مفلترة بالفرع هناك) — بتتجاب مع التنبيهات المحلية.
+  List<Map<String, dynamic>> _server = const [];
 
   @override
   void initState() {
@@ -61,6 +65,17 @@ class _AlertsBellState extends State<AlertsBell> {
     final alerts = await service.refresh();
     final store = await AlertStore.load();
     if (!mounted) return;
+    // إشعارات السيرفر — لو الشبكة مقطوعة بنكمل بالتنبيهات المحلية.
+    try {
+      final api = await ApiClient.fromSettings();
+      final res = await api.raw('GET', '/api/notifications');
+      _server = ((res['rows'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      _server = const [];
+    }
     setState(() {
       _alerts = alerts;
       _read = store.read.toSet();
@@ -124,8 +139,21 @@ class _AlertsBellState extends State<AlertsBell> {
     );
   }
 
+  int get _serverUnread =>
+      _server.where((n) => (n['is_read'] as num?)?.toInt() == 0 || (n['is_read_user'] as num?)?.toInt() == 0).length;
+
+  Future<void> _markServerRead(Map<String, dynamic> n) async {
+    try {
+      final api = await ApiClient.fromSettings();
+      await api.raw('POST', '/api/notifications', body: {'id': (n['id'] as num?)?.toInt()});
+      await _refresh();
+    } catch (_) {
+      // أوفلاين — هيفضل غير مقروء.
+    }
+  }
+
   void _show() {
-    final unread = _alerts.where((a) => !_read.contains(a.key)).length;
+    final unread = _alerts.where((a) => !_read.contains(a.key)).length + _serverUnread;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -167,6 +195,53 @@ class _AlertsBellState extends State<AlertsBell> {
                         style: TextStyle(color: PharmColors.muted, fontSize: 13)),
                   ),
                 ),
+              if (_server.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(tr('إشعارات النظام'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                for (final n in _server.take(20))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _markServerRead(n),
+                      child: PharmCard(
+                        padding: const EdgeInsets.all(10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              (n['is_read'] as num?)?.toInt() == 0
+                                  ? Icons.notifications_rounded
+                                  : Icons.notifications_none_rounded,
+                              size: 18,
+                              color: '${n['type']}' == 'danger' ? PharmColors.danger : PharmColors.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${n['title'] ?? ''}',
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: (n['is_read'] as num?)?.toInt() == 0
+                                              ? FontWeight.w700
+                                              : FontWeight.w500)),
+                                  if ('${n['body'] ?? ''}'.isNotEmpty)
+                                    Text('${n['body']}',
+                                        style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                                  Text('${n['created_at'] ?? ''}',
+                                      style: const TextStyle(fontSize: 10, color: PharmColors.muted)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
               for (final alert in _alerts)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

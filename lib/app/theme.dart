@@ -6,7 +6,8 @@ import 'app_prefs.dart';
 class PharmColors {
   static const primary = Color(0xFF0A7C5C);
   static const primaryDark = Color(0xFF075F47);
-  static const accent = Color(0xFF12A37C);
+  // أغمق شوية عشان يبقى مقروء على الأبيض (4.98:1).
+  static const accent = Color(0xFF0C7F60);
   static const mint = Color(0xFFE6F4EF);
   static const mintSoft = Color(0xFFEEF6F3);
   static const bg = Color(0xFFF3F8F6);
@@ -15,7 +16,7 @@ class PharmColors {
   static const muted = Color(0xFF41544C);
   static const line = Color(0xFFCFE2DB);
   static const danger = Color(0xFFC0392B);
-  static const warn = Color(0xFFB7791F);
+  static const warn = Color(0xFF9A6412);
 }
 
 const String kFontFamily = 'Tajawal';

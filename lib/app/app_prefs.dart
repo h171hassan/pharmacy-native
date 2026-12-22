@@ -53,7 +53,7 @@ class PharmPalette {
       id: 'orange',
       nameAr: 'برتقالي دافئ',
       nameEn: 'Warm orange',
-      primary: Color(0xFFC25A00),
+      primary: Color(0xFFB05200),
       primaryDark: Color(0xFF8F4200),
       accent: Color(0xFFE07B1F),
       mint: Color(0xFFFDEFE1),
