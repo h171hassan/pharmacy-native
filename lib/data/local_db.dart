@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 22,
+        version: 23,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -100,6 +100,7 @@ class LocalDb {
           if (from < 20) await _addSalePaymentColumns(db);
           if (from < 21) await _addProductStockColumns(db);
           if (from < 22) await _addReturnRefundMethod(db);
+          if (from < 23) await _addProductOnServerColumn(db);
         },
         ),
       );
@@ -332,6 +333,16 @@ class LocalDb {
     ''');
   }
 
+  /// v23: الصنف موجود في آخر كتالوج سحب من السيرفر؟ (0 = اتشال من السيرفر)
+  /// عشان الأصناف القديمة تختفي من البحث بدل ما تتضاف لفاتورة والسيرفر يرفضها.
+  static Future<void> _addProductOnServerColumn(Database db) async {
+    try {
+      await db.execute('ALTER TABLE products ADD COLUMN on_server INTEGER DEFAULT 1');
+    } catch (_) {
+      // العمود موجود بالفعل.
+    }
+  }
+
   /// v22: طريقة استرداد المرتجع (cash|card|wallet|credit) — بتحدد الدرج والرصيد.
   static Future<void> _addReturnRefundMethod(Database db) async {
     try {
@@ -445,6 +456,7 @@ class LocalDb {
         stock_boxes REAL DEFAULT 0,
         stock_all_strips REAL DEFAULT 0,
         stock_all_boxes REAL DEFAULT 0,
+        on_server INTEGER DEFAULT 1,
         is_active INTEGER DEFAULT 1,
         updated_at TEXT
       )
@@ -868,6 +880,17 @@ class LocalDb {
     try {
       await _put(db, 'last_sync_error', '');
     } catch (_) {}
+  }
+
+  /// حذف عملية واحدة من الطابور (المستخدم قرر يسيبها).
+  static Future<void> deleteOutbox(int id) async {
+    final db = await instance();
+    if (db == null) return;
+    try {
+      await db.delete('outbox', where: 'id = ?', whereArgs: [id]);
+    } catch (_) {
+      // مش موجودة أصلًا — تمام.
+    }
   }
 
   /// عدد العمليات اللي فشلت نهائيًا (محتاجة تدخل من المستخدم).

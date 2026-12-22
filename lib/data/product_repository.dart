@@ -17,8 +17,19 @@ class ProductRow {
   final Product product;
   final List<Batch> batches;
 
-  double get sellable => StockMath.sellableStrips(batches.map((b) => b.toLike()));
-  double get total => StockMath.totalStrips(batches.map((b) => b.toLike()));
+  /// المتاح للبيع: تشغيلات الجهاز، ولو مفيش تشغيلات محلية بناخد رصيد
+  /// السيرفر اللي اتسحب في الكاش (stock_strips) — عشان الكارت ما يقولش
+  /// «مخزون صفر» والسيرفر شايف رصيد.
+  double get sellable {
+    final local = StockMath.sellableStrips(batches.map((b) => b.toLike()));
+    if (local > 0) return local;
+    return product.stockStrips > 0 ? product.stockStrips : 0;
+  }
+  double get total {
+    final local = StockMath.totalStrips(batches.map((b) => b.toLike()));
+    if (local > 0) return local;
+    return product.stockStrips > 0 ? product.stockStrips : 0;
+  }
   StockState get state =>
       StockMath.stateOf(batches.map((b) => b.toLike()), minStrips: product.minStrips);
   List<Batch> get fefo =>
@@ -38,6 +49,25 @@ class ProductRepository {
 
   /// لو موجود، بيستخدمه لبدائل الصنف من السيرفر (نفس المادة الفعالة).
   ApiClient? api;
+
+  /// حالة الصنف بالنسبة لآخر كتالوج اتسحب من السيرفر:
+  /// `on` موجود، `removed` اتشال من السيرفر، `unsynced` لسه ما اترفعش.
+  Future<String> serverState(int productId) async {
+    final db = await _db;
+    if (db == null) return 'on';
+    try {
+      final rows = await db.query('products',
+          columns: ['server_id', 'on_server'], where: 'id = ?', whereArgs: [productId], limit: 1);
+      if (rows.isEmpty) return 'on';
+      final serverId = (rows.first['server_id'] as num?)?.toInt();
+      final onServer = (rows.first['on_server'] as num?)?.toInt() ?? 1;
+      if (onServer == 0) return 'removed';
+      if (serverId == null) return 'unsynced';
+      return 'on';
+    } catch (_) {
+      return 'on';
+    }
+  }
 
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 

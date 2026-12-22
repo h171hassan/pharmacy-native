@@ -103,6 +103,37 @@ const Map<String, String> kEnglishStrings = {
   // ===== التنبيهات =====
   'التنبيهات': 'Alerts',
   'تحديث': 'Refresh',
+  'فاتورة لم تُحفظ': 'Invoice not saved',
+  '{name}: الصنف مش على السيرفر — اعمل تحديث للأصناف':
+      '{name}: this product is not on the server — refresh the products',
+  'الصنف لسه ما اترفعش للسيرفر — الفاتورة هتترفض لو اتبعتت قبل ما الصنف يتزامن.':
+      'This product has not been uploaded to the server yet — the invoice will be rejected if sent before it syncs.',
+  'السيرفر رفض الفاتورة.': 'The server rejected the invoice.',
+  'الفاتورة دي مش محسوبة في الوردية ولا التقارير ولا الدرج، ومش هتتطبع.':
+      'This invoice is not counted in the shift, reports or the drawer, and it will not be printed.',
+  'اتحفظت الفاتورة على السيرفر بعد إعادة المحاولة.': 'The invoice was saved on the server after retrying.',
+  'لسه مرفوضة: {reason}': 'Still rejected: {reason}',
+  'اتشالت الفاتورة المرفوضة.': 'The rejected invoice was deleted.',
+  'احذف البند': 'Delete item',
+  'اتفتح لينك التنزيل في المتصفح — كمّل التنزيل والتثبيت من هناك':
+      'The download link opened in the browser — finish the download and install there',
+  'بيفتح المتصفح…': 'Opening the browser…',
+  'احذف العملية': 'Delete operation',
+  'احذف العملية؟': 'Delete the operation?',
+  'العملية هتتشال من الطابور نهائيًا ومش هتترفع للسيرفر.':
+      'The operation will be removed from the queue for good and will not be uploaded.',
+  'احذف': 'Delete',
+  'مفيش حاجة مستنية مزامنة': 'Nothing is waiting to sync',
+  'متوفر في فرع {branch} — {qty}': 'Available in branch {branch} — {qty}',
+  'المجموع قبل الخصم': 'Subtotal before discount',
+  'اتفتح لينك التنزيل': 'The download link opened',
+  'كود': 'Code',
+  'فرع': 'Branch',
+  'سعر الوحدة': 'Unit price',
+  'الضريبة (داخل السعر)': 'Tax (included)',
+  'علبة': 'Box',
+  'شريط': 'Strip',
+  'قرص': 'Tablet',
   'مفيش تنبيهات دلوقتي — المخزون والصلاحيات تمام.':
       'No alerts right now — stock and expiry are fine.',
   'فعّل «إشعارات التطبيق» من إعدادات التطبيق عشان التنبيهات توصلك كإشعار على الموبايل.':
@@ -201,7 +232,6 @@ const Map<String, String> kEnglishStrings = {
   'الكميات هتتضاف لمخزون فرعك والتحويل هيتقفل.': 'The quantities will be added to your branch stock and the transfer will be closed.',
   'حذف البند؟': 'Delete this item?',
   '{label} — {amount} ج.م هيتشال من المرتب.': '{label} — {amount} EGP will be removed from the payroll.',
-  'احذف': 'Delete',
   'إعادة تهيئة البيانات المحلية': 'Reset local data',
   'بتمسح الفواتير والمرتجعات والورديات وطابور المزامنة من الجهاز، وبعدها تسحب البيانات من السيرفر من جديد.':
       'Clears invoices, returns, shifts and the sync queue on this device, then pulls everything from the server again.',
@@ -260,8 +290,6 @@ const Map<String, String> kEnglishStrings = {
   'اتعلّقت الفاتورة': 'Invoice held',
   'الكاشير': 'Point of sale',
   'امسح الباركود أو ابحث باسم الصنف': 'Scan the barcode or search by product name',
-  'شريط': 'Strip',
-  'علبة': 'Box',
   'السلة فاضية — ابدأ بمسح صنف': 'Cart is empty — start by scanning a product',
   'تعليق': 'Hold',
   'الدفع': 'Pay',
@@ -769,7 +797,6 @@ const Map<String, String> kEnglishStrings = {
   'عهدة': "Float",
   'غير متاح': "Not available",
   'فاتورة بيع': "Sale invoice",
-  'فرع': "Branch",
   'فرق': "Difference",
   'فشل': "Failed",
   'قالب استيراد الأصناف': "Products import template",
@@ -1036,7 +1063,6 @@ const Map<String, String> kEnglishStrings = {
   '💊 جاري تحميل الصيدلية...': '💊 Loading the pharmacy...',
 
   // ===== وحدات الكميات ورسائل الترخيص =====
-  'قرص': 'tablet',
   'الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.':
       'This device is not activated for the pharmacy. Enter your pharmacy license key to continue.',
   'انتهت الفترة التجريبية. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.':
@@ -1271,7 +1297,6 @@ const Map<String, String> kEnglishStrings = {
   'معلقة': 'Pending',
   'مفعّل — مالك': 'Active (owner)',
   'مفيش أصناف متسحبة — اسحب من السيرفر': 'No products pulled yet. Pull from the server',
-  'مفيش حاجة مستنية مزامنة': 'Nothing waiting to sync',
   'مفيش صفوف صالحة': 'No valid rows',
   'مفيش صيدلية بالاسم ده. جرّب اسم تاني أو أدخل الكود يدويًا.': 'No pharmacy with that name. Try another name or enter the code manually.',
   'مفيش لينك تنزيل للتحديث': 'No download link for the update',

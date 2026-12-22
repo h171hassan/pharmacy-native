@@ -512,4 +512,5 @@ class _FakeUpdate extends UpdateService {
 
   @override
   Future<UpdateInfo?> check({bool respectDismissed = true}) async => info;
+
 }

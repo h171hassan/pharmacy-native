@@ -58,7 +58,10 @@ class CatalogSync {
       } catch (e) {
         productsError = '$e';
       }
-      final products = await _upsertProducts(db, productRows);
+      // هل الليستة دي كتالوج كامل من /api/products؟ ساعتها بس نعلّم
+      // الأصناف اللي مش موجودة فيها إنها اتشالت من السيرفر.
+      final fullCatalog = productsError == null && productRows.isNotEmpty;
+      final products = await _upsertProducts(db, productRows, pruneMissing: fullCatalog);
       if (products == 0) {
         return PullReport(
           products: 0,
@@ -126,17 +129,19 @@ class CatalogSync {
     return null;
   }
 
-  Future<int> _upsertProducts(Database db, List<dynamic> rows) async {
+  Future<int> _upsertProducts(Database db, List<dynamic> rows, {bool pruneMissing = false}) async {
     var count = 0;
+    final seenServerIds = <int>{};
     for (final raw in rows) {
       if (raw is! Map) continue;
       final product = Product.fromApi(raw.cast<String, dynamic>());
       final serverId = product.serverId;
       if (serverId == null) continue;
+      seenServerIds.add(serverId);
 
       final existing = await db.query('products', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
       if (existing.isEmpty) {
-        await db.insert('products', product.toDb());
+        await db.insert('products', {...product.toDb(), 'on_server': 1});
         count++;
         continue;
       }
@@ -145,8 +150,23 @@ class CatalogSync {
           where: "entity = 'product' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
       if (pending.isNotEmpty) continue; // تعديل محلي مستني — منكتبش فوقه
 
-      await db.update('products', product.toDb(), where: 'id = ?', whereArgs: [localId]);
+      await db.update('products', {...product.toDb(), 'on_server': 1},
+          where: 'id = ?', whereArgs: [localId]);
       count++;
+    }
+    // الأصناف اللي كانت متسحبة قبل كده وظهرت تاني بترجع 1 (فوق).
+    // واللي مش في الكتالوج الجديد بتتعلم 0 — مش بتتمسح عشان تاريخ الفواتير.
+    if (pruneMissing && seenServerIds.isNotEmpty) {
+      final placeholders = List.filled(seenServerIds.length, '?').join(',');
+      try {
+        await db.rawUpdate(
+          'UPDATE products SET on_server = 0 WHERE server_id IS NOT NULL '
+          'AND server_id NOT IN ($placeholders)',
+          seenServerIds.toList(),
+        );
+      } catch (_) {
+        // عمود on_server مش موجود (قاعدة قديمة) — بنكمل من غير تعليم.
+      }
     }
     return count;
   }

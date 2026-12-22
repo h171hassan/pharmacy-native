@@ -10,6 +10,8 @@ import 'pharmacy_code.dart';
 import 'local_db.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
+import 'api_client.dart';
+import 'sync_engine.dart';
 
 
 /// نتيجة إنشاء فاتورة.
@@ -327,6 +329,72 @@ class SaleRepository {
     final db = await _db;
     if (db == null) return const [];
     return db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+  }
+
+  /// فاتورة رفضها السيرفر نهائيًا: بتخرج من الحساب (الوردية/التقارير/الدرج)
+  /// والكميات اللي اتخصمت من التشغيلات بترجع، وسطر الطابور بيتعلّم فشل.
+  Future<void> markRejected(int saleId, {String reason = ''}) async {
+    final db = await _db;
+    if (db == null) return;
+    try {
+      final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+      for (final item in items) {
+        final batchId = (item['batch_id'] as num?)?.toInt();
+        final qty = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+        if (batchId == null || qty <= 0) continue;
+        await db.rawUpdate(
+          'UPDATE batches SET qty_strips = ROUND(qty_strips + ?, 3) WHERE id = ?',
+          [qty, batchId],
+        );
+      }
+      await db.update('sales', {'status': 'rejected'}, where: 'id = ?', whereArgs: [saleId]);
+      await db.update('outbox', {
+        'status': 'failed',
+        if (reason.isNotEmpty) 'last_error': reason,
+      }, where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId]);
+    } catch (_) {
+      // القاعدة مش متاحة — الفاتورة هتفضل زي ما هي.
+    }
+  }
+
+  /// «حاول تاني»: سطر الطابور يرجع pending والفاتورة ترجع مكتملة قبل الرفع.
+  /// بيرجّع true لو بقت مؤكدة على السيرفر.
+  Future<bool> retryRejected(int saleId, {ApiClient? api}) async {
+    final db = await _db;
+    if (db == null) return false;
+    try {
+      await db.update('sales', {'status': 'completed'}, where: 'id = ?', whereArgs: [saleId]);
+      await db.update('outbox', {'status': 'pending', 'attempts': 0},
+          where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId]);
+    } catch (_) {
+      return false;
+    }
+    if (api == null) return false;
+    try {
+      await SyncEngine(api: api, db: db).push();
+    } catch (_) {
+      return false;
+    }
+    final state = await syncState(saleId);
+    if (state.status != SaleSyncStatus.synced) {
+      // لسه مرفوضة — نرجّعها rejected تاني عشان ماتتحسبش.
+      await markRejected(saleId, reason: state.error ?? '');
+      return false;
+    }
+    return true;
+  }
+
+  /// «احذف البند»: الفاتورة المرفوضة بتتشال من الجهاز (وسطورها).
+  Future<void> deleteRejected(int saleId) async {
+    final db = await _db;
+    if (db == null) return;
+    try {
+      await db.delete('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+      await db.delete('sales', where: 'id = ?', whereArgs: [saleId]);
+      await db.delete('outbox', where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId]);
+    } catch (_) {
+      // مش موجودة — تمام.
+    }
   }
 
   /// حالة مزامنة فاتورة بعينها مع السيرفر: اترفعت واتأكدت، ولا مستنية،

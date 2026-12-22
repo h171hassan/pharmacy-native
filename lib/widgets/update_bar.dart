@@ -69,23 +69,14 @@ class _UpdateBarState extends State<UpdateBar> {
       _busy = true;
       _notice = null;
     });
-    // أندرويد: لازم إذن «تثبيت تطبيقات غير معروفة» قبل ما المثبّت يفتح.
-    if (!await AppUpdater.canInstall()) {
-      await AppUpdater.openSettings();
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _notice = tr('فعّل «تثبيت تطبيقات غير معروفة» للتطبيق ده، وبعدين اضغط تنزيل تاني');
-      });
-      return;
-    }
+    // التنزيل بقى في المتصفح: تقدم حقيقي، ورسالة فشل من المتصفح نفسه.
     final message = await _service.download(info);
     if (!mounted) return;
     setState(() {
       _busy = false;
       _notice = message;
     });
-    if (message.contains(tr('بيتنزل'))) await _service.dismiss(info);
+    if (message.contains(tr('اتفتح لينك التنزيل'))) await _service.dismiss(info);
   }
 
   Future<void> _later() async {
@@ -138,9 +129,7 @@ class _UpdateBarState extends State<UpdateBar> {
                 onPressed: _busy ? null : _download,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
                 child: Text(
-                  _busy
-                      ? tr('بيتنزل…')
-                      : (AppUpdater.isWindows ? tr('تنزيل') : tr('تنزيل التحديث')),
+                  _busy ? tr('بيفتح المتصفح…') : tr('تنزيل التحديث'),
                   style: const TextStyle(fontSize: 12),
                 ),
               ),

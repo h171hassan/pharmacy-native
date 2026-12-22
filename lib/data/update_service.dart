@@ -157,10 +157,11 @@ class UpdateService {
     await LocalDb.set(_dismissedKey, info.label);
   }
 
-  /// أندرويد: تنزيل داخل التطبيق ثم فتح المثبّت.
-  /// ويندوز: فتح لينك التنزيل في المتصفح.
+  /// فتح لينك التنزيل في المتصفح على المنصتين.
+  ///
+  /// التنزيل جوه التطبيق كان بيفضل «بيتنزل…» ومبينزلش، فبقى المتصفح
+  /// هو المسؤول: بيورّي تقدم حقيقي، ولو فشل بيقول السبب بنفسه.
   Future<String> download(UpdateInfo info) async {
-    // لو السيرفر مش راجع لينك، بنستخدم مسار التنزيل القياسي للمنصة.
     var target = info.url;
     if (target.isEmpty) {
       try {
@@ -172,12 +173,12 @@ class UpdateService {
       }
     }
     if (target.isEmpty) return tr('مفيش لينك تنزيل للتحديث');
-    if (_os == 'windows') {
+    try {
       final ok = await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
-      return ok ? tr('اتفتح لينك التنزيل في المتصفح') : tr('مش قادر أفتح لينك التنزيل');
+      return ok ? tr('اتفتح لينك التنزيل في المتصفح — كمّل التنزيل والتثبيت من هناك') : tr('مش قادر أفتح لينك التنزيل');
+    } catch (_) {
+      return tr('مش قادر أفتح لينك التنزيل');
     }
-    final result = await AppUpdater.startDownload(target);
-    return result;
   }
 }
 

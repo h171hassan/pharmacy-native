@@ -13,6 +13,7 @@ class ReceiptLine {
     required this.total,
     this.discount = 0,
     this.discountLabel = '',
+    this.unitLabel = '',
   });
 
   final String name;
@@ -23,6 +24,9 @@ class ReceiptLine {
   /// خصم السطر (عرض/خصم صنف) — بيطبع تحته بسطر واضح.
   final double discount;
   final String discountLabel;
+
+  /// الوحدة المباعة (علبة/شريط/قرص) — بتظهر جنب الكمية في الإيصال.
+  final String unitLabel;
 }
 
 /// بيانات الفاتورة للطباعة.
@@ -40,6 +44,15 @@ class ReceiptData {
     this.phone = '',
     this.paymentMethod = '',
     this.footer = 'شكرًا لتعاملكم معنا',
+    this.pharmacyCode = '',
+    this.branchName = '',
+    this.customerName = '',
+    this.taxAmount = 0,
+    this.taxIncluded = false,
+    this.rounding = 0,
+    this.paidParts = const {},
+    this.returnPolicy = '',
+    this.subtotal = 0,
   });
 
   final String pharmacyName;
@@ -54,6 +67,29 @@ class ReceiptData {
   final String phone;
   final String paymentMethod;
   final String footer;
+
+  /// كود الصيدلية (TT03) واسم الفرع — في ترويسة الإيصال.
+  final String pharmacyCode;
+  final String branchName;
+
+  /// اسم العميل لو الفاتورة على حساب/آجل.
+  final String customerName;
+
+  /// الضريبة وقيمتها، وهل داخلة في السعر.
+  final double taxAmount;
+  final bool taxIncluded;
+
+  /// فرق التقريب (موجب = زيادة على العميل، سالب = خصم).
+  final double rounding;
+
+  /// تفصيل الدفع المقسّم: كاش/كارت/محفظة/آجل.
+  final Map<String, double> paidParts;
+
+  /// سياسة الاسترجاع — بتطبع في الفوتر لو متسجلة.
+  final String returnPolicy;
+
+  /// المجموع قبل الخصم — بيطبع لما يكون فيه خصم عشان الحساب يتراجع سطر بسطر.
+  final double subtotal;
 }
 
 /// واجهة الطباعة — قابلة للتبديل بين حراري ESC/POS وطباعة النظام.
@@ -278,25 +314,70 @@ String formatText(ReceiptData data, {int width = 42}) => _formatReceiptText(data
 
 String _formatReceiptText(ReceiptData data, int width) {
   final b = StringBuffer();
+  // ترويسة: اسم الصيدلية + الكود + الفرع + التليفون.
+  b.writeln(data.pharmacyName);
+  final headerBits = [
+    if (data.pharmacyCode.isNotEmpty) '${tr('كود')}: ${data.pharmacyCode}',
+    if (data.branchName.isNotEmpty) '${tr('فرع')}: ${data.branchName}',
+  ];
+  if (headerBits.isNotEmpty) b.writeln(headerBits.join(' · '));
+  if (data.phone.isNotEmpty) b.writeln(data.phone);
+  b.writeln('-' * width);
   // لافتات الإيصال بتتبع لغة التطبيق، وأسماء الأصناف والعملاء تفضل زي ما هي.
   b.writeln('${tr('فاتورة')}: ${data.invoiceNo}');
   b.writeln('${tr('التاريخ')}: ${_fmtDate(data.dateTime)}');
   if (data.cashierName.isNotEmpty) b.writeln('${tr('الكاشير')}: ${data.cashierName}');
+  if (data.customerName.isNotEmpty) b.writeln('${tr('العميل')}: ${data.customerName}');
   b.writeln('-' * width);
   for (final line in data.lines) {
-    final left = '${line.qty} × ${line.name}';
-    final right = line.total.toStringAsFixed(2);
-    b.writeln(_pair(left, right, width));
+    final qty = line.qty == line.qty.roundToDouble()
+        ? line.qty.toStringAsFixed(0)
+        : line.qty.toStringAsFixed(2);
+    final unit = line.unitLabel.isEmpty ? '' : ' ${line.unitLabel}';
+    final left = '$qty$unit × ${line.name}';
+    if (left.length + line.total.toStringAsFixed(2).length + 1 <= width) {
+      b.writeln(_pair(left, line.total.toStringAsFixed(2), width));
+    } else {
+      // الاسم طويل: بيتطبع كامل على سطر (أو أكتر) وبعده الكمية والسعر —
+      // مفيش قطع بالـ«…» في الفاتورة.
+      for (final chunk in _wrap(left, width)) {
+        b.writeln(chunk);
+      }
+      b.writeln(_pair('', line.total.toStringAsFixed(2), width));
+    }
+    if (line.unitPrice > 0) {
+      b.writeln(_pair('  ${tr('سعر الوحدة')}', line.unitPrice.toStringAsFixed(2), width));
+    }
     if (line.discount > 0) {
       final label = line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel;
       b.writeln(_pair('  $label', '−${line.discount.toStringAsFixed(2)}', width));
     }
   }
   b.writeln('-' * width);
-  if (data.discount > 0) b.writeln(_pair(tr('الخصم'), data.discount.toStringAsFixed(2), width));
+  if (data.discount > 0) {
+    if (data.subtotal > 0) {
+      b.writeln(_pair(tr('المجموع قبل الخصم'), data.subtotal.toStringAsFixed(2), width));
+    }
+    b.writeln(_pair(tr('الخصم'), data.discount.toStringAsFixed(2), width));
+  }
+  if (data.taxAmount > 0) {
+    b.writeln(_pair(
+        data.taxIncluded ? tr('الضريبة (داخل السعر)') : tr('الضريبة'),
+        data.taxAmount.toStringAsFixed(2),
+        width));
+  }
+  if (data.rounding != 0) {
+    b.writeln(_pair(tr('التقريب'), data.rounding.toStringAsFixed(2), width));
+  }
   b.writeln(_pair(tr('الإجمالي'), data.total.toStringAsFixed(2), width));
   if (data.paymentMethod.isNotEmpty) {
     b.writeln(_pair(tr('طريقة الدفع'), _methodLabel(data.paymentMethod), width));
+  }
+  if (data.paidParts.isNotEmpty) {
+    for (final entry in data.paidParts.entries) {
+      if (entry.value <= 0) continue;
+      b.writeln(_pair('  ${_methodLabel(entry.key)}', entry.value.toStringAsFixed(2), width));
+    }
   }
   if (data.paid > 0) {
     b.writeln(_pair(tr('المدفوع'), data.paid.toStringAsFixed(2), width));
@@ -307,7 +388,24 @@ String _formatReceiptText(ReceiptData data, int width) {
       b.writeln(_pair(tr('الباقي'), data.change.toStringAsFixed(2), width));
     }
   }
+  b.writeln('-' * width);
+  if (data.returnPolicy.isNotEmpty) b.writeln(data.returnPolicy);
   return b.toString();
+}
+
+/// تقسيم نص طويل على سطور بعرض الإيصال (بدون قطع النص).
+List<String> _wrap(String text, int width) {
+  if (width <= 0) return [text];
+  final out = <String>[];
+  var rest = text;
+  while (rest.length > width) {
+    var cut = rest.lastIndexOf(' ', width);
+    if (cut <= 0) cut = width;
+    out.add(rest.substring(0, cut).trimRight());
+    rest = rest.substring(cut).trimLeft();
+  }
+  if (rest.isNotEmpty) out.add(rest);
+  return out;
 }
 
 /// سطر بسطر: النص شمال والقيمة يمين على نفس السطر.

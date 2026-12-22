@@ -73,8 +73,41 @@ class _SyncBarState extends State<SyncBar> {
                     for (final f in failures)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text('#${f.id} · ${f.entity}: ${f.error}',
-                            style: const TextStyle(fontSize: 12)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text('#${f.id} · ${f.entity}: ${f.error}',
+                                  style: const TextStyle(fontSize: 12)),
+                            ),
+                            IconButton(
+                              tooltip: tr('احذف العملية'),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                              onPressed: () async {
+                                final ok = await showDialog<bool>(
+                                  context: ctx,
+                                  builder: (c) => AlertDialog(
+                                    title: Text(tr('احذف العملية؟')),
+                                    content: Text(tr('العملية هتتشال من الطابور نهائيًا ومش هتترفع للسيرفر.')),
+                                    actions: [
+                                      TextButton(
+                                          onPressed: () => Navigator.pop(c, false),
+                                          child: Text(tr('رجوع'))),
+                                      FilledButton(
+                                          onPressed: () => Navigator.pop(c, true),
+                                          child: Text(tr('احذف'))),
+                                    ],
+                                  ),
+                                );
+                                if (ok != true) return;
+                                await LocalDb.deleteOutbox(f.id);
+                                await _status.refresh();
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (mounted) await _showFailures();
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -98,25 +131,8 @@ class _SyncBarState extends State<SyncBar> {
   @override
   Widget build(BuildContext context) {
     final s = _status;
-    if (s.online && s.pending == 0 && (s.lastError == null || s.lastError!.isEmpty)) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          children: [
-            const Icon(Icons.cloud_done_outlined, size: 15, color: PharmColors.primary),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                s.lastSuccessAt == null
-                    ? tr('متزامن مع السيرفر')
-                    : '${tr('متزامن')} · ${tr('آخر مزامنة')} ${s.lastSuccessLabel}',
-                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    // مفيش مستني ومفيش فشل → الشريط يختفي تمامًا بدل ما يفضل معلّق على الشاشة.
+    if (s.online && s.pending == 0 && s.failed == 0) return const SizedBox.shrink();
 
     final offline = !s.online;
     final color = offline ? PharmColors.danger : (s.pending > 0 ? PharmColors.warn : PharmColors.mutedOf(context));
