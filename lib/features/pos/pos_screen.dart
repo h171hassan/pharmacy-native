@@ -6,6 +6,8 @@ import '../../data/cart_math.dart';
 import '../../data/product_repository.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt.dart';
+import '../../data/pricing_math.dart';
+import '../../data/pricing_repository.dart';
 import '../../data/sale_repository.dart';
 import '../../widgets/common.dart';
 
@@ -18,6 +20,7 @@ class PosScreen extends StatefulWidget {
     this.userName = '',
     this.printService,
     this.pharmacyName = 'نظام الصيدلية',
+    this.branchId,
   });
 
   final ProductRepository products;
@@ -25,6 +28,9 @@ class PosScreen extends StatefulWidget {
   final String userName;
   final PrintService? printService;
   final String pharmacyName;
+
+  /// الفرع الحالي — منه بتتحدد أسعار البيع.
+  final int? branchId;
 
   @override
   State<PosScreen> createState() => _PosScreenState();
@@ -36,11 +42,59 @@ class _PosScreenState extends State<PosScreen> {
   List<ProductRow> _results = const [];
   bool _searching = false;
   int _heldCount = 0;
+  Map<int, ({double box, double strip})> _branchPrices = const {};
+  List<Offer> _offers = const [];
+  PricingSettings _pricing = const PricingSettings();
 
   @override
   void initState() {
     super.initState();
     _loadHeld();
+    _loadBranchPrices();
+    _loadPricing();
+  }
+
+  /// أسعار الفرع الحالي — السيرفر بيرفض أي سعر غير سعر الفرع.
+  Future<void> _loadBranchPrices() async {
+    final prices = await widget.products.branchPrices(widget.branchId);
+    if (!mounted) return;
+    setState(() => _branchPrices = prices);
+  }
+
+  /// العروض وإعدادات الضريبة/التقريب — السيرفر بيحسب الإجمالي بيها.
+  Future<void> _loadPricing() async {
+    final repo = PricingRepository();
+    final offers = await repo.offers();
+    final pricing = await repo.settings();
+    if (!mounted) return;
+    setState(() {
+      _offers = offers;
+      _pricing = pricing;
+    });
+  }
+
+  /// إجمالي السلة بنفس معادلة السيرفر (عروض + ضريبة + تقريب).
+  CartTotals get _totals => computeTotals(
+        [
+          for (final line in _cart.lines)
+            PricingLine(
+              productId: line.productId,
+              category: '',
+              unitPrice: line.unitPrice,
+              qty: line.strips.toDouble(),
+            ),
+        ],
+        offers: _offers,
+        manualDiscount: _cart.invoiceDiscount + _cart.linesDiscount,
+        taxRate: _pricing.taxRate,
+        taxIncluded: _pricing.taxIncluded,
+        roundingStep: _pricing.roundingStep,
+      );
+
+  ({double box, double strip})? _priceFor(ProductRow row) {
+    final serverId = row.product.serverId;
+    if (serverId == null) return null;
+    return _branchPrices[serverId];
   }
 
   @override
@@ -72,7 +126,10 @@ class _PosScreenState extends State<PosScreen> {
 
   void _add(ProductRow row, {SellUnit unit = SellUnit.strip}) {
     final p = row.product;
-    final price = unit == SellUnit.box ? p.priceBox : p.priceStrip;
+    final branch = _priceFor(row);
+    final boxPrice = (branch != null && branch.box > 0) ? branch.box : p.priceBox;
+    final stripPrice = (branch != null && branch.strip > 0) ? branch.strip : p.priceStrip;
+    final price = unit == SellUnit.box ? boxPrice : stripPrice;
     setState(() {
       _cart = _cart.add(CartLine(
         productId: p.id!,
@@ -94,7 +151,7 @@ class _PosScreenState extends State<PosScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _CheckoutSheet(cart: _cart),
+      builder: (_) => _CheckoutSheet(cart: _cart, totals: _totals),
     );
     if (result == null) return;
 
@@ -103,7 +160,9 @@ class _PosScreenState extends State<PosScreen> {
         _cart,
         paymentMethod: result.method,
         paid: result.paid,
+        totalOverride: result.total,
         userName: widget.userName,
+        branchId: widget.branchId,
       );
       if (!mounted) return;
       setState(() => _cart = const Cart());
@@ -345,7 +404,11 @@ class _PosScreenState extends State<PosScreen> {
                       dense: true,
                       title: Text(row.product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
-                        '${row.sellable} شريط · ${row.product.priceStrip.toStringAsFixed(2)} ج.م للشريط',
+                        '${row.sellable} شريط · ${(() {
+                          final branch = _priceFor(row);
+                          final price = (branch != null && branch.strip > 0) ? branch.strip : row.product.priceStrip;
+                          return price.toStringAsFixed(2);
+                        })()} ج.م للشريط',
                         style: const TextStyle(fontSize: 11.5),
                       ),
                       trailing: Row(
@@ -475,16 +538,20 @@ class _PosScreenState extends State<PosScreen> {
 }
 
 class _CheckoutResult {
-  const _CheckoutResult({required this.method, required this.paid});
+  const _CheckoutResult({required this.method, required this.paid, required this.total});
 
   final String method;
   final double paid;
+
+  /// الإجمالي المحسوب (نفس إجمالي السيرفر) — هو اللي بيتبعت في الفاتورة.
+  final double total;
 }
 
 class _CheckoutSheet extends StatefulWidget {
-  const _CheckoutSheet({required this.cart});
+  const _CheckoutSheet({required this.cart, required this.totals});
 
   final Cart cart;
+  final CartTotals totals;
 
   @override
   State<_CheckoutSheet> createState() => _CheckoutSheetState();
@@ -497,7 +564,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   @override
   void initState() {
     super.initState();
-    _paid.text = widget.cart.total.toStringAsFixed(2);
+    _paid.text = widget.totals.total.toStringAsFixed(2);
   }
 
   @override
@@ -510,7 +577,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final payment = CheckoutMath.settle(widget.cart.total, _paidValue);
+    final payment = CheckoutMath.settle(widget.totals.total, _paidValue);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -531,8 +598,22 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 decoration: BoxDecoration(color: PharmColors.line, borderRadius: BorderRadius.circular(4)),
               ),
             ),
-            Text('الإجمالي ${widget.cart.total.toStringAsFixed(2)} ج.م',
+            Text('الإجمالي ${widget.totals.total.toStringAsFixed(2)} ج.م',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            if (widget.totals.discountTotal > 0 || widget.totals.taxAmount > 0) ...[
+              const SizedBox(height: 6),
+              Text(
+                [
+                  'مجموع ${widget.totals.subtotal.toStringAsFixed(2)}',
+                  if (widget.totals.offerDiscount > 0)
+                    'خصم عروض −${widget.totals.offerDiscount.toStringAsFixed(2)}',
+                  if (widget.totals.manualDiscount > 0)
+                    'خصم يدوي −${widget.totals.manualDiscount.toStringAsFixed(2)}',
+                  if (widget.totals.taxAmount > 0) 'ضريبة ${widget.totals.taxAmount.toStringAsFixed(2)}',
+                ].join(' · '),
+                style: const TextStyle(fontSize: 12, color: PharmColors.muted),
+              ),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [
@@ -598,7 +679,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               icon: Icons.check_rounded,
               onPressed: () => Navigator.pop(
                 context,
-                _CheckoutResult(method: _method, paid: _paidValue),
+                _CheckoutResult(method: _method, paid: _paidValue, total: widget.totals.total),
               ),
             ),
           ],

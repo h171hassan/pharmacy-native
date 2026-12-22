@@ -79,12 +79,16 @@ void main() {
       return;
     }
     final id = (branches.first as Map)['id'];
-    final res = await api.raw('POST', '/api/transfers', body: {
-      'from_branch_id': id,
-      'to_branch_id': id,
-      'note': 'اختبار حماية',
-      'items': [],
-    });
-    expect(res['ok'], isNot(true), reason: 'نفس الفرع لازم يترفض');
+    // السيرفر بيرمي ApiException برسالة واضحة — المهم إن الطلب يترفض.
+    await expectLater(
+      api.raw('POST', '/api/transfers', body: {
+        'from_branch_id': id,
+        'to_branch_id': id,
+        'note': 'اختبار حماية',
+        'items': [],
+      }),
+      throwsA(isA<ApiException>()),
+      reason: 'نفس الفرع لازم يترفض',
+    );
   });
 }

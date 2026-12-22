@@ -6,6 +6,8 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'cash_math.dart';
 import 'local_db.dart';
 
+import 'auto_sync.dart';
+
 /// وردية (شيفت) في الخزنة.
 class Shift {
   const Shift({
@@ -184,7 +186,7 @@ class ShiftRepository {
       return newId;
     });
 
-    return Shift(
+    final opened = Shift(
       id: id,
       clientUuid: uuid,
       branchId: branchId,
@@ -193,6 +195,8 @@ class ShiftRepository {
       status: 'open',
       openedAt: now,
     );
+    AutoSync.instance.kick();
+    return opened;
   }
 
   /// إغلاق وردية بالعد الفعلي — بيحسب المتوقع من مبيعات الكاش ومصروفات الكاش.
@@ -243,7 +247,7 @@ class ShiftRepository {
       });
     });
 
-    return Shift(
+    final closed = Shift(
       id: open.id,
       serverId: open.serverId,
       clientUuid: open.clientUuid,
@@ -257,6 +261,8 @@ class ShiftRepository {
       openedAt: open.openedAt,
       closedAt: now,
     );
+    AutoSync.instance.kick();
+    return closed;
   }
 
   /// مبيعات الكاش من بداية الوردية (من الفواتير المحلية).
@@ -306,9 +312,10 @@ class ShiftRepository {
         'status': 'pending',
         'attempts': 0,
         'created_at': now,
-      });
+      });      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   Future<List<Expense>> expenses({int limit = 100}) async {

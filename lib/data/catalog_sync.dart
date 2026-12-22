@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'local_db.dart';
 import 'party_models.dart';
 import 'product_models.dart';
+import 'pricing_math.dart';
 
 /// نتيجة سحب البيانات من السيرفر للتطبيق.
 class PullReport {
@@ -63,6 +64,29 @@ class CatalogSync {
         final s = await api.raw('GET', '/api/suppliers');
         suppliers = (s['rows'] as List?) ?? suppliers;
       } catch (_) {}
+      // العروض وإعدادات التسعير: الإجمالي على السيرفر بيتحسب بالعروض
+      // والضريبة والتقريب، فلازم التطبيق يحسب بنفس الطريقة.
+      try {
+        await _upsertOffers(db, (boot['offers'] as List?) ?? const []);
+        final settings = (boot['settings'] as Map?)?.cast<String, dynamic>() ?? const {};
+        await db.insert(
+          'app_meta',
+          {
+            'key': 'pricing_settings',
+            'value': jsonEncode({
+              'tax_rate': settings['tax_rate'] ?? 0,
+              'tax_included': settings['tax_included'] ?? '0',
+              'price_rounding': settings['price_rounding'] ?? 0,
+            }),
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      } catch (_) {}
+      // أسعار الفروع — الكاشير لازم يبيع بسعر فرعه، والسيرفر بيرفض أي سعر تاني.
+      try {
+        await _upsertBranchPrices(db, (boot['branch_prices'] as List?) ?? const []);
+      } catch (_) {}
       await _upsertCustomers(db, customers);
       await _upsertSuppliers(db, suppliers);
       return PullReport(products: products, batches: batches);
@@ -94,6 +118,45 @@ class CatalogSync {
       count++;
     }
     return count;
+  }
+
+  Future<void> _upsertBranchPrices(Database db, List<dynamic> rows) async {
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final branchId = (raw['branch_id'] as num?)?.toInt();
+      final productId = (raw['product_id'] as num?)?.toInt();
+      if (branchId == null || productId == null) continue;
+      await db.insert(
+        'branch_prices',
+        {
+          'branch_id': branchId,
+          'product_id': productId,
+          'price_box': _num(raw['price_box']),
+          'price_strip': _num(raw['price_strip']),
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  Future<void> _upsertOffers(Database db, List<dynamic> rows) async {
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final offer = Offer.fromApi(Map<String, dynamic>.from(raw));
+      if (offer.id == null) continue;
+      await db.insert(
+        'offers',
+        {...offer.toDb(), 'updated_at': DateTime.now().toIso8601String()},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  static double _num(Object? v) {
+    if (v == null) return 0;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString().trim()) ?? 0;
   }
 
   Future<void> _upsertCustomers(Database db, List<dynamic> rows) async {

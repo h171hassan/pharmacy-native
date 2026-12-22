@@ -20,9 +20,12 @@ void main() {
     });
   }
 
-  test('أقل من ٣ حروف مبيتبعتش للسيرفر', () async {
-    final result = await dir.search('صي');
-    expect(result.items, isEmpty);
+  test('البحث بيشتغل من أول حرف (مفيش شرط ٣ حروف)', () async {
+    final result = await dir.search('ص');
+    // ignore: avoid_print
+    print('SEARCH 1-char: items=${result.items.length} error=${result.error}');
+    expect(result.error, isNull);
+    expect(result.items, isNotEmpty);
   });
 
   test('بحث مش موجود بيرجع قائمة فاضية من غير خطأ', () async {

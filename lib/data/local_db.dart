@@ -25,7 +25,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 9,
+        version: 11,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -55,6 +55,8 @@ class LocalDb {
           await _createInsuranceTables(db);
           await _createShiftTables(db);
           await _createReportTables(db);
+          await _createBranchPriceTables(db);
+          await _createOfferTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,6 +76,8 @@ class LocalDb {
           if (from < 7) await _createInsuranceTables(db);
           if (from < 8) await _createShiftTables(db);
           if (from < 9) await _createReportTables(db);
+          if (from < 10) await _createBranchPriceTables(db);
+          if (from < 11) await _createOfferTables(db);
         },
         ),
       );
@@ -134,6 +138,8 @@ class LocalDb {
     await _createInsuranceTables(db);
     await _createShiftTables(db);
     await _createReportTables(db);
+    await _createBranchPriceTables(db);
+    await _createOfferTables(db);
   }
 
   /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
@@ -294,6 +300,35 @@ class LocalDb {
         counted_qty REAL,
         saved_at TEXT,
         PRIMARY KEY (session_id, line_id)
+      )
+    ''');
+  }
+
+  /// العروض (خصم نسبة على صنف أو فئة) — بتتسحب من السيرفر وبتدخل في الإجمالي.
+  static Future<void> _createOfferTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS offers (
+        server_id INTEGER PRIMARY KEY,
+        title TEXT,
+        discount_percent REAL DEFAULT 0,
+        category TEXT,
+        product_id INTEGER,
+        active INTEGER DEFAULT 1,
+        updated_at TEXT
+      )
+    ''');
+  }
+
+  /// أسعار الفروع: لكل صنف سعر مختلف في كل فرع (بترجع من bootstrap).
+  static Future<void> _createBranchPriceTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS branch_prices (
+        branch_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        price_box REAL DEFAULT 0,
+        price_strip REAL DEFAULT 0,
+        updated_at TEXT,
+        PRIMARY KEY (branch_id, product_id)
       )
     ''');
   }

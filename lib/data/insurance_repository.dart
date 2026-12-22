@@ -6,6 +6,8 @@ import 'api_client.dart';
 import 'insurance_models.dart';
 import 'local_db.dart';
 
+import 'auto_sync.dart';
+
 /// مستودع التأمين والمزمنة والمراقبة — سحب من السيرفر + أوامر أوفلاين-فرست.
 class InsuranceRepository {
   InsuranceRepository({Database? db, this.api}) : _injected = db;
@@ -140,6 +142,7 @@ class InsuranceRepository {
         });
       }
     });
+      AutoSync.instance.kick();
   }
 
   /// صرف دواء مزمن: تقديم الموعد بمقدار أيام التكرار — محليًا + طابور.
@@ -163,6 +166,7 @@ class InsuranceRepository {
         });
       }
     });
+      AutoSync.instance.kick();
   }
 
   /// قيد يدوي في سجل المراقبة (استلام/تسوية/إتلاف/صرف) — محليًا + طابور.
@@ -207,9 +211,10 @@ class InsuranceRepository {
         'status': 'pending',
         'attempts': 0,
         'created_at': now,
-      });
+      });      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   /// إضافة شركة تأمين — محليًا + طابور المزامنة.
@@ -242,9 +247,10 @@ class InsuranceRepository {
         'status': 'pending',
         'attempts': 0,
         'created_at': DateTime.now().toIso8601String(),
-      });
+      });      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   /// إضافة دواء مزمن (تذكير صرف) — محليًا + طابور المزامنة.
@@ -290,9 +296,10 @@ class InsuranceRepository {
         'status': 'pending',
         'attempts': 0,
         'created_at': DateTime.now().toIso8601String(),
-      });
+      });      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   static String _dateOnly(DateTime d) =>

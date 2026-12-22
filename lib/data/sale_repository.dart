@@ -8,6 +8,7 @@ import 'local_db.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
 
+
 /// نتيجة إنشاء فاتورة.
 class SaleResult {
   const SaleResult({
@@ -45,6 +46,7 @@ class SaleRepository {
     String userName = '',
     int? branchId,
     DateTime? now,
+    double? totalOverride,
   }) async {
     final db = await _db;
     final when = now ?? DateTime.now();
@@ -125,9 +127,9 @@ class SaleRepository {
           'offline_cashier_email': userName,
           // السيرفر بيرفض الفاتورة لو مجموع المدفوع مش مساوي للإجمالي،
           // فبنبعت الإجمالي على طريقة الدفع المختارة، والباقي بيتحسب على الجهاز.
-          'paid_cash': paymentMethod == 'cash' ? payment.total : 0,
-          'paid_card': paymentMethod == 'card' ? payment.total : 0,
-          'paid_wallet': paymentMethod == 'wallet' ? payment.total : 0,
+          'paid_cash': paymentMethod == 'cash' ? (totalOverride ?? payment.total) : 0,
+          'paid_card': paymentMethod == 'card' ? (totalOverride ?? payment.total) : 0,
+          'paid_wallet': paymentMethod == 'wallet' ? (totalOverride ?? payment.total) : 0,
           'paid_credit': 0,
           'paid_insurance': 0,
           'insurance_company_id': null,

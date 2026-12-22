@@ -6,6 +6,8 @@ import 'local_db.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
 
+import 'auto_sync.dart';
+
 /// صف جاهز للعرض: صنف + رصيده وحالته.
 class ProductRow {
   const ProductRow({required this.product, required this.batches});
@@ -69,6 +71,20 @@ class ProductRepository {
     }).toList();
   }
 
+  /// أسعار الفرع لكل صنف: serverId → (سعر العلبة، سعر الشريط).
+  Future<Map<int, ({double box, double strip})>> branchPrices(int? branchId) async {
+    final db = await _db;
+    if (db == null || branchId == null) return const {};
+    final rows = await db.query('branch_prices', where: 'branch_id = ?', whereArgs: [branchId]);
+    return {
+      for (final r in rows)
+        (r['product_id'] as num).toInt(): (
+          box: (r['price_box'] as num?)?.toDouble() ?? 0,
+          strip: (r['price_strip'] as num?)?.toDouble() ?? 0,
+        ),
+    };
+  }
+
   Future<Product?> byId(int id) async {
     final db = await _db;
     if (db == null) return null;
@@ -105,9 +121,10 @@ class ProductRepository {
         await txn.update('products', data, where: 'id = ?', whereArgs: [id]);
       }
       await _enqueue(txn, entity: 'product', op: isNew ? 'create' : 'update', localId: id,
-          payload: {...product.copyWith(id: id).toApi(), 'local_id': id});
+          payload: {...product.copyWith(id: id).toApi(), 'local_id': id});      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   /// إضافة/تعديل تشغيلة.
@@ -131,9 +148,10 @@ class ProductRepository {
             // معرّف الصنف المحلي — المزامنة بتحوّله لمعرّف السيرفر وقت الإرسال.
             'local_product_id': batch.productId,
             'product_id': null,
-          });
+          });      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   Future<void> deleteBatch(int batchId) async {
@@ -148,6 +166,7 @@ class ProductRepository {
             payload: {'id': b.serverId, 'local_id': batchId});
       }
     });
+      AutoSync.instance.kick();
   }
 
   /// أرشفة صنف (مش حذف نهائي — الفواتير القديمة محتاجاه).
@@ -164,6 +183,7 @@ class ProductRepository {
             payload: {...p.toApi(), 'is_active': 0, 'local_id': productId});
       }
     });
+      AutoSync.instance.kick();
   }
 
   /// بدائل الصنف: بنفس المادة الفعالة، أو اللي المستخدم ربطهم يدويًا.
@@ -207,6 +227,7 @@ class ProductRepository {
       await _enqueue(txn, entity: 'substitute', op: 'create', localId: productId,
           payload: {'product_id': productId, 'substitute_id': substituteId});
     });
+      AutoSync.instance.kick();
   }
 
   /// عدد سطور المزامنة المعلّقة (للتنبيه في الشريط العلوي).

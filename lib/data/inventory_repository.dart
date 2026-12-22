@@ -8,6 +8,8 @@ import 'local_db.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
 
+import 'auto_sync.dart';
+
 /// سطر مخزون لصنف في فرع.
 class StockLine {
   const StockLine({required this.product, required this.batches, this.branchId});
@@ -167,9 +169,10 @@ class InventoryRepository {
         'status': 'pending',
         'attempts': 0,
         'created_at': DateTime.now().toIso8601String(),
-      });
+      });      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   /// دورة حياة التحويل زي السيرفر: pending → approved → in_transit → received.
@@ -177,10 +180,12 @@ class InventoryRepository {
   /// المخزون بيتحرك فعليًا عند **الاستلام** (زي السيرفر)، مش عند الموافقة.
   Future<void> approveTransfer(int transferId) async {
     await _setStatus(transferId, 'approved', 'transfer_approve');
+      AutoSync.instance.kick();
   }
 
   Future<void> shipTransfer(int transferId) async {
     await _setStatus(transferId, 'in_transit', 'transfer_ship');
+      AutoSync.instance.kick();
   }
 
   Future<void> receiveTransfer(int transferId) async {
@@ -237,6 +242,7 @@ class InventoryRepository {
         });
       }
     });
+      AutoSync.instance.kick();
   }
 
   Future<void> _setStatus(int transferId, String status, String entity) async {
@@ -274,6 +280,7 @@ class InventoryRepository {
         'created_at': DateTime.now().toIso8601String(),
       });
     }
+      AutoSync.instance.kick();
   }
 
   Future<List<Transfer>> transfers() async {

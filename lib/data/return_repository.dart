@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'local_db.dart';
 import 'return_math.dart';
 
+
 /// فاتورة في القائمة.
 class InvoiceRow {
   const InvoiceRow({required this.row});

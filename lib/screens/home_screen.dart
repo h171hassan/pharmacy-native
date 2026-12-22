@@ -403,6 +403,7 @@ class HomeScreen extends StatelessWidget {
             builder: (_) => PosScreen(
               products: ProductRepository(),
               sales: SaleRepository(),
+              branchId: user.branchId,
               userName: user.name,
               pharmacyName: user.pharmacyName.isEmpty ? 'نظام الصيدلية' : user.pharmacyName,
               printService: PrintService(

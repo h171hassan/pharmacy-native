@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
+import '../data/auto_sync.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
@@ -24,7 +25,7 @@ class RootGate extends StatefulWidget {
   State<RootGate> createState() => _RootGateState();
 }
 
-class _RootGateState extends State<RootGate> {
+class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   late AppSettings _settings;
   late ApiClient _api;
   _Stage _stage = _Stage.boot;
@@ -40,7 +41,24 @@ class _RootGateState extends State<RootGate> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    super.initState();
     _start();
+  }
+
+  /// الرجوع للتطبيق = مزامنة فورية في الاتجاهين (تعديلات الموقع تظهر على طول).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _user != null) {
+      AutoSync.instance.syncNow();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AutoSync.instance.stop();
+    super.dispose();
   }
 
   Future<void> _start() async {
@@ -212,6 +230,7 @@ class _RootGateState extends State<RootGate> {
       // سحب الأصناف والتشغيلات والعملاء والموردين بعد الدخول — من غيرها
       // الشاشات بتفتح فاضية. لو النت قطع بنكمل باللي محفوظ محليًا.
       await _pullCatalog();
+      AutoSync.instance.start(_api);
       if (mounted) setState(() {});
       if (!mounted) return;
       setState(() {
@@ -256,6 +275,7 @@ class _RootGateState extends State<RootGate> {
   }
 
   Future<void> _logout() async {
+    AutoSync.instance.stop();
     await _api.logout();
     await _settings.clearSession();
     if (!mounted) return;

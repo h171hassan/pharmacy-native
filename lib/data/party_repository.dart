@@ -5,6 +5,8 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'local_db.dart';
 import 'party_models.dart';
 
+import 'auto_sync.dart';
+
 /// مستودع الموردين والعملاء — كل كتابة محلية + سطر في طابور المزامنة.
 class PartyRepository {
   PartyRepository({Database? db}) : _injected = db;
@@ -51,9 +53,10 @@ class PartyRepository {
         await txn.update('customers', customer.toDb(), where: 'id = ?', whereArgs: [id]);
       }
       await _enqueue(txn, 'customer', isNew ? 'create' : 'update', id,
-          {...customer.copyWith(id: id).toApi(), 'local_id': id});
+          {...customer.copyWith(id: id).toApi(), 'local_id': id});      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   Future<int> saveSupplier(Supplier supplier) async {
@@ -68,9 +71,10 @@ class PartyRepository {
         await txn.update('suppliers', supplier.toDb(), where: 'id = ?', whereArgs: [id]);
       }
       await _enqueue(txn, 'supplier', isNew ? 'create' : 'update', id,
-          {...supplier.copyWith(id: id).toApi(), 'local_id': id});
+          {...supplier.copyWith(id: id).toApi(), 'local_id': id});      AutoSync.instance.kick();
       return id;
     });
+
   }
 
   /// تحصيل من عميل: بيقلل الرصيد محليًا + سطر مزامنة.
