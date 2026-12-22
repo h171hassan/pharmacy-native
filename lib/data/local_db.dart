@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 5,
+        version: 6,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -44,6 +44,7 @@ class LocalDb {
           await _createSaleTables(db);
           await _createReturnTables(db);
           await _createTransferTables(db);
+          await _createPartyTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,6 +60,7 @@ class LocalDb {
           if (from < 3) await _createSaleTables(db);
           if (from < 4) await _createReturnTables(db);
           if (from < 5) await _createTransferTables(db);
+          if (from < 6) await _createPartyTables(db);
         },
       );
       return _db;
@@ -87,6 +89,7 @@ class LocalDb {
     await _createSaleTables(db);
     await _createReturnTables(db);
     await _createTransferTables(db);
+    await _createPartyTables(db);
   }
 
   /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
@@ -191,6 +194,41 @@ class LocalDb {
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  }
+
+  /// جداول المرحلة ٦: الموردون والعملاء.
+  static Future<void> _createPartyTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS customers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        name TEXT NOT NULL,
+        phone TEXT,
+        address TEXT,
+        credit_limit REAL DEFAULT 0,
+        balance REAL DEFAULT 0,
+        notes TEXT,
+        loyalty_points INTEGER DEFAULT 0,
+        active INTEGER DEFAULT 1,
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(name)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS suppliers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        name TEXT NOT NULL,
+        phone TEXT,
+        email TEXT,
+        address TEXT,
+        balance REAL DEFAULT 0,
+        bonus_terms TEXT,
+        active INTEGER DEFAULT 1,
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_suppliers_name ON suppliers(name)');
   }
 
   /// جداول المرحلة ٥: التحويلات بين الفروع.

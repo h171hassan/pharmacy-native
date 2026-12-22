@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
 import 'local_db.dart';
+import 'party_models.dart';
 import 'product_models.dart';
 
 /// نتيجة سحب البيانات من السيرفر للتطبيق.
@@ -43,6 +44,19 @@ class CatalogSync {
       } catch (_) {
         // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول.
       }
+      // العملاء والموردون من مساراتهم الكاملة — bootstrap بيرجع عيّنة بس.
+      var customers = (boot['customers'] as List?) ?? const [];
+      var suppliers = (boot['suppliers'] as List?) ?? const [];
+      try {
+        final c = await api.raw('GET', '/api/customers');
+        customers = (c['rows'] as List?) ?? customers;
+      } catch (_) {}
+      try {
+        final s = await api.raw('GET', '/api/suppliers');
+        suppliers = (s['rows'] as List?) ?? suppliers;
+      } catch (_) {}
+      await _upsertCustomers(db, customers);
+      await _upsertSuppliers(db, suppliers);
       return PullReport(products: products, batches: batches);
     } on ApiException catch (e) {
       return PullReport(error: e.message);
@@ -72,6 +86,44 @@ class CatalogSync {
       count++;
     }
     return count;
+  }
+
+  Future<void> _upsertCustomers(Database db, List<dynamic> rows) async {
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final customer = Customer.fromApi(raw.cast<String, dynamic>());
+      final serverId = customer.serverId;
+      if (serverId == null) continue;
+      final existing = await db.query('customers', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+      if (existing.isEmpty) {
+        await db.insert('customers', customer.toDb());
+      } else {
+        final localId = (existing.first['id'] as num).toInt();
+        final pending = await db.query('outbox',
+            where: "entity = 'customer' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
+        if (pending.isNotEmpty) continue;
+        await db.update('customers', customer.toDb(), where: 'id = ?', whereArgs: [localId]);
+      }
+    }
+  }
+
+  Future<void> _upsertSuppliers(Database db, List<dynamic> rows) async {
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final supplier = Supplier.fromApi(raw.cast<String, dynamic>());
+      final serverId = supplier.serverId;
+      if (serverId == null) continue;
+      final existing = await db.query('suppliers', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+      if (existing.isEmpty) {
+        await db.insert('suppliers', supplier.toDb());
+      } else {
+        final localId = (existing.first['id'] as num).toInt();
+        final pending = await db.query('outbox',
+            where: "entity = 'supplier' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
+        if (pending.isNotEmpty) continue;
+        await db.update('suppliers', supplier.toDb(), where: 'id = ?', whereArgs: [localId]);
+      }
+    }
   }
 
   Future<int> _upsertBatches(Database db, List<dynamic> rows) async {

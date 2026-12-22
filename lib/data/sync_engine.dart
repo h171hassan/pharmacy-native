@@ -220,6 +220,16 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/receive', payload);
       case 'transfer_reject':
         return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/reject', payload);
+      case 'customer':
+        if (op == 'create') return OutboxRequest('POST', '/api/customers', payload);
+        return OutboxRequest('PUT', '/api/customers/${payload['id']}', payload);
+      case 'supplier':
+        if (op == 'create') return OutboxRequest('POST', '/api/suppliers', payload);
+        return OutboxRequest('PUT', '/api/suppliers/${payload['id']}', payload);
+      case 'customer_payment':
+        return OutboxRequest('POST', '/api/customer-payment', payload);
+      case 'supplier_payment':
+        return OutboxRequest('POST', '/api/supplier-payment', payload);
       case 'purchase_order':
         return OutboxRequest('POST', '/api/purchase-orders', payload);
       case 'sale_cancel':
@@ -256,6 +266,14 @@ class SyncEngine {
         }, where: 'id = ?', whereArgs: [localId]);
       case 'return':
         await db.update('returns', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'customer':
+        await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'supplier':
+        await db.update('suppliers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'customer':
+        await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'supplier':
+        await db.update('suppliers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'transfer':
         final code = (response['code'] ?? '').toString();
         await db.update('transfers', {
