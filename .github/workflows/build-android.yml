@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '1.0.0'
+  VERSION_NAME_OVERRIDE: '1.1.0'
 
 on:
   workflow_dispatch:
@@ -63,6 +63,51 @@ jobs:
           PYEOF
           fi
           grep -n -A4 'packaging {' "$f" || true
+
+      - name: Configure release signing
+        env:
+          KS_PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KS_KEY_PW: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/pharmacy-release.p12"
+          printf '%s\n' "storeFile=$RUNNER_TEMP/pharmacy-release.p12" "storePassword=$KS_PW" "keyAlias=$KS_ALIAS" "keyPassword=$KS_KEY_PW" > android/key.properties
+          echo "keystore bytes: $(stat -c%s "$RUNNER_TEMP/pharmacy-release.p12")"
+          echo "key.properties keys: $(cut -d= -f1 android/key.properties | tr '\n' ' ')"
+          python3 - android/app/build.gradle.kts <<'PYEOF'
+          import sys
+          p=sys.argv[1]; s=open(p).read()
+          if 'signingConfigs' in s and 'getByName("release")' in s:
+              print('signing already configured'); raise SystemExit(0)
+          loader = """
+          val keystoreProperties = java.util.Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+          }
+
+          """
+          idx = s.index('android {')
+          s = s[:idx] + loader + s[idx:]
+          idx = s.index('android {') + len('android {')
+          signing = """
+              signingConfigs {
+                  create("release") {
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                  }
+              }
+          """
+          s = s[:idx] + signing + s[idx:]
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          open(p,'w').write(s)
+          print('patched release signing')
+          PYEOF
+          grep -q 'getByName("release")' android/app/build.gradle.kts || { echo "ERROR: release signing not applied"; exit 1; }
+          grep -n 'signingConfig' android/app/build.gradle.kts | head -10
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
