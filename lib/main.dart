@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app/app_prefs.dart';
 import 'app/i18n.dart';
+import 'app/push_router.dart';
 import 'app/root_gate.dart';
 import 'app/theme.dart';
 
@@ -30,6 +31,8 @@ class PharmacyApp extends StatelessWidget {
         final isEnglish = prefs.languageId == 'en';
         return MaterialApp(
           title: isEnglish ? 'Pharmacy Management' : 'نظام الصيدلية',
+          // مفتاح عام: الضغط على إشعار بيفتح شاشته من أي مكان في التطبيق.
+          navigatorKey: appNavigatorKey,
           debugShowCheckedModeBanner: false,
           theme: buildPharmacyTheme(palette: palette),
           darkTheme: buildPharmacyTheme(palette: palette, brightness: Brightness.dark),

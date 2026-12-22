@@ -10,6 +10,8 @@ import 'app_prefs.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
+import 'push_router.dart';
+import '../data/push_service.dart';
 import 'startup_router.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
@@ -245,6 +247,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       // الشاشات بتفتح فاضية. لو النت قطع بنكمل باللي محفوظ محليًا.
       await _pullCatalog();
       AutoSync.instance.start(_api);
+      _startPush();
       _autoBackup();
       if (mounted) setState(() {});
       if (!mounted) return;
@@ -265,6 +268,18 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       rethrow;
     }
+  }
+
+  /// إشعارات Push (أندرويد FCM / ويندوز toast) — اختيارية ومابتوقفش التطبيق.
+  void _startPush() {
+    PushService.instance.start(
+      api: _api,
+      onOpen: (target) {
+        final user = _user;
+        if (user == null) return;
+        PushRouter.open(appNavigatorKey.currentContext ?? context, target, user: user, api: _api);
+      },
+    );
   }
 
   /// نسخة احتياطية تلقائية يومية (مرة واحدة في اليوم، بتحتفظ بآخر ٧).
@@ -305,6 +320,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
 
   Future<void> _logout() async {
     AutoSync.instance.stop();
+    await PushService.instance.stop();
     await _api.logout();
     await _settings.clearSession();
     if (!mounted) return;

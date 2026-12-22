@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "7325896673",
+    "project_id": "pharmacy-native",
+    "storage_bucket": "pharmacy-native.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:7325896673:android:67dafc5c093b6c78db8ca0",
+        "android_client_info": {
+          "package_name": "com.medicalstore.pharmacy_native"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB28-XXO2D1BBkNbDtXMEo9apEWn1FC9gw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

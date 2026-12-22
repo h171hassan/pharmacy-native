@@ -35,3 +35,23 @@
 - `dev@test-pharmacy.com` (مدير) · كاشير 1004: `cashier2@test-pharmacy.com` — كلمات المرور في مدير الأسرار/ملاحظات المالك، مش هنا.
 - فروع: 1003 (الرئيسي) و1004 (فرع اختبار التطبيق).
 - أوامر: `flutter test integration/<file> --dart-define=PHARM_BASE=… --dart-define=PHARM_TENANT=test-pharmacy --dart-define=PHARM_DEVICE=test-desk-1 --dart-define=PHARM_EMAIL=dev@test-pharmacy.com --dart-define=PHARM_PASSWORD='<من مدير الأسرار>'`
+
+## مرحلة الإشعارات (Push) — 1.10.0+15
+- `lib/data/push_service.dart`: أندرويد FCM (`firebase_core` 5.3.0، `firebase_messaging` 17.2.0،
+  `flutter_local_notifications` 22.0.0) + toast ويندوز (`local_notifier` 0.1.6).
+- `lib/app/push_router.dart`: تحويل نوع التنبيه لشاشة (shortage/expiry/transfer → المخزون،
+  shift_variance → الورديات، claim → التأمين، payroll، audit، telegram → الإعدادات).
+- `appNavigatorKey` في `main.dart` — الضغط على الإشعار بيفتح شاشته من أي مكان.
+- تسجيل التوكن: `POST /api/device-token` بـ`{token, platform, device_id}` — المسار لسه
+  بانتظار تأكيد وكيل السيرفر (ثابت في `PushService.tokenPath`).
+- `android/app/google-services.json` (project pharmacy-native، package
+  `com.medicalstore.pharmacy_native`) + google-services plugin 4.4.2 + core library desugaring 2.1.4.
+- **flutter_local_notifications مثبّتة على 22.x مش 23.x**: الإصدار 23 بيطلب compileSdk 37
+  (Flutter default = 36). متطلعش إلا لو رفعنا compileSdk في نفس الوقت.
+- ويندوز: `showWindowsToast` جاهزة، بس مصدر التنبيه لسه مش محدد (FCM مش بيوصل ويندوز) —
+  محتاج endpoint للسيرفر يعرض التنبيهات المعلّقة، أو نكتفي بتنبيهات جوه التطبيق.
+- **تحديث 1.10.0:** الرسائل **data-only** — `firebaseMessagingBackgroundHandler` (top-level)
+  بيعرض إشعار محلي في الخلفية، والضغط بيوصل عن طريق `getNotificationAppLaunchDetails`
+  (تطبيق مقفول) أو `onDidReceiveNotificationResponse` (مفتوح). العنوان/النص من `data.title`/`data.body`.
+- **ويندوز polling:** `GET /api/push/pending?device_id=...` كل 5 دقايق (+ أول سؤال بعد 20 ثانية)،
+  بيمنع التكرار بـ`_seen`، وأي فشل بيتجاهل. الثوابت: `PushService.pendingPath` و`windowsPollEvery`.
