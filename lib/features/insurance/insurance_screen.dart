@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../data/insurance_models.dart';
 import '../../data/insurance_repository.dart';
+import '../../data/party_repository.dart';
+import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
 
 /// التأمين والمطالبات + الأدوية المزمنة + سجل المراقبة.
@@ -28,6 +30,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
+    _tabs.addListener(() => setState(() {}));
     _load();
   }
 
@@ -76,6 +79,11 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         ),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _loading ? null : _addForTab,
+        icon: Icon(_addIcon),
+        label: Text(_addLabel),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
           : Column(
@@ -94,6 +102,241 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
               ],
             ),
     );
+  }
+
+  int get _tab => _tabs.index;
+
+  String get _addLabel => switch (_tab) {
+        0 => 'شركة تأمين',
+        1 => 'دواء مزمن',
+        _ => 'قيد مراقبة',
+      };
+
+  IconData get _addIcon => switch (_tab) {
+        0 => Icons.add_business_outlined,
+        1 => Icons.add_alert_outlined,
+        _ => Icons.shield_outlined,
+      };
+
+  Future<void> _addForTab() async {
+    switch (_tab) {
+      case 0:
+        await _addCompany();
+      case 1:
+        await _addChronic();
+      default:
+        await _addControlled();
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _addCompany() async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final coverage = TextEditingController(text: '0');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('شركة تأمين جديدة'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الشركة')),
+              TextField(controller: phone, keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'الهاتف')),
+              TextField(controller: coverage, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'نسبة التغطية %')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true) return;
+    try {
+      await widget.repository.addCompany(
+        name: name.text,
+        phone: phone.text,
+        coveragePercent: double.tryParse(coverage.text.trim()) ?? 0,
+      );
+      _toast('اتضافت شركة التأمين — هتتزامن مع السيرفر');
+      await _load();
+    } catch (e) {
+      _toast('مش قادر أضيف: $e');
+    }
+  }
+
+  Future<void> _addChronic() async {
+    final products = await ProductRepository().list();
+    final customers = await PartyRepository().customers();
+    if (!mounted) return;
+    if (products.isEmpty) {
+      _toast('مفيش أصناف — اسحب الأصناف من السيرفر الأول');
+      return;
+    }
+    if (customers.isEmpty) {
+      _toast('مفيش عملاء — ضيف عميل من شاشة العملاء الأول');
+      return;
+    }
+    final dose = TextEditingController();
+    final refill = TextEditingController(text: '30');
+    var customerId = customers.first.id ?? 0;
+    var productId = products.first.product.serverId ?? 0;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('دواء مزمن جديد'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<int>(
+                    initialValue: customerId,
+                    decoration: const InputDecoration(labelText: 'العميل'),
+                    items: [
+                      for (final c in customers)
+                        DropdownMenuItem(value: c.id ?? 0, child: Text(c.name, style: const TextStyle(fontSize: 13))),
+                    ],
+                    onChanged: (v) => setLocal(() => customerId = v ?? 0),
+                  ),
+                  DropdownButtonFormField<int>(
+                    initialValue: productId,
+                    decoration: const InputDecoration(labelText: 'الصنف'),
+                    items: [
+                      for (final p in products.where((p) => p.product.serverId != null))
+                        DropdownMenuItem(
+                            value: p.product.serverId!,
+                            child: Text(p.product.name, style: const TextStyle(fontSize: 13))),
+                    ],
+                    onChanged: (v) => setLocal(() => productId = v ?? 0),
+                  ),
+                  TextField(controller: dose, decoration: const InputDecoration(labelText: 'الجرعة')),
+                  TextField(controller: refill, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'كل كم يوم')),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (saved != true) return;
+    final customer = customers.firstWhere((c) => (c.id ?? 0) == customerId, orElse: () => customers.first);
+    final product = products.firstWhere((p) => p.product.serverId == productId, orElse: () => products.first);
+    try {
+      await widget.repository.addChronicMed(
+        customerId: customerId,
+        customerName: customer.name,
+        productId: productId,
+        productName: product.product.name,
+        dose: dose.text,
+        refillDays: int.tryParse(refill.text.trim()) ?? 30,
+      );
+      _toast('اتضاف الدواء المزمن — هيتزامن مع السيرفر');
+      await _load();
+    } catch (e) {
+      _toast('مش قادر أضيف: $e');
+    }
+  }
+
+  Future<void> _addControlled() async {
+    final products = await ProductRepository().list();
+    if (!mounted) return;
+    final controlled = products.where((p) => p.product.serverId != null).toList();
+    if (controlled.isEmpty) {
+      _toast('مفيش أصناف — اسحب الأصناف من السيرفر الأول');
+      return;
+    }
+    final qty = TextEditingController();
+    final patient = TextEditingController();
+    final doctor = TextEditingController();
+    final rxNo = TextEditingController();
+    final note = TextEditingController();
+    var productId = controlled.first.product.serverId!;
+    var type = 'receive';
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('قيد مراقبة جديد'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<int>(
+                    initialValue: productId,
+                    decoration: const InputDecoration(labelText: 'الصنف'),
+                    items: [
+                      for (final p in controlled)
+                        DropdownMenuItem(
+                            value: p.product.serverId!, child: Text(p.product.name, style: const TextStyle(fontSize: 13))),
+                    ],
+                    onChanged: (v) => setLocal(() => productId = v ?? 0),
+                  ),
+                  DropdownButtonFormField<String>(
+                    initialValue: type,
+                    decoration: const InputDecoration(labelText: 'النوع'),
+                    items: const [
+                      DropdownMenuItem(value: 'receive', child: Text('استلام')),
+                      DropdownMenuItem(value: 'dispense', child: Text('صرف')),
+                      DropdownMenuItem(value: 'adjust', child: Text('تسوية')),
+                      DropdownMenuItem(value: 'destroy', child: Text('إتلاف')),
+                    ],
+                    onChanged: (v) => setLocal(() => type = v ?? 'receive'),
+                  ),
+                  TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(signed: true),
+                      decoration: const InputDecoration(labelText: 'الكمية (+/-)')),
+                  TextField(controller: patient, decoration: const InputDecoration(labelText: 'المريض')),
+                  TextField(controller: doctor, decoration: const InputDecoration(labelText: 'الطبيب')),
+                  TextField(controller: rxNo, decoration: const InputDecoration(labelText: 'رقم الروشتة')),
+                  TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة')),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (saved != true) return;
+    final product = controlled.firstWhere((p) => p.product.serverId == productId, orElse: () => controlled.first);
+    try {
+      await widget.repository.addControlledEntry(
+        productId: productId,
+        productName: product.product.name,
+        type: type,
+        qtyStrips: int.tryParse(qty.text.trim()) ?? 0,
+        patientName: patient.text,
+        doctorName: doctor.text,
+        rxNo: rxNo.text,
+        note: note.text,
+      );
+      _toast('اتسجل القيد — هيتزامن مع السيرفر');
+      await _load();
+    } catch (e) {
+      _toast('مش قادر أسجل: $e');
+    }
   }
 
   Widget _claimsTab() {

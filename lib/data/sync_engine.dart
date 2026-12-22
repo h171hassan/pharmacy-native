@@ -236,6 +236,10 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/claims/settle', payload);
       case 'chronic_dispense':
         return OutboxRequest('POST', '/api/chronic/dispense', payload);
+      case 'insurance_company':
+        return OutboxRequest('POST', '/api/insurance_companies', payload);
+      case 'chronic_med':
+        return OutboxRequest('POST', '/api/chronic_meds', payload);
       case 'controlled':
         return OutboxRequest('POST', '/api/controlled', payload);
       case 'customer_payment':
@@ -286,6 +290,12 @@ class SyncEngine {
         await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'supplier':
         await db.update('suppliers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'insurance_company':
+        await db.update('insurance_companies', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'chronic_med':
+        await db.update('chronic_meds', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'controlled':
+        await db.update('controlled_log', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'shift_close':
         // الإغلاق مش بيعمل صف جديد — بيحدّث الوردية المفتوحة، فمفيش server_id جديد.
         break;

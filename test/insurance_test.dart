@@ -76,12 +76,13 @@ void main() {
 
     test('قيد يدوي في المراقبة بيدخل الطابور', () async {
       final repo = InsuranceRepository(db: db);
-      await repo.addControlledEntry(const ControlledEntry(
+      await repo.addControlledEntry(
+        productId: 2001,
         productName: 'ترامادول',
         type: 'receive',
         qtyStrips: 10,
         note: 'استلام من المورد',
-      ));
+      );
       final log = await repo.controlledLog();
       expect(log.length, 1);
       expect(log.first.typeLabel, 'استلام');

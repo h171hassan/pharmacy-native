@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
+import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
 import 'startup_router.dart';
@@ -28,6 +29,7 @@ class _RootGateState extends State<RootGate> {
   late ApiClient _api;
   _Stage _stage = _Stage.boot;
   LicenseStatus? _license;
+  PullReport? _lastPull;
   SessionUser? _user;
   List<String> _bootstrapKeys = const [];
   String? _gateMessage;
@@ -207,6 +209,10 @@ class _RootGateState extends State<RootGate> {
       _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
       await _settings.saveSession(_api.sessionCookie, user);
       await LocalDb.logSession(user);
+      // سحب الأصناف والتشغيلات والعملاء والموردين بعد الدخول — من غيرها
+      // الشاشات بتفتح فاضية. لو النت قطع بنكمل باللي محفوظ محليًا.
+      await _pullCatalog();
+      if (mounted) setState(() {});
       if (!mounted) return;
       setState(() {
         _user = user;
@@ -227,9 +233,25 @@ class _RootGateState extends State<RootGate> {
     }
   }
 
-  /// مزامنة طابور العمليات وترجيع ملخص للمستخدم.
+  /// سحب بيانات النظام (أصناف/تشغيلات/عملاء/موردين) للقاعدة المحلية.
+  Future<PullReport?> _pullCatalog() async {
+    try {
+      final report = await CatalogSync(api: _api).pullAll();
+      _lastPull = report;
+      return report;
+    } catch (e) {
+      _lastPull = PullReport(error: e.toString());
+      return _lastPull;
+    }
+  }
+
+  /// مزامنة: رفع العمليات المعلّقة ثم سحب بيانات النظام.
   Future<String> _sync() async {
     final report = await SyncEngine(api: _api).push();
+    final pulled = await _pullCatalog();
+    if (pulled != null && pulled.error == null) {
+      return '${report.summary} · ${pulled.summary}';
+    }
     return report.summary;
   }
 
@@ -275,6 +297,7 @@ class _RootGateState extends State<RootGate> {
           onLogout: _logout,
           onSync: _sync,
           api: _api,
+          pullNote: _lastPull?.error == null ? null : 'مش قادر أسحب بيانات النظام: ${_lastPull!.error}',
         );
     }
   }

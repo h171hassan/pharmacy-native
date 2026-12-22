@@ -36,7 +36,15 @@ class CatalogSync {
     if (db == null) return const PullReport(error: 'قاعدة البيانات المحلية مش متاحة');
     try {
       final boot = await api.bootstrap();
-      final products = await _upsertProducts(db, (boot['products'] as List?) ?? const []);
+      // القائمة الكاملة من /api/products — bootstrap بيرجّع المفعّل بس (وبعض
+      // الحقول ناقصة)، فبنستخدمه كخطة بديلة لو المسار الكامل فشل.
+      var productRows = (boot['products'] as List?) ?? const [];
+      try {
+        final full = await api.raw('GET', '/api/products');
+        final rows = (full['rows'] as List?) ?? (full['products'] as List?);
+        if (rows != null && rows.isNotEmpty) productRows = rows;
+      } catch (_) {}
+      final products = await _upsertProducts(db, productRows);
       var batches = 0;
       try {
         final res = await api.raw('GET', '/api/batches');

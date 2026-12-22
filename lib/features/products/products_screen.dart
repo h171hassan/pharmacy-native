@@ -9,10 +9,13 @@ import 'product_forms.dart';
 
 /// قائمة الأصناف — بحث وفلتر، وقراءة كلها من القاعدة المحلية.
 class ProductsScreen extends StatefulWidget {
-  const ProductsScreen({super.key, required this.repository, this.onOpenProduct});
+  const ProductsScreen({super.key, required this.repository, this.onOpenProduct, this.onPull});
 
   final ProductRepository repository;
   final void Function(ProductRow row)? onOpenProduct;
+
+  /// سحب الأصناف من السيرفر (بيتمرر من الرئيسية اللي معاها عميل الـAPI).
+  final Future<String> Function()? onPull;
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -23,6 +26,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   ProductFilter _filter = ProductFilter.all;
   List<ProductRow> _rows = const [];
   bool _loading = true;
+  bool _pulling = false;
+  String? _pullError;
 
   @override
   void initState() {
@@ -34,6 +39,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  /// سحب الأصناف من السيرفر (لو الجدول المحلي فاضي أو عايز أحدث نسخة).
+  Future<void> _pull() async {
+    final pull = widget.onPull;
+    if (pull == null) return;
+    setState(() {
+      _pulling = true;
+      _pullError = null;
+    });
+    try {
+      final message = await pull();
+      if (!mounted) return;
+      setState(() => _pullError = null);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _pullError = '$e');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر السحب: $e')));
+    } finally {
+      if (mounted) setState(() => _pulling = false);
+    }
   }
 
   Future<void> _load() async {
@@ -68,6 +96,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
       appBar: AppBar(
         title: const Text('الأصناف والتشغيلات'),
         actions: [
+          if (widget.onPull != null)
+            IconButton(
+              tooltip: 'اسحب الأصناف من السيرفر',
+              onPressed: _pulling ? null : _pull,
+              icon: _pulling
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.cloud_download_outlined),
+            ),
           IconButton(tooltip: 'تحديث', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
@@ -172,10 +208,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
             const Icon(Icons.medication_outlined, size: 52, color: PharmColors.line),
             const SizedBox(height: 12),
             Text(
-              _search.text.isEmpty ? 'مفيش أصناف لسه. ابدأ بإضافة صنف.' : 'مفيش نتايج للبحث ده.',
+              _search.text.isEmpty ? 'مفيش أصناف لسه.' : 'مفيش نتايج للبحث ده.',
               style: const TextStyle(color: PharmColors.muted, fontSize: 14),
               textAlign: TextAlign.center,
             ),
+            if (_pullError != null) ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text('آخر محاولة سحب فشلت: $_pullError',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: PharmColors.danger, fontSize: 12)),
+              ),
+            ],
+            if (_search.text.isEmpty && widget.onPull != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _pulling ? null : _pull,
+                icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                label: const Text('اسحب الأصناف من السيرفر'),
+              ),
+            ],
           ],
         ),
       ),

@@ -165,31 +165,138 @@ class InsuranceRepository {
     });
   }
 
-  /// قيد يدوي في سجل المراقبة (استلام/جرد/إتلاف).
-  Future<void> addControlledEntry(ControlledEntry entry) async {
+  /// قيد يدوي في سجل المراقبة (استلام/تسوية/إتلاف/صرف) — محليًا + طابور.
+  Future<int> addControlledEntry({
+    required int productId,
+    required String productName,
+    required String type,
+    required int qtyStrips,
+    String patientName = '',
+    String doctorName = '',
+    String rxNo = '',
+    String note = '',
+  }) async {
     final db = await _db;
-    if (db == null) return;
-    await db.transaction((txn) async {
+    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    if (productId <= 0) throw StateError('اختار الصنف');
+    if (qtyStrips == 0) throw StateError('الكمية مطلوبة');
+    final now = DateTime.now().toIso8601String();
+    return db.transaction((txn) async {
       final id = await txn.insert('controlled_log', {
-        ...entry.toDb(),
-        'created_at': DateTime.now().toIso8601String(),
+        'server_id': null,
+        'product_name': productName,
+        'type': type,
+        'qty_strips': qtyStrips,
+        'balance_after': 0,
+        'note': note.trim(),
+        'created_at': now,
       });
       await txn.insert('outbox', {
         'entity': 'controlled',
         'op': 'create',
         'local_id': id,
         'payload': jsonEncode({
-          'product_id': entry.serverId,
-          'type': entry.type,
-          'qty_strips': entry.qtyStrips,
-          'note': entry.note,
+          'product_id': productId,
+          'type': type,
+          'qty_strips': qtyStrips,
+          'patient_name': patientName.trim(),
+          'doctor_name': doctorName.trim(),
+          'rx_no': rxNo.trim(),
+          'note': note.trim(),
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': now,
+      });
+      return id;
+    });
+  }
+
+  /// إضافة شركة تأمين — محليًا + طابور المزامنة.
+  Future<int> addCompany({
+    required String name,
+    String phone = '',
+    double coveragePercent = 0,
+  }) async {
+    final db = await _db;
+    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('اسم الشركة مطلوب');
+    return db.transaction((txn) async {
+      final id = await txn.insert('insurance_companies', {
+        'server_id': null,
+        'name': clean,
+        'phone': phone.trim(),
+        'coverage_percent': coveragePercent,
+        'active': 1,
+      });
+      await txn.insert('outbox', {
+        'entity': 'insurance_company',
+        'op': 'create',
+        'local_id': id,
+        'payload': jsonEncode({
+          'name': clean,
+          'phone': phone.trim(),
+          'coverage_percent': coveragePercent,
         }),
         'status': 'pending',
         'attempts': 0,
         'created_at': DateTime.now().toIso8601String(),
       });
+      return id;
     });
   }
+
+  /// إضافة دواء مزمن (تذكير صرف) — محليًا + طابور المزامنة.
+  Future<int> addChronicMed({
+    required int customerId,
+    required String customerName,
+    required int productId,
+    required String productName,
+    String dose = '',
+    int refillDays = 30,
+    String nextRefill = '',
+  }) async {
+    final db = await _db;
+    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    if (customerId <= 0) throw StateError('اختار العميل');
+    if (productId <= 0) throw StateError('اختار الصنف');
+    if (refillDays <= 0) throw StateError('عدد أيام التكرار لازم يكون أكبر من صفر');
+    final next = nextRefill.trim().isEmpty
+        ? _dateOnly(DateTime.now().add(Duration(days: refillDays)))
+        : nextRefill.trim();
+    return db.transaction((txn) async {
+      final id = await txn.insert('chronic_meds', {
+        'server_id': null,
+        'customer_name': customerName,
+        'product_name': productName,
+        'dose': dose.trim(),
+        'refill_days': refillDays,
+        'next_refill': next,
+        'active': 1,
+      });
+      await txn.insert('outbox', {
+        'entity': 'chronic_med',
+        'op': 'create',
+        'local_id': id,
+        'payload': jsonEncode({
+          'customer_id': customerId,
+          'product_id': productId,
+          'dose': dose.trim(),
+          'refill_days': refillDays,
+          'next_refill': next,
+          'active': 1,
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return id;
+    });
+  }
+
+  static String _dateOnly(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// إجمالي المطالبات المعلقة (للتنبيه).
   Future<double> pendingClaimsTotal() async {

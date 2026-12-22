@@ -9,6 +9,7 @@ import '../data/print_service.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
 import '../data/api_client.dart';
+import '../data/catalog_sync.dart';
 import '../data/insurance_repository.dart';
 import '../data/shift_repository.dart';
 import '../features/shifts/shifts_screen.dart';
@@ -36,6 +37,7 @@ class HomeScreen extends StatelessWidget {
     required this.bootstrapKeys,
     this.onSync,
     this.api,
+    this.pullNote,
   });
 
   final SessionUser user;
@@ -48,6 +50,9 @@ class HomeScreen extends StatelessWidget {
 
   /// مزامنة طابور العمليات مع السيرفر (بترجع ملخص للعرض).
   final Future<String> Function()? onSync;
+
+  /// رسالة آخر سحب بيانات (نجاح أو فشل) — بتظهر فوق لو فيها مشكلة.
+  final String? pullNote;
 
   /// عميل الـAPI — بتستخدمه الشاشات اللي بتسحب من السيرفر مباشرة.
   final ApiClient? api;
@@ -119,6 +124,10 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _licenseCard(),
             const SizedBox(height: 14),
+            if (pullNote != null && pullNote!.isNotEmpty) ...[
+              ErrorBanner(pullNote!),
+              const SizedBox(height: 12),
+            ],
             _phaseBanner(),
             const SizedBox(height: 18),
             Row(
@@ -325,7 +334,15 @@ class HomeScreen extends StatelessWidget {
       onTap: () {
         if (m.phase == 2) {
           Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ProductsScreen(repository: ProductRepository()),
+            builder: (_) => ProductsScreen(
+              repository: ProductRepository(),
+              onPull: api == null
+                  ? null
+                  : () async {
+                      final report = await CatalogSync(api: api!).pullAll();
+                      return report.summary;
+                    },
+            ),
           ));
           return;
         }
