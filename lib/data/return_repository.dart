@@ -1,0 +1,193 @@
+import 'dart:convert';
+
+import 'package:sqflite/sqflite.dart' hide Batch;
+
+import 'local_db.dart';
+import 'return_math.dart';
+
+/// فاتورة في القائمة.
+class InvoiceRow {
+  const InvoiceRow({required this.row});
+
+  final Map<String, Object?> row;
+
+  int get id => (row['id'] as num).toInt();
+  int? get serverId => (row['server_id'] as num?)?.toInt();
+  String get invoiceNo => (row['invoice_no'] ?? '').toString();
+  String get status => (row['status'] ?? '').toString();
+  double get total => (row['total'] as num?)?.toDouble() ?? 0;
+  String get createdAt => (row['created_at'] ?? '').toString();
+  String get paymentMethod => (row['payment_method'] ?? '').toString();
+
+  bool get canReturn => status == 'completed' && serverId != null;
+  bool get synced => serverId != null;
+
+  String get statusLabel {
+    switch (status) {
+      case 'completed':
+        return 'مكتملة';
+      case 'held':
+        return 'معلّقة';
+      case 'cancelled':
+        return 'ملغاة';
+      case 'returned':
+        return 'مرتجعة';
+      default:
+        return status;
+    }
+  }
+}
+
+class ReturnResult {
+  const ReturnResult({required this.returnId, required this.total, required this.strips});
+
+  final int returnId;
+  final double total;
+  final int strips;
+}
+
+/// مستودع المرتجعات — بترجّع الكميات للتشغيلات الأصلية.
+class ReturnRepository {
+  ReturnRepository({Database? db}) : _injected = db;
+
+  final Database? _injected;
+
+  Future<Database?> get _db async => _injected ?? await LocalDb.instance();
+
+  /// فواتير للعرض (مكتملة/معلقة/ملغاة) مع فلترة نصية.
+  Future<List<InvoiceRow>> invoices({String query = '', bool todayOnly = false}) async {
+    final db = await _db;
+    if (db == null) return const [];
+    final where = <String>[];
+    final args = <Object?>[];
+    if (todayOnly) {
+      final now = DateTime.now();
+      where.add('created_at >= ?');
+      args.add(DateTime(now.year, now.month, now.day).toIso8601String());
+    }
+    if (query.trim().isNotEmpty) {
+      where.add('invoice_no LIKE ?');
+      args.add('%${query.trim()}%');
+    }
+    final rows = await db.query('sales',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: args.isEmpty ? null : args,
+        orderBy: 'created_at DESC',
+        limit: 200);
+    return rows.map((r) => InvoiceRow(row: r)).toList();
+  }
+
+  Future<List<Map<String, Object?>>> itemsOf(int saleId) async {
+    final db = await _db;
+    if (db == null) return const [];
+    return db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+  }
+
+  /// الكميات القابلة للمرتجع لكل سطر (بعد خصم اللي اترجع قبل كده).
+  Future<List<ReturnableLine>> returnableLines(int saleId) async {
+    final db = await _db;
+    if (db == null) return const [];
+    final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+    final returned = await db.rawQuery('''
+      SELECT ri.product_id, SUM(ri.qty_strips) AS qty
+      FROM return_items ri
+      JOIN returns r ON r.id = ri.return_id
+      WHERE r.sale_id = ?
+      GROUP BY ri.product_id
+    ''', [saleId]);
+    final returnedMap = {
+      for (final r in returned) (r['product_id'] as num).toInt(): (r['qty'] as num?)?.toInt() ?? 0
+    };
+    final result = <ReturnableLine>[];
+    for (final item in items) {
+      final productId = (item['product_id'] as num).toInt();
+      result.add(ReturnableLine(
+        productId: productId,
+        productName: (item['product_name'] ?? '').toString(),
+        soldStrips: (item['qty_strips'] as num?)?.toInt() ?? 0,
+        returnedStrips: returnedMap[productId] ?? 0,
+        pricePerStrip: (item['price'] as num?)?.toDouble() ?? 0,
+        batchId: (item['batch_id'] as num?)?.toInt(),
+      ));
+    }
+    return result;
+  }
+
+  /// تنفيذ مرتجع: إرجاع الكميات للتشغيلات + حفظ المرتجع + سطر مزامنة.
+  Future<ReturnResult> createReturn({
+    required InvoiceRow invoice,
+    required ReturnPlan plan,
+    String reason = '',
+    String userName = '',
+  }) async {
+    final db = await _db;
+    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (invoice.serverId == null) {
+      throw StateError('الفاتورة لسه ما اتزامنتش مع السيرفر — المرتجع هيتاح بعد المزامنة');
+    }
+
+    return db.transaction((txn) async {
+      final returnId = await txn.insert('returns', {
+        'sale_id': invoice.id,
+        'invoice_no': invoice.invoiceNo,
+        'total': plan.total,
+        'reason': reason,
+        'user_name': userName,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      final payloadItems = <Map<String, Object?>>[];
+      for (final line in plan.lines) {
+        await txn.insert('return_items', {
+          'return_id': returnId,
+          'product_id': line.productId,
+          'product_name': line.productName,
+          'batch_id': line.batchId,
+          'qty_strips': line.qtyStrips,
+          'price': line.qtyStrips == 0 ? 0 : line.total / line.qtyStrips,
+          'total': line.total,
+        });
+
+        // رجوع الكمية على نفس التشغيلة اللي اتباعت منها.
+        if (line.batchId != null) {
+          await txn.rawUpdate('UPDATE batches SET qty_strips = qty_strips + ? WHERE id = ?',
+              [line.qtyStrips, line.batchId]);
+        }
+
+        payloadItems.add({
+          'sale_item_id': line.batchId == null ? null : await _serverSaleItemId(txn, invoice.id!, line),
+          'qty_strips': line.qtyStrips,
+        });
+      }
+
+      await txn.insert('outbox', {
+        'entity': 'return',
+        'op': 'create',
+        'local_id': returnId,
+        'payload': jsonEncode({
+          'sale_id': invoice.serverId,
+          'items': payloadItems,
+          'reason': reason,
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      return ReturnResult(returnId: returnId, total: plan.total, strips: plan.strips);
+    });
+  }
+
+  Future<int?> _serverSaleItemId(DatabaseExecutor txn, int saleId, ReturnLine line) async {
+    final rows = await txn.query('sale_items',
+        where: 'sale_id = ? AND product_id = ?', whereArgs: [saleId, line.productId], limit: 1);
+    if (rows.isEmpty) return null;
+    return (rows.first['server_id'] as num?)?.toInt();
+  }
+
+  Future<List<Map<String, Object?>>> returnsOf(int saleId) async {
+    final db = await _db;
+    if (db == null) return const [];
+    return db.query('returns', where: 'sale_id = ?', whereArgs: [saleId], orderBy: 'created_at DESC');
+  }
+}

@@ -40,10 +40,20 @@ void main() {
       );
     });
 
-    test('فاتورة كاشير → POST /api/sales', () {
-      final r = SyncEngine.buildRequest('sale', 'create', {'invoice_no': 'INV-1', 'items': []});
+    test('فاتورة كاشير → POST /api/checkout (عقد النظام الحالي)', () {
+      final r = SyncEngine.buildRequest('sale', 'create', {'client_uuid': 'u-1', 'items': []});
       expect(r.method, 'POST');
-      expect(r.path, '/api/sales');
+      expect(r.path, '/api/checkout');
+    });
+
+    test('مرتجع → POST /api/return', () {
+      final r = SyncEngine.buildRequest('return', 'create', {'sale_id': 3, 'items': []});
+      expect(r.path, '/api/return');
+    });
+
+    test('إلغاء فاتورة → POST /api/sales/{id}/cancel', () {
+      final r = SyncEngine.buildRequest('sale_cancel', 'create', {'sale_id': 8, 'reason': 'خطأ'});
+      expect(r.path, '/api/sales/8/cancel');
     });
 
     test('نوع غير معروف بيرمي خطأ', () {

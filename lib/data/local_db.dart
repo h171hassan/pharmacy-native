@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 3,
+        version: 4,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -42,6 +42,7 @@ class LocalDb {
           ''');
           await _createProductTables(db);
           await _createSaleTables(db);
+          await _createReturnTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,6 +56,7 @@ class LocalDb {
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createProductTables(db);
           if (from < 3) await _createSaleTables(db);
+          if (from < 4) await _createReturnTables(db);
         },
       );
       return _db;
@@ -63,6 +65,25 @@ class LocalDb {
       _db = null;
       return null;
     }
+  }
+
+  /// بتبني كل الجداول على قاعدة معطاة (للاختبارات).
+  static Future<void> createSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS license_state (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, client_name TEXT, plan TEXT, expires_at TEXT,
+        effective_status TEXT, device_name TEXT, tenant_slug TEXT, raw_json TEXT, saved_at TEXT)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS session_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_email TEXT, user_name TEXT, role TEXT, saved_at TEXT)
+    ''');
+    await _createProductTables(db);
+    await _createSaleTables(db);
+    await _createReturnTables(db);
   }
 
   /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
@@ -76,6 +97,8 @@ class LocalDb {
         active_ingredient TEXT,
         category TEXT,
         company TEXT,
+        form TEXT,
+        requires_rx INTEGER DEFAULT 0,
         price_box REAL DEFAULT 0,
         price_strip REAL DEFAULT 0,
         units_per_box INTEGER DEFAULT 1,
@@ -133,6 +156,7 @@ class LocalDb {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         server_id INTEGER,
         invoice_no TEXT,
+        client_uuid TEXT,
         status TEXT DEFAULT 'completed',
         payment_method TEXT,
         subtotal REAL DEFAULT 0,
@@ -151,6 +175,7 @@ class LocalDb {
       CREATE TABLE IF NOT EXISTS sale_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         sale_id INTEGER NOT NULL,
+        server_id INTEGER,
         product_id INTEGER NOT NULL,
         product_name TEXT,
         batch_id INTEGER,
@@ -163,6 +188,35 @@ class LocalDb {
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  }
+
+  /// جداول المرحلة ٤: المرتجعات وسطورها.
+  static Future<void> _createReturnTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS returns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        sale_id INTEGER NOT NULL,
+        invoice_no TEXT,
+        total REAL DEFAULT 0,
+        reason TEXT,
+        user_name TEXT,
+        created_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS return_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        return_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        product_name TEXT,
+        batch_id INTEGER,
+        qty_strips INTEGER DEFAULT 0,
+        price REAL DEFAULT 0,
+        total REAL DEFAULT 0
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_return_items_return ON return_items(return_id)');
   }
 
   static Future<void> saveLicense(

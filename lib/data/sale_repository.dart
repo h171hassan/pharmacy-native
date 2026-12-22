@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:sqflite/sqflite.dart' hide Batch;
 
@@ -90,9 +91,11 @@ class SaleRepository {
       }
 
       final invoiceNo = _invoiceNumber(when);
+      final clientUuid = _uuid();
       final payment = CheckoutMath.settle(cart.total, paid);
       final saleId = await txn.insert('sales', {
         'invoice_no': invoiceNo,
+        'client_uuid': clientUuid,
         'status': 'completed',
         'payment_method': paymentMethod,
         'subtotal': cart.subtotal,
@@ -113,27 +116,38 @@ class SaleRepository {
         'entity': 'sale',
         'op': 'create',
         'local_id': saleId,
+        // نفس عقد /api/checkout في النظام الحالي (من كود الواجهة الشغالة).
         'payload': jsonEncode({
-          'invoice_no': invoiceNo,
-          'payment_method': paymentMethod,
-          'subtotal': cart.subtotal,
+          'client_uuid': clientUuid,
+          'branch_id': branchId,
+          'customer_id': null,
           'discount': cart.linesDiscount + cart.invoiceDiscount,
-          'total': payment.total,
-          'paid': payment.paid,
-          'change_due': payment.change,
-          'created_at': when.toIso8601String(),
+          'offline_cashier_email': userName,
+          // السيرفر بيرفض الفاتورة لو مجموع المدفوع مش مساوي للإجمالي،
+          // فبنبعت الإجمالي على طريقة الدفع المختارة، والباقي بيتحسب على الجهاز.
+          'paid_cash': paymentMethod == 'cash' ? payment.total : 0,
+          'paid_card': paymentMethod == 'card' ? payment.total : 0,
+          'paid_wallet': paymentMethod == 'wallet' ? payment.total : 0,
+          'paid_credit': 0,
+          'paid_insurance': 0,
+          'insurance_company_id': null,
+          'coupon_code': '',
+          'loyalty_points': 0,
           'items': [
             for (final l in cart.lines)
               {
-                'product_id': l.productId,
+                'local_product_id': l.productId,
+                'product_id': null,
+                'name': l.name,
                 'qty_strips': l.strips,
-                'unit': l.unit.name,
-                'qty': l.qty,
-                'price': l.unitPrice,
-                'discount': l.discount,
-                'total': l.total,
+                'unit_price': l.unitPrice,
+                'price_box': l.unit == SellUnit.box ? l.unitPrice : l.unitPrice * l.unitsPerBox,
+                'strips_per_box': l.unitsPerBox,
               }
           ],
+          // بيانات محلية للعرض بعد المزامنة (السيرفر بيرجع الكود بنفسه)
+          'local_invoice_no': invoiceNo,
+          'local_total': payment.total,
         }),
         'status': 'pending',
         'attempts': 0,
@@ -226,6 +240,15 @@ class SaleRepository {
     final db = await _db;
     if (db == null) return const [];
     return db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+  }
+
+  static String _uuid() {
+    final r = Random.secure();
+    final b = List<int>.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
   static String _invoiceNumber(DateTime when) {

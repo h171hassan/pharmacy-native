@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
 import '../data/models.dart';
 import '../data/product_repository.dart';
 import '../data/storage.dart';
+import '../data/print_service.dart';
+import '../data/receipt.dart';
 import '../data/sale_repository.dart';
+import '../data/return_repository.dart';
+import '../features/invoices/invoices_screen.dart';
+import '../features/settings/printer_settings_screen.dart';
 import '../features/pos/pos_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
@@ -58,6 +64,18 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'إعدادات الطباعة',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => PrinterSettingsScreen(
+                settings: settings,
+                onSystemText: (text) async {
+                  await Clipboard.setData(ClipboardData(text: text));
+                },
+              ),
+            )),
+            icon: const Icon(Icons.print_outlined),
+          ),
           if (onSync != null)
             IconButton(
               tooltip: 'مزامنة مع السيرفر',
@@ -297,12 +315,25 @@ class HomeScreen extends StatelessWidget {
           ));
           return;
         }
+        if (m.phase == 4) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => InvoicesScreen(returns: ReturnRepository(), userName: user.name),
+          ));
+          return;
+        }
         if (m.phase == 3) {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => PosScreen(
               products: ProductRepository(),
               sales: SaleRepository(),
               userName: user.name,
+              pharmacyName: user.pharmacyName.isEmpty ? 'نظام الصيدلية' : user.pharmacyName,
+              printService: PrintService(
+                settings,
+                onSystemText: (text) async {
+                  await Clipboard.setData(ClipboardData(text: text));
+                },
+              ),
             ),
           ));
           return;

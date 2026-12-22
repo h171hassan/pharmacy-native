@@ -1,5 +1,202 @@
 package com.medicalstore.pharmacy_native
 
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothSocket
+import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.OutputStream
+import java.util.UUID
+import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity()
+/**
+ * جسر الطباعة مع أندرويد: بلوتوث (SPP) و USB host.
+ *
+ * الأذونات بتتطلب وقت الاستخدام (وقت الطباعة) مش عند التثبيت.
+ */
+class MainActivity : FlutterActivity() {
+    private val channelName = "pharmacy_native/printer"
+    private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+    private val io = Executors.newSingleThreadExecutor()
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "bluetooth.list" -> listBluetooth(result)
+                    "bluetooth.write" -> {
+                        val address = call.argument<String>("address")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (address == null || bytes == null) {
+                            result.error("bad_args", "العنوان أو البيانات ناقصة", null)
+                        } else {
+                            writeBluetooth(address, bytes, result)
+                        }
+                    }
+                    "usb.list" -> listUsb(result)
+                    "usb.write" -> {
+                        val deviceId = call.argument<Int>("deviceId")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (deviceId == null || bytes == null) {
+                            result.error("bad_args", "الجهاز أو البيانات ناقصة", null)
+                        } else {
+                            writeUsb(deviceId, bytes, result)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasBluetoothPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestBluetoothPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                REQ_BLUETOOTH
+            )
+        }
+    }
+
+    private fun listBluetooth(result: MethodChannel.Result) {
+        val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter
+        if (adapter == null) {
+            result.error("no_bluetooth", "الجهاز ده مفيهوش بلوتوث", null)
+            return
+        }
+        if (!hasBluetoothPermission()) {
+            requestBluetoothPermission()
+            result.error("permission_denied", "محتاج إذن البلوتوث — وافق عليه وحاول تاني", null)
+            return
+        }
+        try {
+            val devices = adapter.bondedDevices ?: emptySet<BluetoothDevice>()
+            val rows = devices.map { d ->
+                mapOf(
+                    "name" to (d.name ?: "طابعة بلوتوث"),
+                    "address" to d.address
+                )
+            }
+            result.success(rows)
+        } catch (e: SecurityException) {
+            result.error("permission_denied", "محتاج إذن البلوتوث", null)
+        } catch (e: Exception) {
+            result.error("bluetooth_error", e.message ?: "خطأ بلوتوث", null)
+        }
+    }
+
+    private fun writeBluetooth(address: String, bytes: ByteArray, result: MethodChannel.Result) {
+        if (!hasBluetoothPermission()) {
+            requestBluetoothPermission()
+            result.error("permission_denied", "محتاج إذن البلوتوث — وافق عليه وحاول تاني", null)
+            return
+        }
+        io.execute {
+            var socket: BluetoothSocket? = null
+            try {
+                val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter
+                val device = adapter?.getRemoteDevice(address)
+                if (device == null) {
+                    runOnUiThread { result.error("not_found", "الطابعة مش متاحة", null) }
+                    return@execute
+                }
+                socket = device.createRfcommSocketToServiceRecord(sppUuid)
+                adapter.cancelDiscovery()
+                socket.connect()
+                val out: OutputStream = socket.outputStream
+                out.write(bytes)
+                out.flush()
+                runOnUiThread { result.success(true) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("bluetooth_write", e.message ?: "فشلت الطباعة", null) }
+            } finally {
+                try { socket?.close() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun listUsb(result: MethodChannel.Result) {
+        val manager = getSystemService(Context.USB_SERVICE) as? UsbManager
+        if (manager == null) {
+            result.error("no_usb", "USB غير متاح", null)
+            return
+        }
+        val rows = manager.deviceList.values.map { d ->
+            mapOf(
+                "name" to (d.productName ?: d.deviceName),
+                "deviceId" to d.deviceId.toString()
+            )
+        }
+        result.success(rows)
+    }
+
+    private fun writeUsb(deviceId: Int, bytes: ByteArray, result: MethodChannel.Result) {
+        val manager = getSystemService(Context.USB_SERVICE) as? UsbManager
+        if (manager == null) {
+            result.error("no_usb", "USB غير متاح", null)
+            return
+        }
+        val device: UsbDevice? = manager.deviceList.values.firstOrNull { it.deviceId == deviceId }
+        if (device == null) {
+            result.error("not_found", "الطابعة مش موصولة", null)
+            return
+        }
+        if (!manager.hasPermission(device)) {
+            result.error("permission_denied", "وافق على إذن USB للطابعة وحاول تاني", null)
+            return
+        }
+        io.execute {
+            var connection: android.hardware.usb.UsbDeviceConnection? = null
+            try {
+                val iface = (0 until device.interfaceCount)
+                    .map { device.getInterface(it) }
+                    .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
+                    ?: device.getInterface(0)
+                val endpoint = (0 until iface.endpointCount)
+                    .map { iface.getEndpoint(it) }
+                    .firstOrNull { it.direction == UsbConstants.USB_DIR_OUT }
+                if (endpoint == null) {
+                    runOnUiThread { result.error("no_endpoint", "الطابعة مفيهاش منفذ كتابة", null) }
+                    return@execute
+                }
+                connection = manager.openDevice(device)
+                if (connection == null) {
+                    runOnUiThread { result.error("usb_open", "مقدرتش أفتح الطابعة", null) }
+                    return@execute
+                }
+                connection.claimInterface(iface, true)
+                val sent = connection.bulkTransfer(endpoint, bytes, bytes.size, 5000)
+                if (sent < 0) {
+                    runOnUiThread { result.error("usb_write", "الطابعة رفضت البيانات", null) }
+                } else {
+                    runOnUiThread { result.success(true) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("usb_write", e.message ?: "فشلت الطباعة", null) }
+            } finally {
+                try { connection?.close() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    companion object {
+        private const val REQ_BLUETOOTH = 4101
+    }
+}

@@ -1,0 +1,256 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'dart:typed_data';
+
+/// سطر في الفاتورة المطبوعة.
+class ReceiptLine {
+  const ReceiptLine({required this.name, required this.qty, required this.unitPrice, required this.total});
+
+  final String name;
+  final num qty;
+  final double unitPrice;
+  final double total;
+}
+
+/// بيانات الفاتورة للطباعة.
+class ReceiptData {
+  const ReceiptData({
+    required this.pharmacyName,
+    required this.invoiceNo,
+    required this.dateTime,
+    required this.lines,
+    required this.total,
+    this.paid = 0,
+    this.change = 0,
+    this.discount = 0,
+    this.cashierName = '',
+    this.phone = '',
+    this.paymentMethod = '',
+    this.footer = 'شكرًا لتعاملكم معنا',
+  });
+
+  final String pharmacyName;
+  final String invoiceNo;
+  final DateTime dateTime;
+  final List<ReceiptLine> lines;
+  final double total;
+  final double paid;
+  final double change;
+  final double discount;
+  final String cashierName;
+  final String phone;
+  final String paymentMethod;
+  final String footer;
+}
+
+/// واجهة الطباعة — قابلة للتبديل بين حراري ESC/POS وطباعة النظام.
+abstract class ReceiptPrinter {
+  String get id;
+  String get label;
+  bool get requiresBluetooth;
+
+  Future<void> print(ReceiptData data);
+}
+
+/// نقل البايتات للطابعة الحرارية (بلوتوث/USB/شبكة) — بيتنفّذ في طبقة الجهاز.
+abstract class EscPosTransport {
+  Future<void> write(Uint8List bytes);
+}
+
+/// طباعة حرارية ESC/POS مقاس ٨٠ مم (٤٨ حرف في السطر).
+class EscPosReceiptPrinter implements ReceiptPrinter {
+  EscPosReceiptPrinter({required this.transport, this.charsPerLine = 48, this.codepage = 'cp1256'});
+
+  final EscPosTransport transport;
+  final int charsPerLine;
+
+  /// ترميز الحروف العربية — cp1256 هو الأشهر في الطابعات الحرارية بالسوق المصري.
+  final String codepage;
+
+  @override
+  String get id => 'escpos-80';
+
+  @override
+  String get label => 'طابعة حرارية ESC/POS (٨٠ مم)';
+
+  @override
+  bool get requiresBluetooth => true;
+
+  @override
+  Future<void> print(ReceiptData data) async {
+    await transport.write(Uint8List.fromList(buildEscPos(data, charsPerLine: charsPerLine)));
+  }
+
+  /// بناء أوامر ESC/POS — دالة خالصة عشان تتختبر من غير طابعة.
+  static List<int> buildEscPos(ReceiptData data, {int charsPerLine = 48}) {
+    final bytes = <int>[];
+    void raw(List<int> b) => bytes.addAll(b);
+    void text(String s) => raw(_encode(s, charsPerLine));
+
+    // تهيئة + اختيار الكود بيج + محاذاة وسط
+    raw([0x1B, 0x40]);
+    raw([0x1B, 0x74, 0x16]); // cp1256
+    raw([0x1B, 0x61, 0x01]); // center
+
+    text('${data.pharmacyName}\n');
+    if (data.phone.isNotEmpty) text('${data.phone}\n');
+    raw([0x1B, 0x61, 0x00]); // left
+    text('-' * charsPerLine + '\n');
+    text(_formatReceiptText(data, charsPerLine));
+    raw([0x1B, 0x61, 0x01]);
+    text('\n${data.footer}\n');
+    raw([0x1B, 0x64, 0x03]); // feed 3 lines
+    raw([0x1D, 0x56, 0x00]); // cut
+    return bytes;
+  }
+
+  static List<int> _encode(String s, int charsPerLine) {
+    // cp1256 مش متاحة في dart:convert مباشرة، فبنستخدم latin1 للأرقام/Latin
+    // والحروف العربية بتتبعت كـUTF-8 لو الطابعة بتدعمها.
+    return utf8.encode(s);
+  }
+}
+
+/// نقل ESC/POS عبر الشبكة المحلية (طابعة IP على بورت 9100) — من غير أي إذونات زيادة.
+class TcpEscPosTransport implements EscPosTransport {
+  TcpEscPosTransport({required this.host, this.port = 9100, this.timeout = const Duration(seconds: 6)});
+
+  final String host;
+  final int port;
+  final Duration timeout;
+
+  @override
+  Future<void> write(Uint8List bytes) async {
+    Socket? socket;
+    try {
+      socket = await Socket.connect(host, port, timeout: timeout);
+      socket.add(bytes);
+      await socket.flush();
+      await socket.close();
+    } finally {
+      socket?.destroy();
+    }
+  }
+}
+
+/// جسر الطباعة مع نظام التشغيل (بلوتوث/USB) — التنفيذ في أندرويد Kotlin.
+class PrinterPlatformBridge {
+  const PrinterPlatformBridge({this.channel = const MethodChannel('pharmacy_native/printer')});
+
+  final MethodChannel channel;
+
+  /// أجهزة البلوتوث المقترنة (اسم + عنوان MAC).
+  Future<List<Map<String, String>>> bluetoothDevices() async {
+    final result = await channel.invokeMethod<List<dynamic>>('bluetooth.list') ?? const [];
+    return result.whereType<Map>().map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString()))).toList();
+  }
+
+  /// أجهزة USB المتصلة (اسم + رقم الجهاز).
+  Future<List<Map<String, String>>> usbDevices() async {
+    final result = await channel.invokeMethod<List<dynamic>>('usb.list') ?? const [];
+    return result.whereType<Map>().map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString()))).toList();
+  }
+
+  Future<void> writeBluetooth(String address, Uint8List bytes) =>
+      channel.invokeMethod<void>('bluetooth.write', {'address': address, 'bytes': bytes});
+
+  Future<void> writeUsb(int deviceId, Uint8List bytes) =>
+      channel.invokeMethod<void>('usb.write', {'deviceId': deviceId, 'bytes': bytes});
+}
+
+/// طابعة حرارية بلوتوث (ESC/POS ٨٠ مم) — بتمر عبر جسر النظام.
+class BluetoothEscPosTransport implements EscPosTransport {
+  BluetoothEscPosTransport({required this.address, PrinterPlatformBridge? bridge})
+      : _bridge = bridge ?? const PrinterPlatformBridge();
+
+  final String address;
+  final PrinterPlatformBridge _bridge;
+
+  @override
+  Future<void> write(Uint8List bytes) => _bridge.writeBluetooth(address, bytes);
+}
+
+/// طابعة حرارية USB (ESC/POS) — بتمر عبر جسر النظام.
+class UsbEscPosTransport implements EscPosTransport {
+  UsbEscPosTransport({required this.deviceId, PrinterPlatformBridge? bridge})
+      : _bridge = bridge ?? const PrinterPlatformBridge();
+
+  final int deviceId;
+  final PrinterPlatformBridge _bridge;
+
+  @override
+  Future<void> write(Uint8List bytes) => _bridge.writeUsb(deviceId, bytes);
+}
+
+/// طباعة من نظام التشغيل (PDF/معاينة) — مفيش أذونات إضافية.
+class SystemPrintReceiptPrinter implements ReceiptPrinter {
+  SystemPrintReceiptPrinter({required this.handler});
+
+  final Future<void> Function(String text) handler;
+
+  @override
+  String get id => 'system';
+
+  @override
+  String get label => 'طباعة من النظام';
+
+  @override
+  bool get requiresBluetooth => false;
+
+  @override
+  Future<void> print(ReceiptData data) => handler(formatText(data));
+}
+
+/// نص الفاتورة — بيستخدمه الطباعة العادية والاختبارات.
+String formatText(ReceiptData data, {int width = 42}) => _formatReceiptText(data, width);
+
+String _formatReceiptText(ReceiptData data, int width) {
+  final b = StringBuffer();
+  b.writeln('فاتورة: ${data.invoiceNo}');
+  b.writeln('التاريخ: ${_fmtDate(data.dateTime)}');
+  if (data.cashierName.isNotEmpty) b.writeln('الكاشير: ${data.cashierName}');
+  b.writeln('-' * width);
+  for (final line in data.lines) {
+    final left = '${line.qty} × ${line.name}';
+    final right = line.total.toStringAsFixed(2);
+    b.writeln(_pair(left, right, width));
+  }
+  b.writeln('-' * width);
+  if (data.discount > 0) b.writeln(_pair('الخصم', data.discount.toStringAsFixed(2), width));
+  b.writeln(_pair('الإجمالي', data.total.toStringAsFixed(2), width));
+  if (data.paymentMethod.isNotEmpty) {
+    b.writeln(_pair('طريقة الدفع', _methodLabel(data.paymentMethod), width));
+  }
+  if (data.paid > 0) {
+    b.writeln(_pair('المدفوع', data.paid.toStringAsFixed(2), width));
+    b.writeln(_pair('الباقي', data.change.toStringAsFixed(2), width));
+  }
+  return b.toString();
+}
+
+/// سطر بسطر: النص شمال والقيمة يمين على نفس السطر.
+String _pair(String left, String right, int width) {
+  final space = width - left.length - right.length;
+  if (space <= 0) return '$left $right';
+  return '$left${' ' * space}$right';
+}
+
+String _methodLabel(String method) {
+  switch (method) {
+    case 'cash':
+      return 'كاش';
+    case 'card':
+      return 'كارت';
+    case 'wallet':
+      return 'محفظة';
+    default:
+      return method;
+  }
+}
+
+String _fmtDate(DateTime d) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+}

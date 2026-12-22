@@ -1,0 +1,57 @@
+import 'receipt.dart';
+import 'storage.dart';
+
+/// بيختار الطابعة حسب الإعدادات ويرجّع نسخة جاهزة للطباعة.
+class PrintService {
+  PrintService(this.settings, {this.onSystemText});
+
+  final AppSettings settings;
+
+  /// لما الطباعة النظامية بتتطلب — التطبيق بيعرض النص/يشاركه.
+  final Future<void> Function(String text)? onSystemText;
+
+  /// بيختار الناقل حسب نوع الطباعة المحفوظ في الإعدادات.
+  ReceiptPrinter get printer {
+    switch (settings.printerKind) {
+      case 'network':
+        if (settings.printerHost.isNotEmpty) {
+          return EscPosReceiptPrinter(
+            transport: TcpEscPosTransport(host: settings.printerHost, port: settings.printerPort),
+          );
+        }
+      case 'bluetooth':
+        if (settings.printerAddress.isNotEmpty) {
+          return EscPosReceiptPrinter(
+            transport: BluetoothEscPosTransport(address: settings.printerAddress),
+          );
+        }
+      case 'usb':
+        if (settings.printerUsbId != 0) {
+          return EscPosReceiptPrinter(transport: UsbEscPosTransport(deviceId: settings.printerUsbId));
+        }
+    }
+    return SystemPrintReceiptPrinter(handler: (text) async {
+      if (onSystemText != null) await onSystemText!(text);
+    });
+  }
+
+  /// إيصال تجربة للطباعة.
+  ReceiptData sampleReceipt() => ReceiptData(
+        pharmacyName: 'صيدلية تجريبية',
+        invoiceNo: 'TEST-0001',
+        dateTime: DateTime.now(),
+        cashierName: 'اختبار الطباعة',
+        paymentMethod: 'cash',
+        lines: const [
+          ReceiptLine(name: 'باراسيتامول ٥٠٠', qty: 2, unitPrice: 12.5, total: 25),
+          ReceiptLine(name: 'فيتامين سي', qty: 1, unitPrice: 30, total: 30),
+        ],
+        total: 55,
+        paid: 100,
+        change: 45,
+      );
+
+  String get label => printer.label;
+
+  Future<void> print(ReceiptData data) => printer.print(data);
+}

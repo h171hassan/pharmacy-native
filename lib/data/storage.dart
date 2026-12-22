@@ -17,6 +17,11 @@ class AppSettings {
     this.sessionCookie,
     this.licenseJson,
     this.userJson,
+    this.printerHost = '',
+    this.printerPort = 9100,
+    this.printerKind = 'system',
+    this.printerAddress = '',
+    this.printerUsbId = 0,
   });
 
   String installId;
@@ -27,6 +32,13 @@ class AppSettings {
   Map<String, dynamic>? licenseJson;
   Map<String, dynamic>? userJson;
 
+  /// إعدادات الطباعة: 'system' أو 'escpos' (طابعة شبكة على host:port).
+  String printerHost;
+  int printerPort;
+  String printerKind;
+  String printerAddress;
+  int printerUsbId;
+
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
   static const _kTenant = 'pharm_tenant_slug';
@@ -34,6 +46,11 @@ class AppSettings {
   static const _kSession = 'pharm_session_cookie';
   static const _kLicense = 'pharm_license_cache';
   static const _kUser = 'pharm_user_cache';
+  static const _kPrinterHost = 'pharm_printer_host';
+  static const _kPrinterPort = 'pharm_printer_port';
+  static const _kPrinterKind = 'pharm_printer_kind';
+  static const _kPrinterAddress = 'pharm_printer_address';
+  static const _kPrinterUsb = 'pharm_printer_usb';
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
@@ -60,6 +77,11 @@ class AppSettings {
       sessionCookie: p.getString(_kSession),
       licenseJson: license,
       userJson: user,
+      printerHost: p.getString(_kPrinterHost) ?? '',
+      printerPort: p.getInt(_kPrinterPort) ?? 9100,
+      printerKind: p.getString(_kPrinterKind) ?? 'system',
+      printerAddress: p.getString(_kPrinterAddress) ?? '',
+      printerUsbId: p.getInt(_kPrinterUsb) ?? 0,
     );
   }
 
@@ -77,6 +99,26 @@ class AppSettings {
       deviceName = device.trim();
       await p.setString(_kDeviceName, deviceName);
     }
+  }
+
+  Future<void> savePrinter({
+    required String kind,
+    String? host,
+    int? port,
+    String? address,
+    int? usbId,
+  }) async {
+    printerKind = kind;
+    if (host != null) printerHost = host.trim();
+    if (port != null) printerPort = port;
+    if (address != null) printerAddress = address.trim();
+    if (usbId != null) printerUsbId = usbId;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kPrinterKind, printerKind);
+    await p.setString(_kPrinterHost, printerHost);
+    await p.setInt(_kPrinterPort, printerPort);
+    await p.setString(_kPrinterAddress, printerAddress);
+    await p.setInt(_kPrinterUsb, printerUsbId);
   }
 
   Future<void> saveLicense(LicenseStatus status) async {

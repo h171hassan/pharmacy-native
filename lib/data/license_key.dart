@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// فحص مفتاح الترخيص محليًا قبل إرساله للسيرفر.
 ///
 /// الصيغة الرسمية: `PHARM2.<payload>.<signature>` — JWT موقّع بطول ~334 حرف.
@@ -96,7 +98,8 @@ class LicenseKeyParser {
       while (s.length % 4 != 0) {
         s += '=';
       }
-      final decoded = String.fromCharCodes(_b64Decode(s));
+      // فك الـbase64 كـUTF-8 — من غير كده الأسماء العربية بتطلع مشفّرة.
+      final decoded = utf8.decode(_b64Decode(s), allowMalformed: true);
       return _asMap(decoded);
     } catch (_) {
       return null;

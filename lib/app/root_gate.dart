@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
 import '../data/local_db.dart';
+import '../data/login_guard.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
 import '../data/sync_engine.dart';
@@ -148,14 +149,30 @@ class _RootGateState extends State<RootGate> {
   }
 
   Future<void> _login({required String email, required String password, required String pin}) async {
-    if (pin.isNotEmpty) {
-      await _api.loginPin(email: email, pin: pin);
-    } else {
-      await _api.loginPassword(email: email, password: password);
+    try {
+      if (pin.isNotEmpty) {
+        await _api.loginPin(email: email, pin: pin);
+      } else {
+        await _api.loginPassword(email: email, password: password);
+      }
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        // رسالة واضحة: غالبًا الحساب مش تابع للصيدلية المفعّلة على الجهاز.
+        throw ApiException(LoginGuard.unauthorizedMessage(_settings.tenantSlug),
+            code: e.code, status: e.status, data: e.data);
+      }
+      rethrow;
     }
     await _settings.saveSession(_api.sessionCookie, null);
     try {
       final boot = await _api.bootstrap();
+      // مفيش طريق للرئيسية بحساب من صيدلية تانية.
+      final bootSlug = LoginGuard.tenantSlugFromBootstrap(boot);
+      if (!LoginGuard.matchesTenant(bootSlug, _settings.tenantSlug)) {
+        await _api.logout();
+        await _settings.clearSession();
+        throw ApiException(LoginGuard.tenantMismatchMessage, code: 'tenant_mismatch', status: 403);
+      }
       final user = SessionUser.fromBootstrap(boot);
       _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
       await _settings.saveSession(_api.sessionCookie, user);

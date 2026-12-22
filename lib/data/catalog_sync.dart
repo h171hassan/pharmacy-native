@@ -1,0 +1,121 @@
+import 'dart:convert';
+
+import 'package:sqflite/sqflite.dart' hide Batch;
+
+import 'api_client.dart';
+import 'local_db.dart';
+import 'product_models.dart';
+
+/// نتيجة سحب البيانات من السيرفر للتطبيق.
+class PullReport {
+  const PullReport({this.products = 0, this.batches = 0, this.error});
+
+  final int products;
+  final int batches;
+  final String? error;
+
+  String get summary =>
+      error != null ? 'تعذر السحب: $error' : 'اتسحب $products صنف و$batches تشغيلة';
+}
+
+/// سحب بيانات النظام (أصناف/تشغيلات) من السيرفر للقاعدة المحلية.
+///
+/// القاعدة: السيرفر هو المصدر في القراءة. أي صنف موجود عندنا ومش متزامن
+/// (فيه تعديل محلي مستني في الطابور) مش بنكتب فوقه — عشان ما نضيعش شغل المستخدم.
+class CatalogSync {
+  CatalogSync({required this.api, Database? db}) : _injected = db;
+
+  final ApiClient api;
+  final Database? _injected;
+
+  Future<Database?> get _db async => _injected ?? await LocalDb.instance();
+
+  Future<PullReport> pullAll() async {
+    final db = await _db;
+    if (db == null) return const PullReport(error: 'قاعدة البيانات المحلية مش متاحة');
+    try {
+      final boot = await api.bootstrap();
+      final products = await _upsertProducts(db, (boot['products'] as List?) ?? const []);
+      var batches = 0;
+      try {
+        final res = await api.raw('GET', '/api/batches');
+        batches = await _upsertBatches(db, (res['rows'] as List?) ?? (res['batches'] as List?) ?? const []);
+      } catch (_) {
+        // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول.
+      }
+      return PullReport(products: products, batches: batches);
+    } on ApiException catch (e) {
+      return PullReport(error: e.message);
+    }
+  }
+
+  Future<int> _upsertProducts(Database db, List<dynamic> rows) async {
+    var count = 0;
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final product = Product.fromApi(raw.cast<String, dynamic>());
+      final serverId = product.serverId;
+      if (serverId == null) continue;
+
+      final existing = await db.query('products', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+      if (existing.isEmpty) {
+        await db.insert('products', product.toDb());
+        count++;
+        continue;
+      }
+      final localId = (existing.first['id'] as num).toInt();
+      final pending = await db.query('outbox',
+          where: "entity = 'product' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
+      if (pending.isNotEmpty) continue; // تعديل محلي مستني — منكتبش فوقه
+
+      await db.update('products', product.toDb(), where: 'id = ?', whereArgs: [localId]);
+      count++;
+    }
+    return count;
+  }
+
+  Future<int> _upsertBatches(Database db, List<dynamic> rows) async {
+    var count = 0;
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final m = raw.cast<String, dynamic>();
+      final serverId = (m['id'] as num?)?.toInt();
+      final productServerId = (m['product_id'] as num?)?.toInt();
+      if (serverId == null || productServerId == null) continue;
+
+      final productRows =
+          await db.query('products', where: 'server_id = ?', whereArgs: [productServerId], limit: 1);
+      if (productRows.isEmpty) continue;
+      final localProductId = (productRows.first['id'] as num).toInt();
+
+      final batch = Batch(
+        serverId: serverId,
+        productId: localProductId,
+        batchNo: (m['batch_no'] ?? '').toString(),
+        expiryDate: (m['expiry_date'] ?? '').toString(),
+        qtyStrips: (m['qty_strips'] as num?)?.toInt() ?? 0,
+        costStrip: (m['cost_strip'] as num?)?.toDouble() ?? 0,
+        bonusQty: (m['bonus_qty'] as num?)?.toInt() ?? 0,
+        branchId: (m['branch_id'] as num?)?.toInt(),
+        supplierId: (m['supplier_id'] as num?)?.toInt(),
+      );
+
+      final existing = await db.query('batches', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+      if (existing.isEmpty) {
+        await db.insert('batches', batch.toDb());
+      } else {
+        final localId = (existing.first['id'] as num).toInt();
+        final pending = await db.query('outbox',
+            where: "entity = 'batch' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
+        if (pending.isNotEmpty) continue;
+        await db.update('batches', batch.toDb(), where: 'id = ?', whereArgs: [localId]);
+      }
+      count++;
+    }
+    return count;
+  }
+
+  /// حفظ منتج محليًا من JSON خام (للاختبارات).
+  static Map<String, dynamic> decode(String json) =>
+      (jsonDecode(json) as Map).cast<String, dynamic>();
+}

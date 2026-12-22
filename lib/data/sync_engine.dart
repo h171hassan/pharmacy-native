@@ -82,7 +82,8 @@ class SyncEngine {
       }
 
       try {
-        final response = await _dispatch(entity, op, localId, payload);
+        final resolved = await _withServerIds(db, entity, payload);
+        final response = await _dispatch(entity, op, localId, resolved);
         await _markDone(db, id, entity, localId, response);
         pushed++;
       } on ApiException catch (e) {
@@ -123,6 +124,55 @@ class SyncEngine {
     );
   }
 
+  /// تحويل المعرّفات المحلية لمعرّفات السيرفر قبل الإرسال.
+  ///
+  /// أي صنف لسه ما اتزامنش → بنرمي خطأ شبكي (بيخلي السطر pending ويتجرب بعدين)
+  /// بدل ما نبعت معرّف محلي للسيرفر.
+  Future<Map<String, dynamic>> _withServerIds(
+    Database db,
+    String entity,
+    Map<String, dynamic> payload,
+  ) async {
+    Future<int?> serverProductId(Object? localId) async {
+      final id = (localId as num?)?.toInt();
+      if (id == null) return null;
+      final rows = await db.query('products', where: 'id = ?', whereArgs: [id], limit: 1);
+      if (rows.isEmpty) return null;
+      return (rows.first['server_id'] as num?)?.toInt();
+    }
+
+    final out = Map<String, dynamic>.from(payload);
+
+    if (entity == 'batch') {
+      final serverProduct = await serverProductId(out['local_product_id'] ?? out['product_id']);
+      if (serverProduct == null) {
+        throw ApiException('الصنف لسه ما اتزامنش — التشغيلة هتتبعت بعديه', code: 'network');
+      }
+      out['product_id'] = serverProduct;
+      out.remove('local_product_id');
+      return out;
+    }
+
+    if (entity == 'sale') {
+      final items = (out['items'] as List?) ?? const [];
+      final resolvedItems = <Map<String, dynamic>>[];
+      for (final raw in items) {
+        final item = Map<String, dynamic>.from((raw as Map).cast<String, dynamic>());
+        final serverProduct = await serverProductId(item['local_product_id'] ?? item['product_id']);
+        if (serverProduct == null) {
+          throw ApiException('في صنف في الفاتورة لسه ما اتزامنش — الفاتورة هتتبعت بعديه', code: 'network');
+        }
+        item['product_id'] = serverProduct;
+        item.remove('local_product_id');
+        resolvedItems.add(item);
+      }
+      out['items'] = resolvedItems;
+      return out;
+    }
+
+    return out;
+  }
+
   /// بيحوّل سطر الطابور لنداء السيرفر الصح.
   Future<Map<String, dynamic>> _dispatch(
     String entity,
@@ -152,8 +202,16 @@ class SyncEngine {
         if (op == 'delete') return OutboxRequest('DELETE', '/api/batches/$serverId', payload);
         return OutboxRequest('PUT', '/api/batches/$serverId', payload);
       case 'sale':
-        // الفاتورة بتتبعت كاملة (سطورها جواها) — السيرفر هو اللي بيرقمها ويخصم مخزونه.
-        return OutboxRequest('POST', '/api/sales', payload);
+        // POST /api/checkout هو مسار البيع في النظام الحالي، وبيرجع {id, code}.
+        // client_uuid جوه البودي بيمنع تكرار الفاتورة لو اتبعتت مرتين.
+        return OutboxRequest('POST', '/api/checkout', payload);
+      case 'return':
+        // POST /api/return {sale_id, items:[{sale_item_id, qty_strips}], reason}
+        return OutboxRequest('POST', '/api/return', payload);
+      case 'hold':
+        return OutboxRequest('POST', '/api/hold', payload);
+      case 'sale_cancel':
+        return OutboxRequest('POST', '/api/sales/${payload['sale_id']}/cancel', payload);
       case 'substitute':
         return OutboxRequest('POST', '/api/products/${payload['product_id']}/substitutes', payload);
       default:
@@ -169,12 +227,23 @@ class SyncEngine {
     Map<String, dynamic> response,
   ) async {
     await db.update('outbox', {'status': 'done'}, where: 'id = ?', whereArgs: [outboxId]);
-    final newServerId = (response['id'] as num?)?.toInt() ?? (response['row'] is Map ? (response['row']['id'] as num?)?.toInt() : null);
+    final newServerId = (response['id'] as num?)?.toInt() ??
+        (response['row'] is Map ? (response['row']['id'] as num?)?.toInt() : null);
     if (newServerId == null || localId == null) return;
-    if (entity == 'product') {
-      await db.update('products', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
-    } else if (entity == 'batch') {
-      await db.update('batches', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+    switch (entity) {
+      case 'product':
+        await db.update('products', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'batch':
+        await db.update('batches', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'sale':
+        // السيرفر بيرجع {id, code} — بنخزن رقم الفاتورة الرسمي مكان المؤقت.
+        final code = (response['code'] ?? '').toString();
+        await db.update('sales', {
+          'server_id': newServerId,
+          if (code.isNotEmpty) 'invoice_no': code,
+        }, where: 'id = ?', whereArgs: [localId]);
+      case 'return':
+        await db.update('returns', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
     }
   }
 

@@ -125,7 +125,13 @@ class ProductRepository {
         await txn.update('batches', data, where: 'id = ?', whereArgs: [id]);
       }
       await _enqueue(txn, entity: 'batch', op: isNew ? 'create' : 'update', localId: id,
-          payload: {...batch.copyWith(id: id).toApi(), 'local_id': id});
+          payload: {
+            ...batch.copyWith(id: id).toApi(),
+            'local_id': id,
+            // معرّف الصنف المحلي — المزامنة بتحوّله لمعرّف السيرفر وقت الإرسال.
+            'local_product_id': batch.productId,
+            'product_id': null,
+          });
       return id;
     });
   }

@@ -227,7 +227,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
-                  if (parsed.isOfficial && parsed.clientName != null)
+                  if (parsed.isOfficial && (parsed.clientName ?? '').trim().isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Row(

@@ -4,16 +4,27 @@ import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../data/cart_math.dart';
 import '../../data/product_repository.dart';
+import '../../data/print_service.dart';
+import '../../data/receipt.dart';
 import '../../data/sale_repository.dart';
 import '../../widgets/common.dart';
 
 /// الكاشير: بحث/باركود → سلة → دفع → فاتورة محفوظة محليًا في طابور المزامنة.
 class PosScreen extends StatefulWidget {
-  const PosScreen({super.key, required this.products, required this.sales, this.userName = ''});
+  const PosScreen({
+    super.key,
+    required this.products,
+    required this.sales,
+    this.userName = '',
+    this.printService,
+    this.pharmacyName = 'نظام الصيدلية',
+  });
 
   final ProductRepository products;
   final SaleRepository sales;
   final String userName;
+  final PrintService? printService;
+  final String pharmacyName;
 
   @override
   State<PosScreen> createState() => _PosScreenState();
@@ -149,9 +160,50 @@ class _PosScreenState extends State<PosScreen> {
             },
             child: const Text('نسخ'),
           ),
+          if (widget.printService != null)
+            TextButton(
+              onPressed: () async {
+                try {
+                  await widget.printService!.print(_receiptFor(sale, payment, items));
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text('اتبعتت للطباعة — ${widget.printService!.label}')),
+                    );
+                  }
+                } catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text('تعذرت الطباعة: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('طباعة'),
+            ),
           FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
         ],
       ),
+    );
+  }
+
+  ReceiptData _receiptFor(SaleResult sale, _CheckoutResult payment, List<Map<String, Object?>> items) {
+    return ReceiptData(
+      pharmacyName: widget.pharmacyName,
+      invoiceNo: sale.invoiceNo,
+      dateTime: DateTime.now(),
+      cashierName: widget.userName,
+      lines: [
+        for (final item in items)
+          ReceiptLine(
+            name: (item['product_name'] ?? '').toString(),
+            qty: (item['qty_strips'] as num?) ?? 0,
+            unitPrice: (item['price'] as num?)?.toDouble() ?? 0,
+            total: (item['total'] as num?)?.toDouble() ?? 0,
+          )
+      ],
+      total: sale.total,
+      paid: payment.paid,
+      change: (payment.paid - sale.total).clamp(0, double.infinity),
     );
   }
 

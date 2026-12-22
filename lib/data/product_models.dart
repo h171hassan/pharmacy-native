@@ -10,6 +10,8 @@ class Product {
     this.activeIngredient = '',
     this.category = '',
     this.company = '',
+    this.form = '',
+    this.requiresRx = false,
     this.priceBox = 0,
     this.priceStrip = 0,
     this.unitsPerBox = 1,
@@ -25,6 +27,8 @@ class Product {
   final String activeIngredient;
   final String category;
   final String company;
+  final String form;
+  final bool requiresRx;
   final double priceBox;
   final double priceStrip;
   final int unitsPerBox;
@@ -40,6 +44,8 @@ class Product {
     String? activeIngredient,
     String? category,
     String? company,
+    String? form,
+    bool? requiresRx,
     double? priceBox,
     double? priceStrip,
     int? unitsPerBox,
@@ -55,6 +61,8 @@ class Product {
         activeIngredient: activeIngredient ?? this.activeIngredient,
         category: category ?? this.category,
         company: company ?? this.company,
+        form: form ?? this.form,
+        requiresRx: requiresRx ?? this.requiresRx,
         priceBox: priceBox ?? this.priceBox,
         priceStrip: priceStrip ?? this.priceStrip,
         unitsPerBox: unitsPerBox ?? this.unitsPerBox,
@@ -70,6 +78,8 @@ class Product {
         'active_ingredient': activeIngredient,
         'category': category,
         'company': company,
+        'form': form,
+        'requires_rx': requiresRx ? 1 : 0,
         'price_box': priceBox,
         'price_strip': priceStrip,
         'units_per_box': unitsPerBox,
@@ -86,6 +96,8 @@ class Product {
         activeIngredient: (m['active_ingredient'] ?? '').toString(),
         category: (m['category'] ?? '').toString(),
         company: (m['company'] ?? '').toString(),
+        form: (m['form'] ?? '').toString(),
+        requiresRx: (m['requires_rx'] as num?)?.toInt() == 1,
         priceBox: (m['price_box'] as num?)?.toDouble() ?? 0,
         priceStrip: (m['price_strip'] as num?)?.toDouble() ?? 0,
         unitsPerBox: (m['units_per_box'] as num?)?.toInt() ?? 1,
@@ -101,12 +113,14 @@ class Product {
         'barcode': barcode,
         'active_ingredient': activeIngredient,
         'category': category,
-        'company': company,
+        'manufacturer': company,
+        'form': form,
+        'requires_rx': requiresRx ? 1 : 0,
         'price_box': priceBox,
         'price_strip': priceStrip,
-        'units_per_box': unitsPerBox,
-        'min_qty': minStrips,
-        'is_active': isActive ? 1 : 0,
+        'strips_per_box': unitsPerBox,
+        'min_stock': minStrips,
+        'active': isActive ? 1 : 0,
       };
 
   factory Product.fromApi(Map<String, dynamic> j) => Product(
@@ -115,14 +129,28 @@ class Product {
         barcode: (j['barcode'] ?? '').toString(),
         activeIngredient: (j['active_ingredient'] ?? '').toString(),
         category: (j['category'] ?? '').toString(),
-        company: (j['company'] ?? '').toString(),
-        priceBox: (j['price_box'] as num?)?.toDouble() ?? 0,
-        priceStrip: (j['price_strip'] as num?)?.toDouble() ?? 0,
-        unitsPerBox: (j['units_per_box'] as num?)?.toInt() ?? 1,
-        minStrips: ((j['min_qty'] ?? j['min_strips']) as num?)?.toInt() ?? 0,
-        isActive: (j['is_active'] as num?)?.toInt() != 0,
+        company: (j['manufacturer'] ?? j['company'] ?? '').toString(),
+        form: (j['form'] ?? '').toString(),
+        requiresRx: _int(j['requires_rx']) == 1,
+        priceBox: _num(j['price_box']),
+        priceStrip: _num(j['price_strip']),
+        unitsPerBox: _int(j['strips_per_box']) ?? 1,
+        minStrips: _int(j['min_stock']) ?? _int(j['min_qty']) ?? _int(j['min_strips']) ?? 0,
+        isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
       );
+
+  static int? _int(Object? v) {
+    if (v == null || v == '') return null;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString().trim());
+  }
+
+  static double _num(Object? v) {
+    if (v == null || v == '') return 0;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString()) ?? 0;
+  }
 }
 
 /// تشغيلة (باتش) — رقم التشغيلة + الصلاحية + الكمية بالشريط + التكلفة.
