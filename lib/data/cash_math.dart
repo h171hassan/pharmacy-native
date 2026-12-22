@@ -2,13 +2,14 @@ import '../app/i18n.dart';
 
 /// حسابات الخزنة والوردية — دوال خالصة.
 class CashMath {
-  /// المتوقع في الخزنة = عهدة الفتح + مبيعات كاش − مصروفات كاش.
+  /// المتوقع في الخزنة = عهدة الفتح + مبيعات كاش − مرتجعات كاش − مصروفات كاش.
   static double expectedCash({
     required double openingCash,
     required double cashSales,
+    double cashRefunds = 0,
     required double cashExpenses,
   }) =>
-      _round2(openingCash + cashSales - cashExpenses);
+      _round2(openingCash + cashSales - cashRefunds - cashExpenses);
 
   /// الفرق بين العد الفعلي والمتوقع (موجب = زيادة، سالب = عجز).
   static double difference({required double counted, required double expected}) =>
@@ -36,5 +37,61 @@ class CashMath {
     return null;
   }
 
+  /// توزيع دفعة مقسّمة: مجموعه لازم يساوي الإجمالي بالظبط.
+  /// الزيادة بترجع كاش للعميل، والنقص بيتحول آجل لو مسموح، وإلا كاش.
+  static SplitPayment split({
+    required double total,
+    double cash = 0,
+    double card = 0,
+    double wallet = 0,
+    bool allowCredit = false,
+  }) {
+    final t = _round2(total < 0 ? 0 : total);
+    var c = _round2(cash < 0 ? 0 : cash);
+    var k = _round2(card < 0 ? 0 : card);
+    var w = _round2(wallet < 0 ? 0 : wallet);
+    // الترتيب: كارت ثم محفظة ثم كاش، وأي زيادة بتترد للعميل باقي،
+    // عشان مجموع الأجزاء يساوي الإجمالي بالظبط (شرط السيرفر).
+    if (k > t) k = t;
+    final afterCard = _round2(t - k);
+    if (w > afterCard) w = afterCard;
+    final afterWallet = _round2(t - k - w);
+    if (c > afterWallet) c = afterWallet;
+    final remainder = _round2(t - k - w - c);
+    if (remainder <= 0) {
+      return SplitPayment(cash: c, card: k, wallet: w, credit: 0);
+    }
+    if (allowCredit) {
+      return SplitPayment(cash: c, card: k, wallet: w, credit: remainder);
+    }
+    return SplitPayment(cash: _round2(c + remainder), card: k, wallet: w, credit: 0);
+  }
+
   static double _round2(double v) => (v * 100).roundToDouble() / 100;
+}
+
+/// نتيجة توزيع الدفع المقسّم.
+class SplitPayment {
+  const SplitPayment({
+    required this.cash,
+    required this.card,
+    required this.wallet,
+    required this.credit,
+  });
+
+  final double cash;
+  final double card;
+  final double wallet;
+  final double credit;
+
+  /// المدفوع فعليًا (بدون الآجل).
+  double get paid => (cash + card + wallet);
+  double get total => (paid + credit);
+
+  Map<String, double> get parts => {
+        'cash': cash,
+        'card': card,
+        'wallet': wallet,
+        'credit': credit,
+      };
 }

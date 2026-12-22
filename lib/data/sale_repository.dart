@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'cart_math.dart';
+import 'pharmacy_code.dart';
 import 'local_db.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
@@ -51,6 +52,8 @@ class SaleRepository {
     int? customerId,
     String couponCode = '',
     int loyaltyPoints = 0,
+    /// توزيع المدفوع على طرق الدفع (كاش/كارت/محفظة/آجل) — للدفع المقسّم.
+    Map<String, double>? paidParts,
   }) async {
     final db = await _db;
     final when = now ?? DateTime.now();
@@ -72,30 +75,38 @@ class SaleRepository {
               {'name': line.name, 'count': allocation.shortfall}));
           continue;
         }
+        // الخصم من المخزون بيتم لكل تشغيلة (batch) على حدة،
+        // لكن سطر الفاتورة واحد للصنف: الكمية والإجمالي بيتكتبوا مرة واحدة
+        // عشان الصنف مايطلعش سطرين في الفاتورة والإجمالي مايتكررش.
         for (final alloc in allocation.allocations) {
           final batch = batches.firstWhere((b) => b.id == alloc.batch.id);
           final remaining = batch.qtyStrips - alloc.qty;
           await txn.update('batches', {'qty_strips': remaining < 0 ? 0 : remaining},
               where: 'id = ?', whereArgs: [batch.id]);
           deducted[batch.id!] = (deducted[batch.id!] ?? 0) + alloc.qty;
-          itemRows.add({
-            'product_id': line.productId,
-            'product_name': line.name,
-            'batch_id': batch.id,
-            'qty_strips': alloc.qty,
-            'unit': line.unit.name,
-            'unit_factor': line.unit == SellUnit.box
-                ? (line.unitsPerBox <= 0 ? 1 : line.unitsPerBox)
-                : line.unit == SellUnit.unit
-                    ? (line.unitsPerStrip <= 0 ? 1 : 1 / line.unitsPerStrip)
-                    : 1,
-            'qty': line.qty,
-            // سعر الشريط (زي السيرفر) — التقارير والمرتجع بيحسبوا بيه.
-            'price': line.stripUnitPrice,
-            'discount': line.discount,
-            'total': line.total,
-          });
         }
+        itemRows.add({
+          'product_id': line.productId,
+          'product_name': line.name,
+          // التشغيلة اللي اتصرف منها أول شريط — المرجع لو رجع مرتجع.
+          'batch_id': allocation.allocations.isEmpty
+              ? null
+              : batches
+                  .firstWhere((b) => b.id == allocation.allocations.first.batch.id)
+                  .id,
+          'qty_strips': line.strips,
+          'unit': line.unit.name,
+          'unit_factor': line.unit == SellUnit.box
+              ? (line.unitsPerBox <= 0 ? 1 : line.unitsPerBox)
+              : line.unit == SellUnit.unit
+                  ? (line.unitsPerStrip <= 0 ? 1 : 1 / line.unitsPerStrip)
+                  : 1,
+          'qty': line.qty,
+          // سعر الشريط (زي السيرفر) — التقارير والمرتجع بيحسبوا بيه.
+          'price': line.stripUnitPrice,
+          'discount': line.discount,
+          'total': line.total,
+        });
       }
 
       if (shortages.isNotEmpty) {
@@ -103,9 +114,18 @@ class SaleRepository {
         throw SaleException(shortages);
       }
 
-      final invoiceNo = _invoiceNumber(when);
+      // رقم الفاتورة: <كود الصيدلية>-<تسلسل ٦ أرقام> (بيتولّد أوفلاين).
+      final invoiceNo = await PharmacyCode.nextInvoiceNo(txn);
       final clientUuid = _uuid();
       final payment = CheckoutMath.settle(cart.total, paid);
+      final applied = totalOverride ?? payment.total;
+      // توزيع المدفوع على طرق الدفع — الدرج والوردية بيتحسبوا منه.
+      final parts = <String, double>{
+        'cash': _paidPart(paidParts, 'cash', paymentMethod, applied),
+        'card': _paidPart(paidParts, 'card', paymentMethod, applied),
+        'wallet': _paidPart(paidParts, 'wallet', paymentMethod, applied),
+        'credit': _paidPart(paidParts, 'credit', paymentMethod, applied),
+      };
       final saleId = await txn.insert('sales', {
         'invoice_no': invoiceNo,
         'client_uuid': clientUuid,
@@ -116,6 +136,10 @@ class SaleRepository {
         'total': payment.total,
         'paid': payment.paid,
         'change_due': payment.change,
+        'paid_cash': parts['cash'],
+        'paid_card': parts['card'],
+        'paid_wallet': parts['wallet'],
+        'paid_credit': parts['credit'],
         'user_name': userName,
         'branch_id': branchId,
         'created_at': when.toIso8601String(),
@@ -123,6 +147,15 @@ class SaleRepository {
 
       for (final item in itemRows) {
         await txn.insert('sale_items', {...item, 'sale_id': saleId});
+      }
+
+      // الآجل بيزوّد رصيد العميل بالمبلغ المتبقي بالظبط (مرة واحدة).
+      final creditPart = parts['credit'] ?? 0;
+      if (creditPart > 0 && customerId != null) {
+        await txn.rawUpdate(
+          'UPDATE customers SET balance = ROUND((COALESCE(balance, 0) + ?) * 100) / 100 WHERE id = ?',
+          [creditPart, customerId],
+        );
       }
 
       await txn.insert('outbox', {
@@ -138,10 +171,12 @@ class SaleRepository {
           'offline_cashier_email': userName,
           // السيرفر بيرفض الفاتورة لو مجموع المدفوع مش مساوي للإجمالي،
           // فبنبعت الإجمالي على طريقة الدفع المختارة، والباقي بيتحسب على الجهاز.
-          'paid_cash': paymentMethod == 'cash' ? (totalOverride ?? payment.total) : 0,
-          'paid_card': paymentMethod == 'card' ? (totalOverride ?? payment.total) : 0,
-          'paid_wallet': paymentMethod == 'wallet' ? (totalOverride ?? payment.total) : 0,
-          'paid_credit': 0,
+          // توزيع المدفوع: المقسّم بيجي جاهز من شاشة الدفع، وغير كده كله على
+          // طريقة الدفع المختارة. السيرفر بيرفض لو المجموع مش مساوي للإجمالي.
+          'paid_cash': _paidPart(paidParts, 'cash', paymentMethod, applied),
+          'paid_card': _paidPart(paidParts, 'card', paymentMethod, applied),
+          'paid_wallet': _paidPart(paidParts, 'wallet', paymentMethod, applied),
+          'paid_credit': _paidPart(paidParts, 'credit', paymentMethod, applied),
           'paid_insurance': 0,
           'insurance_company_id': null,
           'coupon_code': couponCode,
@@ -266,6 +301,52 @@ class SaleRepository {
     return db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
   }
 
+  /// حالة مزامنة فاتورة بعينها مع السيرفر: اترفعت واتأكدت، ولا مستنية،
+  /// ولا السيرفر رفضها. الفحص ده بعد محاولة رفع حقيقية — مش حالة ابتدائية.
+  Future<SaleSyncState> syncState(int saleId) async {
+    final db = await _db;
+    if (db == null) return const SaleSyncState(status: SaleSyncStatus.queued);
+    final sales = await db.query('sales',
+        columns: ['invoice_no'], where: 'id = ?', whereArgs: [saleId], limit: 1);
+    final invoiceNo =
+        sales.isEmpty ? null : (sales.first['invoice_no'] ?? '').toString();
+    final rows = await db.query('outbox',
+        where: "entity = 'sale' AND local_id = ?",
+        whereArgs: [saleId],
+        orderBy: 'id DESC',
+        limit: 1);
+    if (rows.isEmpty) {
+      return SaleSyncState(status: SaleSyncStatus.synced, invoiceNo: invoiceNo);
+    }
+    final status = (rows.first['status'] ?? '').toString();
+    final error = (rows.first['last_error'] ?? '').toString();
+    if (status == 'done') {
+      return SaleSyncState(status: SaleSyncStatus.synced, invoiceNo: invoiceNo);
+    }
+    if (status == 'conflict' || status == 'failed') {
+      return SaleSyncState(
+        status: SaleSyncStatus.rejected,
+        invoiceNo: invoiceNo,
+        error: error.isEmpty ? null : error,
+      );
+    }
+    return SaleSyncState(
+      status: SaleSyncStatus.queued,
+      invoiceNo: invoiceNo,
+      error: error.isEmpty ? null : error,
+    );
+  }
+
+  /// قيمة طريقة دفع واحدة: من التوزيع لو موجود، وإلا الإجمالي على الطريقة المختارة.
+  static double _paidPart(
+      Map<String, double>? parts, String key, String method, double applied) {
+    if (parts != null) {
+      final v = parts[key] ?? 0;
+      return v <= 0 ? 0 : v;
+    }
+    return method == key ? applied : 0;
+  }
+
   static String _uuid() {
     final r = Random.secure();
     final b = List<int>.generate(16, (_) => r.nextInt(256));
@@ -275,15 +356,6 @@ class SaleRepository {
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
-  static String _invoiceNumber(DateTime when) {
-    final y = when.year.toString();
-    final m = when.month.toString().padLeft(2, '0');
-    final d = when.day.toString().padLeft(2, '0');
-    final hh = when.hour.toString().padLeft(2, '0');
-    final mm = when.minute.toString().padLeft(2, '0');
-    final ss = when.second.toString().padLeft(2, '0');
-    return 'INV-$y$m$d-$hh$mm$ss';
-  }
 }
 
 /// خطأ نقص مخزون — بيوقف الفاتورة كلها.
@@ -296,4 +368,21 @@ class SaleException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// حالة مزامنة فاتورة مع السيرفر.
+enum SaleSyncStatus { synced, queued, rejected }
+
+class SaleSyncState {
+  const SaleSyncState({required this.status, this.invoiceNo, this.error});
+
+  final SaleSyncStatus status;
+
+  /// رقم الفاتورة الرسمي بعد المزامنة (أو المؤقت قبلها).
+  final String? invoiceNo;
+
+  /// سبب الرفض من السيرفر، لو اترفضت.
+  final String? error;
+
+  bool get synced => status == SaleSyncStatus.synced;
 }

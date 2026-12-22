@@ -32,9 +32,11 @@ void main() {
       expect(cart.lines.first.qty, 2);
     });
 
-    test('نفس الصنف بوحدة مختلفة = سطرين', () {
+    test('نفس الصنف بوحدة مختلفة = سطر واحد بالوحدة الأصغر', () {
       final cart = const Cart().add(line(1)).add(line(1, unit: SellUnit.box));
-      expect(cart.lines.length, 2);
+      expect(cart.lines.length, 1);
+      expect(cart.lines.first.unit, SellUnit.strip);
+      expect(cart.lines.first.qty, 1 + 10);
     });
 
     test('العلبة بتتحول شرايط صح', () {

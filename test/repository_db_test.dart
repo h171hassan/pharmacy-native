@@ -7,6 +7,7 @@ import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/cart_math.dart';
 import 'package:pharmacy_native/data/catalog_sync.dart';
 import 'package:pharmacy_native/data/local_db.dart';
+import 'package:pharmacy_native/data/pharmacy_code.dart';
 import 'package:pharmacy_native/data/product_models.dart';
 import 'package:pharmacy_native/data/product_repository.dart';
 import 'package:pharmacy_native/data/return_math.dart';
@@ -20,6 +21,7 @@ void main() {
   late Database db;
 
   setUp(() async {
+    PharmacyCode.resetForTests();
     db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
     await LocalDb.createSchema(db);
   });
@@ -89,6 +91,92 @@ void main() {
     final payload = jsonDecode(outbox.first['payload'] as String) as Map;
     expect(payload['client_uuid'], isNotNull);
     expect((payload['items'] as List).length, 1);
+
+    // الصنف الواحد سطر واحد في الفاتورة حتى لو اتقسم على تشغيلتين،
+    // والكمية والإجمالي بيتكتبوا مرة واحدة.
+    final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [sale.saleId]);
+    expect(items.length, 1);
+    expect((items.first['qty_strips'] as num).toDouble(), 8);
+    expect((items.first['total'] as num).toDouble(), 80);
+  });
+
+  test('الفاتورة سطر واحد للصنف الواحد لو اتقسم على تشغيلتين', () async {
+    final repo = ProductRepository(db: db);
+    final id = await repo.saveProduct(Product(name: 'أموكسيسيل', priceStrip: 78, unitsPerBox: 12));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'A', expiryDate: '2027-01-01', qtyStrips: 8));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2028-01-01', qtyStrips: 10));
+
+    final cart = const Cart().add(CartLine(productId: 1, name: 'أموكسيسيل', unitPrice: 78, qty: 12));
+    final sale = await SaleRepository(db: db).createSale(cart, paymentMethod: 'cash', paid: 936);
+
+    final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [sale.saleId]);
+    expect(items.length, 1, reason: 'سطر واحد للصنف مهما اشتغل من تشغيلات');
+    expect((items.first['qty_strips'] as num).toDouble(), 12);
+    expect((items.first['total'] as num).toDouble(), 936);
+
+    final batches = await repo.batchesFor(id);
+    expect(batches.firstWhere((b) => b.batchNo == 'A').qtyStrips, 0);
+    expect(batches.firstWhere((b) => b.batchNo == 'B').qtyStrips, 6);
+  });
+
+  test('رقم الفاتورة بكود الصيدلية وتسلسل محلي من ٦ أرقام', () async {
+    await db.insert('app_meta', {'key': 'pharmacy_code', 'value': 'TEST'});
+    await seedProduct(batchQty: 20);
+    final repo = SaleRepository(db: db);
+    final first = await repo.createSale(
+        const Cart().add(CartLine(productId: 1, name: 'أوجمنتين', unitPrice: 25, qty: 1)),
+        paymentMethod: 'cash',
+        paid: 25);
+    final second = await repo.createSale(
+        const Cart().add(CartLine(productId: 1, name: 'أوجمنتين', unitPrice: 25, qty: 1)),
+        paymentMethod: 'cash',
+        paid: 25);
+    expect(first.invoiceNo, 'TEST-000001');
+    expect(second.invoiceNo, 'TEST-000002');
+  });
+
+  test('من غير كود صيدلية الفاتورة بتاخد البادئة الاحتياطية', () async {
+    await seedProduct(batchQty: 5);
+    final sale = await SaleRepository(db: db).createSale(
+        const Cart().add(CartLine(productId: 1, name: 'أوجمنتين', unitPrice: 25, qty: 1)),
+        paymentMethod: 'cash',
+        paid: 25);
+    expect(sale.invoiceNo, 'PH-000001');
+  });
+
+  test('باركود الصنف الجديد بيتولّد ببادئة كود الصيدلية', () async {
+    await db.insert('app_meta', {'key': 'pharmacy_code', 'value': 'TEST'});
+    final repo = ProductRepository(db: db);
+    final id = await repo.saveProduct(Product(name: 'صنف من غير باركود'));
+    final rows = await db.query('products', where: 'id = ?', whereArgs: [id]);
+    expect((rows.first['barcode'] ?? '').toString(), 'TEST-000001');
+
+    // باركود اللي المستخدم كتبه بيفضل زي ما هو.
+    final manual = await repo.saveProduct(Product(name: 'باركود يدوي', barcode: '6221001'));
+    final manualRows = await db.query('products', where: 'id = ?', whereArgs: [manual]);
+    expect((manualRows.first['barcode'] ?? '').toString(), '6221001');
+  });
+
+  test('حالة الفاتورة: مستنية، بعدين متزامنة، والرفض بيتقرا بسبب', () async {
+    await seedProduct(batchQty: 5);
+    final repo = SaleRepository(db: db);
+    final sale = await repo.createSale(
+        const Cart().add(CartLine(productId: 1, name: 'أوجمنتين', unitPrice: 25, qty: 1)),
+        paymentMethod: 'cash',
+        paid: 25);
+
+    var state = await repo.syncState(sale.saleId);
+    expect(state.status, SaleSyncStatus.queued);
+
+    await db.update('outbox', {'status': 'done'}, where: "entity = 'sale'");
+    state = await repo.syncState(sale.saleId);
+    expect(state.status, SaleSyncStatus.synced);
+
+    await db.update('outbox', {'status': 'conflict', 'last_error': 'الإجمالي غلط'},
+        where: "entity = 'sale'");
+    state = await repo.syncState(sale.saleId);
+    expect(state.status, SaleSyncStatus.rejected);
+    expect(state.error, 'الإجمالي غلط');
   });
 
   test('البيع بيفشل بالكامل لو المخزون ناقص', () async {

@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
 import 'local_db.dart';
+import 'pharmacy_code.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
 
@@ -303,9 +304,15 @@ class ProductRepository {
     final db = await _db;
     if (db == null) return -1;
     return db.transaction((txn) async {
-      final data = product.toDb();
+      var data = product.toDb();
       int id;
       final isNew = product.id == null;
+      if (isNew && product.barcode.trim().isEmpty) {
+        // باركود الصنف الجديد بيتولّد محليًا بنفس بادئة كود الصيدلية.
+        final code = await PharmacyCode.nextBarcode(txn);
+        data = {...data, 'barcode': code};
+        product = product.copyWith(barcode: code);
+      }
       if (isNew) {
         id = await txn.insert('products', data);
       } else {

@@ -16,6 +16,7 @@ class LicenseStatus {
     this.expiresAt = '',
     this.effectiveStatus = '',
     this.slug = '',
+    this.code = '',
     this.message = '',
     this.daysLeft,
     this.maxDevices,
@@ -38,6 +39,9 @@ class LicenseStatus {
   final String expiresAt;
   final String effectiveStatus;
   final String slug;
+
+  /// كود الصيدلية القصير (TEST) — أرقام الفواتير والباركود بيبدأوا بيه.
+  final String code;
   final String message;
   final int? daysLeft;
   final int? maxDevices;
@@ -62,6 +66,15 @@ class LicenseStatus {
       expiresAt: _s(j['expires_at']),
       effectiveStatus: _s(j['effective_status']),
       slug: _s(j['slug']),
+      code: _s(j['code']).isNotEmpty
+          ? _s(j['code'])
+          : _s(j['pharmacy_code']).isNotEmpty
+              ? _s(j['pharmacy_code'])
+              : _s(j['short_code']).isNotEmpty
+                  ? _s(j['short_code'])
+                  : _s(j['tenant_code']).isNotEmpty
+                      ? _s(j['tenant_code'])
+                      : _s(j['slug']),
       message: _s(j['message']),
       daysLeft: _i(j['days_left']),
       maxDevices: _i(j['max_devices']),

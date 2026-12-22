@@ -211,10 +211,12 @@ class ShiftRepository {
     if (open == null) throw StateError(tr('مفيش وردية مفتوحة'));
 
     final cashSales = await cashSalesSince(open.openedAt);
+    final cashRefunds = await cashRefundsSince(open.openedAt);
     final cashExpenses = await cashExpensesSince(open.openedAt);
     final expected = CashMath.expectedCash(
       openingCash: open.openingCash,
       cashSales: cashSales,
+      cashRefunds: cashRefunds,
       cashExpenses: cashExpenses,
     );
     final difference = CashMath.difference(counted: countedCash, expected: expected);
@@ -267,14 +269,44 @@ class ShiftRepository {
   }
 
   /// مبيعات الكاش من بداية الوردية (من الفواتير المحلية).
+  /// مبيعات الكاش من بداية الوردية: الجزء الكاش من كل فاتورة، سواء كانت
+  /// كاش بالكامل أو دفع مقسّم — الكارت والمحفظة مش بيخصموا من الدرج.
   Future<double> cashSalesSince(String since) async {
     final db = await _db;
     if (db == null) return 0;
-    final rows = await db.rawQuery(
-      "SELECT COALESCE(SUM(total),0) AS s FROM sales WHERE status = 'completed' AND payment_method = 'cash' AND created_at >= ?",
-      [since],
-    );
-    return (rows.first['s'] as num?)?.toDouble() ?? 0;
+    try {
+      final rows = await db.rawQuery(
+        'SELECT COALESCE(SUM('
+        '  CASE WHEN COALESCE(paid_cash, 0) > 0 THEN paid_cash '
+        "       WHEN payment_method = 'cash' THEN total ELSE 0 END), 0) AS s "
+        "FROM sales WHERE status = 'completed' AND created_at >= ?",
+        [since],
+      );
+      return (rows.first['s'] as num?)?.toDouble() ?? 0;
+    } catch (_) {
+      // قاعدة قديمة من غير أعمدة التوزيع — نرجع للطريقة القديمة.
+      final rows = await db.rawQuery(
+        "SELECT COALESCE(SUM(total),0) AS s FROM sales "
+        "WHERE status = 'completed' AND payment_method = 'cash' AND created_at >= ?",
+        [since],
+      );
+      return (rows.first['s'] as num?)?.toDouble() ?? 0;
+    }
+  }
+
+  /// مرتجعات كاش من بداية الوردية (بتتخصم من الدرج).
+  Future<double> cashRefundsSince(String since) async {
+    final db = await _db;
+    if (db == null) return 0;
+    try {
+      final rows = await db.rawQuery(
+        'SELECT COALESCE(SUM(total),0) AS s FROM returns WHERE created_at >= ?',
+        [since],
+      );
+      return (rows.first['s'] as num?)?.toDouble() ?? 0;
+    } catch (_) {
+      return 0;
+    }
   }
 
   Future<double> cashExpensesSince(String since) async {

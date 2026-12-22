@@ -114,6 +114,23 @@ const Map<String, String> kEnglishStrings = {
   'المدفوع': 'Paid',
   'الباقي': 'Change',
   'اتحفظت على الجهاز وهتتزامن لما النت يرجع.': 'Saved on the device and will sync when the connection returns.',
+  'الجهاز مش متصل — اتحفظت على الجهاز وهتتزامن لما النت يرجع.':
+      'No connection — saved on this device and it will sync when the network is back.',
+  'اتحفظت على السيرفر واتأكدت.': 'Saved on the server and confirmed.',
+  'السيرفر رفض الفاتورة: {reason}': 'The server rejected the invoice: {reason}',
+  'سبب غير معروف': 'unknown reason',
+  'كمية {name}': 'Quantity of {name}',
+  'الكمية': 'Quantity',
+  'الكمية أكبر من المتاح: {name} — متاح {available} شريط':
+      'Quantity is more than available: {name} — only {available} strips in stock',
+  '{price} ج.م × {qty} {unit} · المتاح {available} شريط':
+      '{price} EGP × {qty} {unit} · {available} strips available',
+  'دفع مقسّم': 'Split payment',
+  'الباقي بيتحسب آجل لو فيه عميل': 'Any remainder goes on credit when a customer is set',
+  'الفاتورة هتتسجل آجل على العميل — اختار العميل الأول.':
+      'This invoice goes on the customer account — pick a customer first.',
+  'الجزء الآجل محتاج عميل — اختار عميل أو اكمل المبلغ.':
+      'The credit part needs a customer — pick one or complete the amount.',
   'نسخ': 'Copy',
   'طباعة': 'Print',
   'تمام': 'Done',

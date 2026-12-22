@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 18,
+        version: 20,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -96,6 +96,8 @@ class LocalDb {
           if (from < 16) await _createSalaryItemTable(db);
           if (from < 17) await _addTransferMetaColumns(db);
           if (from < 18) await _addResolvedRoleColumn(db);
+          if (from < 19) await _mergeDuplicateSaleItems(db);
+          if (from < 20) await _addSalePaymentColumns(db);
         },
         ),
       );
@@ -109,6 +111,63 @@ class LocalDb {
 
 
 
+
+  /// v20: توزيع المدفوع على طرق الدفع في الفاتورة (كاش/كارت/محفظة/آجل).
+  /// لازم للدرج والوردية: الدرج بيتحسب من الجزء الكاش بس.
+  static Future<void> _addSalePaymentColumns(Database db) async {
+    for (final column in const ['paid_cash', 'paid_card', 'paid_wallet', 'paid_credit']) {
+      try {
+        await db.execute('ALTER TABLE sales ADD COLUMN $column REAL DEFAULT 0');
+      } catch (_) {
+        // العمود موجود.
+      }
+    }
+    // الفواتير القديمة: المدفوع كله على طريقة الدفع المسجلة.
+    for (final method in const ['cash', 'card', 'wallet', 'credit']) {
+      try {
+        await db.rawUpdate(
+          'UPDATE sales SET paid_$method = total '
+          'WHERE payment_method = ? AND COALESCE(paid_$method, 0) = 0',
+          [method],
+        );
+      } catch (_) {
+        // بنكمل.
+      }
+    }
+  }
+
+  /// v19: الفواتير القديمة اللي اتقسمت فيها الأصناف على أكتر من تشغيلة —
+  /// بنلم السطور المتكرّرة لنفس الصنف في سطر واحد بالكمية والإجمالي الصح.
+  static Future<void> _mergeDuplicateSaleItems(Database db) async {
+    try {
+      final dupes = await db.rawQuery('''
+        SELECT sale_id, product_id, MIN(id) AS keep_id,
+               SUM(qty_strips) AS strips, SUM(qty) AS qty,
+               SUM(discount) AS discount, SUM(total) AS total
+        FROM sale_items
+        GROUP BY sale_id, product_id
+        HAVING COUNT(*) > 1
+      ''');
+      for (final row in dupes) {
+        await db.update(
+          'sale_items',
+          {
+            'qty_strips': row['strips'],
+            'qty': row['qty'],
+            'discount': row['discount'],
+            'total': row['total'],
+          },
+          where: 'id = ?',
+          whereArgs: [row['keep_id']],
+        );
+        await db.delete('sale_items',
+            where: 'sale_id = ? AND product_id = ? AND id <> ?',
+            whereArgs: [row['sale_id'], row['product_id'], row['keep_id']]);
+      }
+    } catch (_) {
+      // القاعدة مش متاحة أو الجدول لسه مش موجود — بنكمل.
+    }
+  }
 
   /// v18: مين اللي حلّ التحويل (مالك/مدير) + سبب الرفض من السيرفر.
   static Future<void> _addResolvedRoleColumn(Database db) async {
@@ -416,6 +475,10 @@ class LocalDb {
         total REAL DEFAULT 0,
         paid REAL DEFAULT 0,
         change_due REAL DEFAULT 0,
+        paid_cash REAL DEFAULT 0,
+        paid_card REAL DEFAULT 0,
+        paid_wallet REAL DEFAULT 0,
+        paid_credit REAL DEFAULT 0,
         customer_id INTEGER,
         user_name TEXT,
         branch_id INTEGER,
@@ -700,6 +763,9 @@ class LocalDb {
         'raw_json': status.raw.toString(),
         'saved_at': DateTime.now().toIso8601String(),
       });
+      // كود الصيدلية القصير — بيبدأ بيه رقم الفاتورة والباركود.
+      final code = status.code.trim().toUpperCase();
+      if (code.isNotEmpty) await _put(db, 'pharmacy_code', code);
       await _put(db, 'last_license_check', DateTime.now().toIso8601String());
     } catch (_) {}
   }

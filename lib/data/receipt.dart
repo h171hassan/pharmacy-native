@@ -305,6 +305,10 @@ String _methodLabel(String method) {
       return tr('كارت');
     case 'wallet':
       return tr('محفظة');
+    case 'credit':
+      return tr('آجل');
+    case 'split':
+      return tr('دفع مقسّم');
     default:
       return method;
   }

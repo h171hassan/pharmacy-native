@@ -51,6 +51,9 @@ class CartLine {
   /// الرصيد الصالح وقت الإضافة (للتحقق).
   final int availableStrips;
 
+  /// الكمية المطلوبة أكبر من المتاح في المخزون.
+  bool get overStock => availableStrips > 0 && strips > availableStrips + 0.0001;
+
   /// الكمية بالشريط — هي وحدة التخزين والتشغيلات (بكسور للوحدات المفردة).
   double get strips => switch (unit) {
         SellUnit.box => (qty * (unitsPerBox <= 0 ? 1 : unitsPerBox)).toDouble(),
@@ -114,28 +117,62 @@ class Cart {
 
   double get stripsCount => lines.fold(0.0, (sum, l) => sum + l.strips);
 
-  /// إضافة صنف — لو موجود بيزود الكمية.
+  /// إضافة صنف — الصنف الواحد سطر واحد دايمًا:
+  /// نفس الوحدة بتزوّد الكمية، ووحدة مختلفة بتتحوّل للوحدة الأصغر وتتجمّع
+  /// على نفس السطر (مفيش سطر جديد لنفس الصنف أبدًا).
   Cart add(CartLine line) {
-    final index = lines.indexWhere((l) => l.productId == line.productId && l.unit == line.unit);
+    final index = lines.indexWhere((l) => l.productId == line.productId);
     if (index < 0) return copyWith(lines: [...lines, line]);
     final existing = lines[index];
-    final updated = existing.copyWith(qty: existing.qty + line.qty);
+    final merged = existing.unit == line.unit
+        ? existing.copyWith(qty: existing.qty + line.qty)
+        : mergeUnits(existing, line);
     final newLines = [...lines];
-    newLines[index] = updated;
+    newLines[index] = merged;
     return copyWith(lines: newLines);
   }
+
+  /// دمج سطرين لنفس الصنف بوحدتين مختلفتين.
+  ///
+  /// بنحوّل للوحدة الأصغر (علبة ← شريط ← قرص) عشان الكمية تفضل عدد صحيح،
+  /// وسعر الوحدة بيتحسب من سعر الشريط اللي في السطرين.
+  static CartLine mergeUnits(CartLine a, CartLine b) {
+    var finer = _rank(a.unit) >= _rank(b.unit) ? a.unit : b.unit;
+    // مفيش مقاس أقراص/شريط → مفيش تحويل للوحدة المفردة.
+    final perStrip = a.unitsPerStrip > 0 ? a.unitsPerStrip : b.unitsPerStrip;
+    if (finer == SellUnit.unit && perStrip <= 0) finer = SellUnit.strip;
+    final stripsPerUnit = switch (finer) {
+      SellUnit.box => (a.unitsPerBox <= 0 ? 1 : a.unitsPerBox).toDouble(),
+      SellUnit.strip => 1.0,
+      SellUnit.unit => 1 / perStrip,
+    };
+    final strips = a.strips + b.strips;
+    final qty = (strips / stripsPerUnit).round();
+    final stripPrice = a.stripUnitPrice > 0 ? a.stripUnitPrice : b.stripUnitPrice;
+    return a.copyWith(
+      unit: finer,
+      qty: qty <= 0 ? 1 : qty,
+      unitPrice: round2(stripPrice * stripsPerUnit),
+    );
+  }
+
+  static int _rank(SellUnit unit) => switch (unit) {
+        SellUnit.box => 0,
+        SellUnit.strip => 1,
+        SellUnit.unit => 2,
+      };
+
+  static double round2(double v) => (v * 100).roundToDouble() / 100;
 
   Cart updateQty(int productId, SellUnit unit, int qty) {
     if (qty <= 0) return remove(productId, unit);
     return copyWith(
-      lines: lines
-          .map((l) => l.productId == productId && l.unit == unit ? l.copyWith(qty: qty) : l)
-          .toList(),
+      lines: lines.map((l) => l.productId == productId ? l.copyWith(qty: qty) : l).toList(),
     );
   }
 
   Cart remove(int productId, SellUnit unit) =>
-      copyWith(lines: lines.where((l) => !(l.productId == productId && l.unit == unit)).toList());
+      copyWith(lines: lines.where((l) => l.productId != productId).toList());
 
   Cart clear() => const Cart();
 

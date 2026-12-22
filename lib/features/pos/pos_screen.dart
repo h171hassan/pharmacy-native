@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/cart_math.dart';
+import '../../data/cash_math.dart';
 import '../../data/inventory_repository.dart';
 import '../../data/product_repository.dart';
 import '../../data/print_service.dart';
@@ -15,6 +16,7 @@ import '../../data/party_repository.dart';
 import '../../data/pricing_math.dart';
 import '../../data/pricing_repository.dart';
 import '../../data/sale_repository.dart';
+import '../../data/sync_engine.dart';
 import '../../widgets/common.dart';
 
 /// الكاشير: بحث/باركود → سلة → دفع → فاتورة محفوظة محليًا في طابور المزامنة.
@@ -27,6 +29,7 @@ class PosScreen extends StatefulWidget {
     this.printService,
     this.pharmacyName = '',
     this.branchId,
+    this.api,
   });
 
   final ProductRepository products;
@@ -37,6 +40,9 @@ class PosScreen extends StatefulWidget {
 
   /// الفرع الحالي — منه بتتحدد أسعار البيع.
   final int? branchId;
+
+  /// عميل السيرفر — بيه بنرفع الفاتورة فورًا ونتأكد إنها وصلت.
+  final ApiClient? api;
 
   @override
   State<PosScreen> createState() => _PosScreenState();
@@ -458,8 +464,46 @@ class _PosScreenState extends State<PosScreen> {
     if (_browseDone) _loadBrowse(reset: true);
   }
 
+  /// تعديل الكمية بالكتابة اليدوية على السطر.
+  Future<void> _editQty(CartLine line) async {
+    final controller = TextEditingController(text: '${line.qty}');
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(trf('كمية {name}', {'name': line.name})),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: tr('الكمية'), suffixText: line.unitName),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, int.tryParse(controller.text.trim())),
+            child: Text(tr('حفظ')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || value == null) return;
+    setState(() => _cart = _cart.updateQty(line.productId, line.unit, value));
+  }
+
   Future<void> _checkout() async {
     if (_cart.isEmpty) return;
+    // الكمية أكبر من المتاح → منع الإتمام برسالة واضحة.
+    final over = _cart.lines.where((l) => l.overStock).toList();
+    if (over.isNotEmpty) {
+      final first = over.first;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('الكمية أكبر من المتاح: {name} — متاح {available} شريط', {
+          'name': first.name,
+          'available': first.availableStrips,
+        })),
+      ));
+      return;
+    }
     final result = await showModalBottomSheet<_CheckoutResult>(
       context: context,
       isScrollControlled: true,
@@ -485,19 +529,45 @@ class _PosScreenState extends State<PosScreen> {
         customerId: result.customerId,
         couponCode: result.couponCode,
         loyaltyPoints: result.loyaltyPoints,
+        paidParts: result.paidParts,
       );
       if (!mounted) return;
       setState(() => _cart = const Cart());
-      await _showReceipt(sale, result);
+      final state = await _syncNow(sale);
+      if (!mounted) return;
+      await _showReceipt(sale, result, state);
     } on SaleException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
-  Future<void> _showReceipt(SaleResult sale, _CheckoutResult payment) async {
+  /// بيحاول يرفع الفاتورة للسيرفر فورًا لو الجهاز متصل، وبيرجّع حالتها
+  /// الحقيقية بعد المحاولة — عشان الرسالة تتبع الاتصال الفعلي مش حالة مبدئية.
+  Future<SaleSyncState> _syncNow(SaleResult sale) async {
+    final api = widget.api;
+    if (api == null) return widget.sales.syncState(sale.saleId);
+    try {
+      await SyncEngine(api: api).push();
+    } catch (_) {
+      // أي خطأ غير متوقع: الفاتورة محفوظة محليًا وهتتزامن بعدين.
+    }
+    return widget.sales.syncState(sale.saleId);
+  }
+
+  Future<void> _showReceipt(
+      SaleResult sale, _CheckoutResult payment, SaleSyncState sync) async {
     final items = await widget.sales.itemsOf(sale.saleId);
     if (!mounted) return;
+    // رقم الفاتورة الرسمي من السيرفر لو المزامنة نجحت.
+    final invoiceNo = (sync.invoiceNo ?? sale.invoiceNo);
+    final shown = SaleResult(
+      saleId: sale.saleId,
+      invoiceNo: invoiceNo,
+      total: sale.total,
+      shortages: sale.shortages,
+      deducted: sale.deducted,
+    );
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -514,7 +584,8 @@ class _PosScreenState extends State<PosScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _receiptLine(tr('رقم الفاتورة'), sale.invoiceNo),
+                _receiptLine(tr('رقم الفاتورة'), invoiceNo),
+                _receiptLine(tr('طريقة الدفع'), _methodText(payment.method)),
                 _receiptLine(tr('الإجمالي'),
                     trf('{amount} ج.م', {'amount': sale.total.toStringAsFixed(2)})),
                 _receiptLine(tr('المدفوع'),
@@ -527,14 +598,13 @@ class _PosScreenState extends State<PosScreen> {
                           .toStringAsFixed(2),
                     })),
                 const Divider(),
-                for (final item in items)
+                for (final item in _groupItems(items))
                   _receiptLine(
-                    '${item['product_name']} × ${item['qty_strips']}',
-                    (item['total'] as num).toStringAsFixed(2),
+                    '${item.name} × ${item.strips}',
+                    item.total.toStringAsFixed(2),
                   ),
                 const Divider(),
-                Text(tr('اتحفظت على الجهاز وهتتزامن لما النت يرجع.'),
-                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
+                _syncNote(sync),
               ],
             ),
           ),
@@ -544,7 +614,7 @@ class _PosScreenState extends State<PosScreen> {
             onPressed: () {
               Clipboard.setData(ClipboardData(
                   text: trf('فاتورة {no} · {amount} ج.م', {
-                    'no': sale.invoiceNo,
+                    'no': invoiceNo,
                     'amount': sale.total.toStringAsFixed(2),
                   })));
               Navigator.pop(ctx);
@@ -555,7 +625,7 @@ class _PosScreenState extends State<PosScreen> {
             TextButton(
               onPressed: () async {
                 try {
-                  await widget.printService!.print(_receiptFor(sale, payment, items));
+                  await widget.printService!.print(_receiptFor(shown, payment, items));
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(content: Text(trf('اتبعتت للطباعة — {printer}', {'printer': widget.printService!.label}))),
@@ -577,19 +647,87 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
+  /// سطر حالة الحفظ: مؤكد على السيرفر / مستني المزامنة / مرفوض من السيرفر.
+  Widget _syncNote(SaleSyncState sync) {
+    if (sync.status == SaleSyncStatus.synced) {
+      return Row(
+        children: [
+          const Icon(Icons.cloud_done_rounded, size: 14, color: PharmColors.primary),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(tr('اتحفظت على السيرفر واتأكدت.'),
+                style: TextStyle(color: PharmColors.primary, fontSize: 11.5)),
+          ),
+        ],
+      );
+    }
+    if (sync.status == SaleSyncStatus.rejected) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline_rounded, size: 14, color: Colors.red),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              trf('السيرفر رفض الفاتورة: {reason}', {
+                'reason': sync.error ?? tr('سبب غير معروف'),
+              }),
+              style: const TextStyle(color: Colors.red, fontSize: 11.5),
+            ),
+          ),
+        ],
+      );
+    }
+    return Text(tr('الجهاز مش متصل — اتحفظت على الجهاز وهتتزامن لما النت يرجع.'),
+        style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5));
+  }
+
+  /// اسم طريقة الدفع للعرض.
+  String _methodText(String method) => switch (method) {
+        'cash' => tr('كاش'),
+        'card' => tr('كارت'),
+        'wallet' => tr('محفظة'),
+        'credit' => tr('آجل'),
+        'split' => tr('دفع مقسّم'),
+        _ => method,
+      };
+
+  /// تجميع سطور الفاتورة بالصنف: الصنف الواحد سطر واحد، والكمية والإجمالي
+  /// بيتجمعوا — سواء اتباع بأكتر من وحدة أو اتصرف من أكتر من تشغيلة.
+  List<({String name, double strips, double total})> _groupItems(
+      List<Map<String, Object?>> items) {
+    final order = <int>[];
+    final map = <int, ({String name, double strips, double total})>{};
+    for (final item in items) {
+      final id = (item['product_id'] as num?)?.toInt() ?? 0;
+      final name = (item['product_name'] ?? '').toString();
+      final strips = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+      final total = (item['total'] as num?)?.toDouble() ?? 0;
+      final prev = map[id];
+      if (prev == null) {
+        order.add(id);
+        map[id] = (name: name, strips: strips, total: total);
+      } else {
+        map[id] = (name: prev.name, strips: prev.strips + strips, total: prev.total + total);
+      }
+    }
+    return [for (final id in order) map[id]!];
+  }
+
   ReceiptData _receiptFor(SaleResult sale, _CheckoutResult payment, List<Map<String, Object?>> items) {
     return ReceiptData(
       pharmacyName: widget.pharmacyName.isEmpty ? tr('نظام الصيدلية') : widget.pharmacyName,
       invoiceNo: sale.invoiceNo,
       dateTime: DateTime.now(),
       cashierName: widget.userName,
+      paymentMethod: payment.method,
       lines: [
-        for (final item in items)
+        for (final item in _groupItems(items))
           ReceiptLine(
-            name: (item['product_name'] ?? '').toString(),
-            qty: (item['qty_strips'] as num?) ?? 0,
-            unitPrice: (item['price'] as num?)?.toDouble() ?? 0,
-            total: (item['total'] as num?)?.toDouble() ?? 0,
+            name: item.name,
+            qty: item.strips,
+            unitPrice: item.strips <= 0 ? 0 : item.total / item.strips,
+            total: item.total,
           )
       ],
       total: sale.total,
@@ -759,12 +897,23 @@ class _PosScreenState extends State<PosScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                                   Text(
-                                    trf('{price} ج.م × {qty} {unit}', {
-                                      'price': line.unitPrice.toStringAsFixed(2),
-                                      'qty': line.qty,
-                                      'unit': line.unitName,
-                                    }),
-                                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
+                                    line.overStock
+                                        ? trf('{price} ج.م × {qty} {unit} · المتاح {available} شريط', {
+                                            'price': line.unitPrice.toStringAsFixed(2),
+                                            'qty': line.qty,
+                                            'unit': line.unitName,
+                                            'available': line.availableStrips,
+                                          })
+                                        : trf('{price} ج.م × {qty} {unit}', {
+                                            'price': line.unitPrice.toStringAsFixed(2),
+                                            'qty': line.qty,
+                                            'unit': line.unitName,
+                                          }),
+                                    style: TextStyle(
+                                        color: line.overStock
+                                            ? PharmColors.danger
+                                            : PharmColors.mutedOf(context),
+                                        fontSize: 11.5),
                                   ),
                                 ],
                               ),
@@ -774,7 +923,14 @@ class _PosScreenState extends State<PosScreen> {
                                   _cart = _cart.updateQty(line.productId, line.unit, line.qty - 1)),
                               icon: Icon(Icons.remove_circle_outline, color: PharmColors.mutedOf(context)),
                             ),
-                            Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            InkWell(
+                              onTap: () => _editQty(line),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                child: Text('${line.qty}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                              ),
+                            ),
                             IconButton(
                               onPressed: () => setState(() =>
                                   _cart = _cart.updateQty(line.productId, line.unit, line.qty + 1)),
@@ -847,10 +1003,14 @@ class _CheckoutResult {
     this.customerId,
     this.couponCode = '',
     this.loyaltyPoints = 0,
+    this.paidParts,
   });
 
   final String method;
   final double paid;
+
+  /// توزيع المدفوع على طرق الدفع (كاش/كارت/محفظة/آجل) لو الدفع مقسّم.
+  final Map<String, double>? paidParts;
 
   /// الإجمالي المحسوب (نفس إجمالي السيرفر) — هو اللي بيتبعت في الفاتورة.
   final double total;
@@ -881,6 +1041,13 @@ class _CheckoutSheet extends StatefulWidget {
 class _CheckoutSheetState extends State<_CheckoutSheet> {
   String _method = 'cash';
   final _paid = TextEditingController();
+
+  /// دفع مقسّم: المبلغ بيتوزّع على أكتر من طريقة، والباقي آجل لو فيه عميل.
+  bool _split = false;
+  final _cashPart = TextEditingController();
+  final _cardPart = TextEditingController();
+  final _walletPart = TextEditingController();
+  String? _payError;
   final _coupon = TextEditingController();
   final _points = TextEditingController();
   int? _customerId;
@@ -923,6 +1090,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
 
   @override
   void dispose() {
+    _cashPart.dispose();
+    _cardPart.dispose();
+    _walletPart.dispose();
     _customerSearch.dispose();
     _paid.dispose();
     _coupon.dispose();
@@ -1154,7 +1324,38 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         roundingStep: widget.pricing.roundingStep,
       );
 
-  double get _paidValue => double.tryParse(_paid.text.trim()) ?? 0;
+  double get _paidValue {
+    if (!_split) return double.tryParse(_paid.text.trim()) ?? 0;
+    return (double.tryParse(_cashPart.text.trim()) ?? 0) +
+        (double.tryParse(_cardPart.text.trim()) ?? 0) +
+        (double.tryParse(_walletPart.text.trim()) ?? 0);
+  }
+
+  static double _round2(double v) => (v * 100).roundToDouble() / 100;
+
+  /// توزيع المدفوع على طرق الدفع بحيث مجموعه = الإجمالي بالظبط:
+  /// الزيادة بتتحسب باقي للعميل، والنقص بيتحول آجل (أو كاش لو مفيش عميل).
+  Map<String, double> _partsFor(double total) {
+    final t = _round2(total);
+    if (!_split) {
+      // غير المقسّم: الإجمالي كله على طريقة الدفع المختارة (الباقي كاش للعميل).
+      if (_method == 'credit') return {'credit': t};
+      return {_method: t};
+    }
+    return CashMath.split(
+      total: t,
+      cash: double.tryParse(_cashPart.text.trim()) ?? 0,
+      card: double.tryParse(_cardPart.text.trim()) ?? 0,
+      wallet: double.tryParse(_walletPart.text.trim()) ?? 0,
+      allowCredit: _customer != null,
+    ).parts;
+  }
+
+  /// المدفوع الفعلي (بدون الجزء الآجل) — للباقي وللطباعة.
+  double _paidActualFor(double total) {
+    final parts = _partsFor(total);
+    return _round2((parts['cash'] ?? 0) + (parts['card'] ?? 0) + (parts['wallet'] ?? 0));
+  }
 
   /// كود الخصم بيتحقق من السيرفر (زي الموقع) وبيرجع قيمة الخصم.
   Future<void> _previewCoupon() async {
@@ -1300,6 +1501,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   ('cash', tr('كاش'), Icons.payments_outlined),
                   ('card', tr('كارت'), Icons.credit_card),
                   ('wallet', tr('محفظة'), Icons.phone_android),
+                  ('credit', tr('آجل'), Icons.schedule),
                 ])
                   Expanded(
                     child: Padding(
@@ -1329,15 +1531,73 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 14),
-            FieldLabel(tr('المدفوع')),
-            TextField(
-              controller: _paid,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(hintText: '0.00'),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                SizedBox(
+                  height: 30,
+                  child: Switch(
+                    value: _split,
+                    onChanged: (v) => setState(() {
+                      _split = v;
+                      _payError = null;
+                      if (!v) _syncPaidToTotal();
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(tr('دفع مقسّم'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                const Spacer(),
+                if (_split)
+                  Text(tr('الباقي بيتحسب آجل لو فيه عميل'),
+                      style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
+              ],
             ),
+            const SizedBox(height: 6),
+            if (_split)
+              Row(
+                children: [
+                  for (final part in [
+                    ('cash', tr('كاش'), _cashPart),
+                    ('card', tr('كارت'), _cardPart),
+                    ('wallet', tr('محفظة'), _walletPart),
+                  ])
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: TextField(
+                          key: ValueKey('split-${part.$1}'),
+                          controller: part.$3,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(labelText: part.$2, isDense: true, hintText: '0.00'),
+                        ),
+                      ),
+                    ),
+                ],
+              )
+            else if (_method == 'credit')
+              Text(
+                tr('الفاتورة هتتسجل آجل على العميل — اختار العميل الأول.'),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)),
+              )
+            else ...[
+              FieldLabel(tr('المدفوع')),
+              TextField(
+                controller: _paid,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(hintText: '0.00'),
+              ),
+            ],
+            if (_payError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_payError!,
+                    style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+              ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -1356,17 +1616,42 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             PrimaryButton(
               label: tr('تأكيد الدفع'),
               icon: Icons.check_rounded,
-              onPressed: () => Navigator.pop(
-                context,
-                _CheckoutResult(
-                  method: _method,
-                  paid: _paidValue,
-                  total: _totals.total,
-                  customerId: _customerId,
-                  couponCode: _coupon.text.trim(),
-                  loyaltyPoints: _pointsToUse,
-                ),
-              ),
+              onPressed: () {
+                final total = _totals.total;
+                final parts = _partsFor(total);
+                final credit = parts['credit'] ?? 0;
+                if (credit > 0 && _customer == null) {
+                  setState(() => _payError =
+                      tr('الجزء الآجل محتاج عميل — اختار عميل أو اكمل المبلغ.'));
+                  return;
+                }
+                setState(() => _payError = null);
+                final method = _split
+                    ? (credit > 0
+                        ? 'split'
+                        : parts.entries
+                            .where((e) => e.value > 0)
+                            .map((e) => e.key)
+                            .toList()
+                            .length > 1
+                            ? 'split'
+                            : parts.entries.firstWhere((e) => e.value > 0).key)
+                    : _method;
+                Navigator.pop(
+                  context,
+                  _CheckoutResult(
+                    method: method,
+                    paid: _split
+                        ? _paidActualFor(total)
+                        : (_method == 'credit' ? 0 : _paidValue),
+                    total: total,
+                    customerId: _customerId,
+                    couponCode: _coupon.text.trim(),
+                    loyaltyPoints: _pointsToUse,
+                    paidParts: _split || _method == 'credit' ? parts : null,
+                  ),
+                );
+              },
             ),
           ],
         ),
