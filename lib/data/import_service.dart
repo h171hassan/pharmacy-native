@@ -295,8 +295,11 @@ class ImportService {
 
   /// بيرفع الصفوف الصالحة بدفعات ١٠٠ صف على `/api/import/products`.
   ///
-  /// لو المسار الجماعي مش موجود على السيرفر (404)، بيرجع لإنشاء صنف صنف على
-  /// `POST /api/products` — الاستيراد يشتغل بدل ما يقف على endpoint ناقص.
+  /// العقد: `{"products":[{"name","barcode","category","form","manufacturer",
+  /// "active_ingredient","price_box","price_strip","strips_per_box","min_stock",
+  /// "requires_rx","controlled","active"}]}` — أقصى ١٠٠ صنف في الطلب.
+  /// الرد: `{ok, mode, received, created, updated, errors:[{index,name,barcode,error}], ok_count}`.
+  /// لو المسار مش موجود (404) بنرجع لإنشاء صنف صنف على `POST /api/products`.
   Future<ImportResult> upload(List<ImportRow> rows, {void Function(int done, int total)? onProgress}) async {
     final valid = rows.where((r) => r.valid).toList();
     if (valid.isEmpty) {
@@ -315,21 +318,29 @@ class ImportService {
             onCreated: () => created++, onUpdated: () => updated++, errors: errors);
         continue;
       }
-      final csv = StringBuffer()..writeln(columns.join(','));
-      for (final row in batch) {
-        csv.writeln(columns.map((c) => _escape(row.values[c] ?? '')).join(','));
-      }
       try {
-        final res = await client.raw('POST', '/api/import/products', body: {'csv': csv.toString()});
+        final res = await client.raw('POST', '/api/import/products', body: {
+          'products': [for (final row in batch) _productBody(row)],
+        });
         created += (res['created'] as num?)?.toInt() ?? 0;
         updated += (res['updated'] as num?)?.toInt() ?? 0;
         final batchErrors = (res['errors'] as List?) ?? const [];
-        for (final e in batchErrors) {
-          errors.add('$e');
+        for (final raw in batchErrors) {
+          if (raw is Map) {
+            // index من السيرفر = ترتيب الصف داخل الطلب (يبدأ من ٠).
+            final index = (raw['index'] as num?)?.toInt() ?? -1;
+            final line = (index >= 0 && index < batch.length) ? batch[index].line : null;
+            final reason = '${raw['error'] ?? ''}'.trim();
+            final name = '${raw['name'] ?? ''}'.trim();
+            errors.add(line == null
+                ? (name.isEmpty ? reason : '$name: $reason')
+                : trf('سطر {line}: {error}', {'line': '$line', 'error': name.isEmpty ? reason : '$name — $reason'}));
+          } else {
+            errors.add('$raw');
+          }
         }
       } on ApiException catch (e) {
         if (e.status == 404) {
-          // المسار الجماعي مش موجود — صنف صنف.
           bulkMissing = true;
           await _uploadRowByRow(client, batch, onProgress, start, valid.length,
               onCreated: () => created++, onUpdated: () => updated++, errors: errors);
@@ -383,24 +394,19 @@ class ImportService {
     int int_(String key) => _parseNum(v[key])?.round() ?? 0;
     return {
       'name': row.name,
-      if (row.barcode.isNotEmpty) 'barcode': row.barcode,
-      'active_ingredient': v['active_ingredient'] ?? '',
+      'barcode': row.barcode,
       'category': v['category'] ?? '',
       'form': v['form'] ?? '',
       'manufacturer': v['manufacturer'] ?? '',
+      'active_ingredient': v['active_ingredient'] ?? '',
       'price_box': num_('price_box'),
       'price_strip': num_('price_strip'),
       'strips_per_box': int_('strips_per_box') > 0 ? int_('strips_per_box') : 1,
       'min_stock': int_('min_stock'),
       'requires_rx': int_('requires_rx') > 0 ? 1 : 0,
       'controlled': int_('controlled') > 0 ? 1 : 0,
+      'active': 1,
     };
   }
 
-  static String _escape(String value) {
-    if (value.contains(',') || value.contains('"') || value.contains('\n')) {
-      return '"${value.replaceAll('"', '""')}"';
-    }
-    return value;
-  }
 }

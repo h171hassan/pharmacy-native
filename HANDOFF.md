@@ -248,3 +248,12 @@
   ورسالة «انتهت الجلسة». الخروج بيمسحها.
 - النواقص: `StockLine.strips` بترجع لرصيد فرع السيرفر لما مفيش تشغيلات محلية (نفس رقم الكارت).
 - اختبارات: `test/session_test.dart` (٨) و`test/inventory_test.dart` (+١ للنواقص).
+
+### 1.18.5+36 (عقد الاستيراد النهائي)
+- الرفع بقى يبعت `{"products":[{name,barcode,category,form,manufacturer,active_ingredient,
+  price_box,price_strip,strips_per_box,min_stock,requires_rx,controlled,active}]}` بدفعات ١٠٠
+  (زي عقد السيرفر بالحرف)، بدل `{csv}`.
+- أخطاء السيرفر `errors:[{index,name,barcode,error}]` بتترجم لرقم السطر في الملف
+  (index جوّه الدفعة + رقم أول سطر فيها).
+- لو المسار رجع 404 → رجوع لإنشاء صنف صنف على `POST /api/products`.
+- اختبارات: تحقق من مفاتيح الجسم بالحرف، ترجمة index → رقم سطر، وتقسيم ١٥٠ صف إلى ١٠٠+٥٠.

@@ -131,8 +131,10 @@ void main() {
 
     test('المسار الجماعي موجود → بيستخدمه مرة واحدة', () async {
       final calls = <String>[];
+      Map<String, dynamic>? sent;
       final mock = MockClient((req) async {
         calls.add(req.url.path);
+        sent = jsonDecode(req.body) as Map<String, dynamic>;
         return http.Response(jsonEncode({'ok': true, 'created': 3, 'updated': 0}), 200,
             headers: {'content-type': 'application/json'});
       });
@@ -142,6 +144,60 @@ void main() {
       expect(result.created, 3);
       expect(result.failed, 0);
       expect(calls, ['/api/import/products']);
+      // العقد: مصفوفة `products` بالحقول دي بالحرف.
+      final products = (sent?['products'] as List).cast<Map<String, dynamic>>();
+      expect(products.length, 3);
+      expect(products.first.keys.toSet(), {
+        'name', 'barcode', 'category', 'form', 'manufacturer', 'active_ingredient',
+        'price_box', 'price_strip', 'strips_per_box', 'min_stock',
+        'requires_rx', 'controlled', 'active',
+      });
+      expect(products.first['price_box'], 10);
+      expect(products.first['active'], 1);
+    });
+
+    test('أخطاء السيرفر بتترجم لرقم السطر في الملف', () async {
+      final mock = MockClient((req) async => http.Response(
+          jsonEncode({
+            'ok': true,
+            'mode': 'array',
+            'received': 3,
+            'created': 2,
+            'updated': 0,
+            'ok_count': 2,
+            'errors': [
+              {'index': 1, 'name': 'ب', 'barcode': '2', 'error': 'باركود مكرر داخل نفس الطلب'}
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'}));
+      final rows = await service.parse(
+          Uint8List.fromList(utf8.encode('name,barcode,price_box\nأ,1,10\nب,2,20\nج,3,30\n')), 'p.csv');
+      final result = await ImportService(api: client(mock)).upload(rows);
+      expect(result.created, 2);
+      expect(result.failed, 1);
+      // الصف التاني في الطلب = السطر ٣ في الملف (سطر العناوين هو ١).
+      expect(result.errors.first.contains('3'), isTrue, reason: result.errors.first);
+      expect(result.errors.first.contains('باركود مكرر'), isTrue);
+    });
+
+    test('أكتر من ١٠٠ صف → بيقسم على دفعات', () async {
+      final batches = <int>[];
+      final mock = MockClient((req) async {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final count = (body['products'] as List).length;
+        batches.add(count);
+        return http.Response(jsonEncode({'ok': true, 'created': count, 'updated': 0}), 200,
+            headers: {'content-type': 'application/json'});
+      });
+      final csv = StringBuffer('name,barcode,price_box\n');
+      for (var i = 0; i < 150; i++) {
+        csv.writeln('صنف $i,B$i,10');
+      }
+      final rows = await service.parse(Uint8List.fromList(utf8.encode(csv.toString())), 'p.csv');
+      final result = await ImportService(api: client(mock)).upload(rows);
+      expect(batches, [100, 50]);
+      expect(result.created, 150);
     });
 
     test('المسار الجماعي 404 → بيرجع لإنشاء صنف صنف', () async {
