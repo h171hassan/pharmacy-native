@@ -40,6 +40,12 @@ void main() {
       );
     });
 
+    test('فاتورة كاشير → POST /api/sales', () {
+      final r = SyncEngine.buildRequest('sale', 'create', {'invoice_no': 'INV-1', 'items': []});
+      expect(r.method, 'POST');
+      expect(r.path, '/api/sales');
+    });
+
     test('نوع غير معروف بيرمي خطأ', () {
       expect(
         () => SyncEngine.buildRequest('warehouse', 'create', {}),

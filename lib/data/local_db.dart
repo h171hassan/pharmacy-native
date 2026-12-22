@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 2,
+        version: 3,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -41,6 +41,7 @@ class LocalDb {
             )
           ''');
           await _createProductTables(db);
+          await _createSaleTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,6 +54,7 @@ class LocalDb {
         },
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createProductTables(db);
+          if (from < 3) await _createSaleTables(db);
         },
       );
       return _db;
@@ -122,6 +124,45 @@ class LocalDb {
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox(status)');
+  }
+
+  /// جداول المرحلة ٣: الفواتير وسطورها (والفواتير المعلّقة).
+  static Future<void> _createSaleTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        invoice_no TEXT,
+        status TEXT DEFAULT 'completed',
+        payment_method TEXT,
+        subtotal REAL DEFAULT 0,
+        discount REAL DEFAULT 0,
+        total REAL DEFAULT 0,
+        paid REAL DEFAULT 0,
+        change_due REAL DEFAULT 0,
+        customer_id INTEGER,
+        user_name TEXT,
+        branch_id INTEGER,
+        cart_json TEXT,
+        created_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sale_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sale_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        product_name TEXT,
+        batch_id INTEGER,
+        qty_strips INTEGER DEFAULT 0,
+        unit TEXT,
+        qty INTEGER DEFAULT 0,
+        price REAL DEFAULT 0,
+        discount REAL DEFAULT 0,
+        total REAL DEFAULT 0
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
   }
 
   static Future<void> saveLicense(

@@ -1,0 +1,557 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/theme.dart';
+import '../../data/cart_math.dart';
+import '../../data/product_repository.dart';
+import '../../data/sale_repository.dart';
+import '../../widgets/common.dart';
+
+/// الكاشير: بحث/باركود → سلة → دفع → فاتورة محفوظة محليًا في طابور المزامنة.
+class PosScreen extends StatefulWidget {
+  const PosScreen({super.key, required this.products, required this.sales, this.userName = ''});
+
+  final ProductRepository products;
+  final SaleRepository sales;
+  final String userName;
+
+  @override
+  State<PosScreen> createState() => _PosScreenState();
+}
+
+class _PosScreenState extends State<PosScreen> {
+  final _search = TextEditingController();
+  Cart _cart = const Cart();
+  List<ProductRow> _results = const [];
+  bool _searching = false;
+  int _heldCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHeld();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadHeld() async {
+    final held = await widget.sales.heldSales();
+    if (!mounted) return;
+    setState(() => _heldCount = held.length);
+  }
+
+  Future<void> _runSearch(String value) async {
+    final q = value.trim();
+    if (q.isEmpty) {
+      setState(() => _results = const []);
+      return;
+    }
+    setState(() => _searching = true);
+    final rows = await widget.products.list(query: q);
+    if (!mounted) return;
+    setState(() {
+      _results = rows;
+      _searching = false;
+    });
+  }
+
+  void _add(ProductRow row, {SellUnit unit = SellUnit.strip}) {
+    final p = row.product;
+    final price = unit == SellUnit.box ? p.priceBox : p.priceStrip;
+    setState(() {
+      _cart = _cart.add(CartLine(
+        productId: p.id!,
+        name: p.name,
+        unitPrice: price,
+        qty: 1,
+        unit: unit,
+        unitsPerBox: p.unitsPerBox,
+        availableStrips: row.sellable,
+      ));
+      _search.clear();
+      _results = const [];
+    });
+  }
+
+  Future<void> _checkout() async {
+    if (_cart.isEmpty) return;
+    final result = await showModalBottomSheet<_CheckoutResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CheckoutSheet(cart: _cart),
+    );
+    if (result == null) return;
+
+    try {
+      final sale = await widget.sales.createSale(
+        _cart,
+        paymentMethod: result.method,
+        paid: result.paid,
+        userName: widget.userName,
+      );
+      if (!mounted) return;
+      setState(() => _cart = const Cart());
+      await _showReceipt(sale, result);
+    } on SaleException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _showReceipt(SaleResult sale, _CheckoutResult payment) async {
+    final items = await widget.sales.itemsOf(sale.saleId);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: PharmColors.primary),
+            const SizedBox(width: 8),
+            const Text('تمت الفاتورة'),
+          ],
+        ),
+        content: SizedBox(
+          width: 340,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _receiptLine('رقم الفاتورة', sale.invoiceNo),
+                _receiptLine('الإجمالي', '${sale.total.toStringAsFixed(2)} ج.م'),
+                _receiptLine('المدفوع', '${payment.paid.toStringAsFixed(2)} ج.م'),
+                _receiptLine('الباقي',
+                    '${(payment.paid - sale.total).clamp(0, double.infinity).toStringAsFixed(2)} ج.م'),
+                const Divider(),
+                for (final item in items)
+                  _receiptLine(
+                    '${item['product_name']} × ${item['qty_strips']}',
+                    '${(item['total'] as num).toStringAsFixed(2)}',
+                  ),
+                const Divider(),
+                const Text('اتحفظت على الجهاز وهتتزامن لما النت يرجع.',
+                    style: TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(
+                  text: 'فاتورة ${sale.invoiceNo} — ${sale.total.toStringAsFixed(2)} ج.م'));
+              Navigator.pop(ctx);
+            },
+            child: const Text('نسخ'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+        ],
+      ),
+    );
+  }
+
+  Widget _receiptLine(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, color: PharmColors.muted))),
+            Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+
+  Future<void> _openHeld() async {
+    final held = await widget.sales.heldSales();
+    if (!mounted) return;
+    if (held.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مفيش فواتير معلّقة')));
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('الفواتير المعلّقة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            for (final row in held)
+              ListTile(
+                leading: const Icon(Icons.pause_circle_outline, color: PharmColors.warn),
+                title: Text(
+                    '${row['invoice_no'] ?? 'معلّقة'} — ${(row['total'] as num?)?.toStringAsFixed(2) ?? '0'} ج.م'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      onPressed: () {
+                        final cart = widget.sales.cartFromHeld(row);
+                        if (cart != null) setState(() => _cart = cart);
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('استكمال'),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: PharmColors.danger),
+                      onPressed: () async {
+                        await widget.sales.cancelHeld((row['id'] as num).toInt());
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        _loadHeld();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    _loadHeld();
+  }
+
+  Future<void> _hold() async {
+    if (_cart.isEmpty) return;
+    await widget.sales.holdSale(_cart, userName: widget.userName);
+    setState(() => _cart = const Cart());
+    _loadHeld();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتعلّقت الفاتورة')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الكاشير'),
+        actions: [
+          Stack(
+            children: [
+              IconButton(
+                  tooltip: 'الفواتير المعلّقة',
+                  onPressed: _openHeld,
+                  icon: const Icon(Icons.pause_circle_outline)),
+              if (_heldCount > 0)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: PharmColors.warn, borderRadius: BorderRadius.circular(10)),
+                    child: Text('$_heldCount', style: const TextStyle(color: Colors.white, fontSize: 10)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _search,
+              autofocus: true,
+              onChanged: _runSearch,
+              decoration: InputDecoration(
+                hintText: 'امسح الباركود أو ابحث باسم الصنف',
+                prefixIcon: const Icon(Icons.qr_code_scanner_rounded, color: PharmColors.primary),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          if (_results.isNotEmpty)
+            Container(
+              constraints: const BoxConstraints(maxHeight: 240),
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: PharmColors.line),
+              ),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final row in _results)
+                    ListTile(
+                      dense: true,
+                      title: Text(row.product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        '${row.sellable} شريط · ${row.product.priceStrip.toStringAsFixed(2)} ج.م للشريط',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextButton(
+                            onPressed: row.sellable > 0 ? () => _add(row) : null,
+                            child: const Text('شريط'),
+                          ),
+                          TextButton(
+                            onPressed: row.sellable > 0 ? () => _add(row, unit: SellUnit.box) : null,
+                            child: const Text('علبة'),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _cart.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.point_of_sale_outlined, size: 54, color: PharmColors.line),
+                        const SizedBox(height: 12),
+                        const Text('السلة فاضية — ابدأ بمسح صنف',
+                            style: TextStyle(color: PharmColors.muted)),
+                      ],
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    itemCount: _cart.lines.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final line = _cart.lines[i];
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: PharmColors.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(line.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                                  Text(
+                                    '${line.unitPrice.toStringAsFixed(2)} ج.م × ${line.qty} ${line.unit == SellUnit.box ? 'علبة' : 'شريط'}',
+                                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => setState(() =>
+                                  _cart = _cart.updateQty(line.productId, line.unit, line.qty - 1)),
+                              icon: const Icon(Icons.remove_circle_outline, color: PharmColors.muted),
+                            ),
+                            Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            IconButton(
+                              onPressed: () => setState(() =>
+                                  _cart = _cart.updateQty(line.productId, line.unit, line.qty + 1)),
+                              icon: const Icon(Icons.add_circle_outline, color: PharmColors.primary),
+                            ),
+                            SizedBox(
+                              width: 66,
+                              child: Text('${line.total.toStringAsFixed(2)}',
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          if (!_cart.isEmpty) _bottomBar(),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: PharmColors.line)),
+        boxShadow: [BoxShadow(color: PharmColors.primaryDark.withValues(alpha: 0.06), blurRadius: 14)],
+      ),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${_cart.itemCount} صنف · ${_cart.stripsCount} شريط',
+                  style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+              Text('${_cart.total.toStringAsFixed(2)} ج.م',
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
+            ],
+          ),
+          const Spacer(),
+          TextButton(onPressed: _hold, child: const Text('تعليق')),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 130,
+            child: FilledButton(
+              onPressed: _checkout,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              child: const Text('الدفع'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckoutResult {
+  const _CheckoutResult({required this.method, required this.paid});
+
+  final String method;
+  final double paid;
+}
+
+class _CheckoutSheet extends StatefulWidget {
+  const _CheckoutSheet({required this.cart});
+
+  final Cart cart;
+
+  @override
+  State<_CheckoutSheet> createState() => _CheckoutSheetState();
+}
+
+class _CheckoutSheetState extends State<_CheckoutSheet> {
+  String _method = 'cash';
+  final _paid = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _paid.text = widget.cart.total.toStringAsFixed(2);
+  }
+
+  @override
+  void dispose() {
+    _paid.dispose();
+    super.dispose();
+  }
+
+  double get _paidValue => double.tryParse(_paid.text.trim()) ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final payment = CheckoutMath.settle(widget.cart.total, _paidValue);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(color: PharmColors.line, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            Text('الإجمالي ${widget.cart.total.toStringAsFixed(2)} ج.م',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (final m in const [
+                  ('cash', 'كاش', Icons.payments_outlined),
+                  ('card', 'كارت', Icons.credit_card),
+                  ('wallet', 'محفظة', Icons.phone_android),
+                ])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _method = m.$1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          decoration: BoxDecoration(
+                            color: _method == m.$1 ? PharmColors.mint : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: _method == m.$1 ? PharmColors.primary : PharmColors.line),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(m.$3,
+                                  size: 20,
+                                  color: _method == m.$1 ? PharmColors.primary : PharmColors.muted),
+                              const SizedBox(height: 4),
+                              Text(m.$2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const FieldLabel('المدفوع'),
+            TextField(
+              controller: _paid,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(hintText: '0.00'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                InfoPill(
+                  text: payment.due > 0
+                      ? 'متبقي ${payment.due.toStringAsFixed(2)}'
+                      : 'الباقي ${payment.change.toStringAsFixed(2)}',
+                  color: payment.due > 0 ? PharmColors.danger : PharmColors.primary,
+                ),
+                const Spacer(),
+                Text('${widget.cart.stripsCount} شريط',
+                    style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'تأكيد الدفع',
+              icon: Icons.check_rounded,
+              onPressed: () => Navigator.pop(
+                context,
+                _CheckoutResult(method: _method, paid: _paidValue),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

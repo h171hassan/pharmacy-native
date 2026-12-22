@@ -4,6 +4,8 @@ import '../app/theme.dart';
 import '../data/models.dart';
 import '../data/product_repository.dart';
 import '../data/storage.dart';
+import '../data/sale_repository.dart';
+import '../features/pos/pos_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
 
@@ -292,6 +294,16 @@ class HomeScreen extends StatelessWidget {
         if (m.phase == 2) {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ProductsScreen(repository: ProductRepository()),
+          ));
+          return;
+        }
+        if (m.phase == 3) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => PosScreen(
+              products: ProductRepository(),
+              sales: SaleRepository(),
+              userName: user.name,
+            ),
           ));
           return;
         }

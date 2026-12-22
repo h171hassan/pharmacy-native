@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '0.2.0'
+  VERSION_NAME_OVERRIDE: '0.3.0'
 
 on:
   workflow_dispatch:
@@ -30,6 +30,21 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Building versionName=$NAME versionCode=$CODE"
+
+      - name: Configure Gradle memory for the runner
+        run: |
+          set -e
+          f=android/gradle.properties
+          touch "$f"
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy)=/d' "$f"
+          {
+            printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError'
+            printf '%s\n' 'org.gradle.parallel=true'
+            printf '%s\n' 'org.gradle.workers.max=4'
+            printf '%s\n' 'org.gradle.daemon=true'
+            printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
+          } >> "$f"
+          cat "$f"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

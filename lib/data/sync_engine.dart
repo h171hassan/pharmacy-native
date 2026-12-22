@@ -151,6 +151,9 @@ class SyncEngine {
         }
         if (op == 'delete') return OutboxRequest('DELETE', '/api/batches/$serverId', payload);
         return OutboxRequest('PUT', '/api/batches/$serverId', payload);
+      case 'sale':
+        // الفاتورة بتتبعت كاملة (سطورها جواها) — السيرفر هو اللي بيرقمها ويخصم مخزونه.
+        return OutboxRequest('POST', '/api/sales', payload);
       case 'substitute':
         return OutboxRequest('POST', '/api/products/${payload['product_id']}/substitutes', payload);
       default:
