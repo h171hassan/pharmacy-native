@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/api_client.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
+import 'startup_router.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
 import '../data/sync_engine.dart';
@@ -61,10 +62,17 @@ class _RootGateState extends State<RootGate> {
       _bootError = null;
       _offlineNote = null;
     });
+    final hasLocalActivation = _settings.licenseJson != null && _settings.tenantSlug.isNotEmpty;
     try {
       final lic = await _api.licenseStatus();
       _license = lic;
-      if (!lic.valid) {
+      final decision = StartupRouter.decide(
+        hasLocalActivation: hasLocalActivation,
+        hasSession: _settings.sessionCookie?.isNotEmpty == true,
+        license: lic,
+        serverReachable: true,
+      );
+      if (decision == StartupScreen.activation) {
         setState(() {
           _gateMessage = lic.gateReason;
           _stage = _Stage.activation;
@@ -97,11 +105,33 @@ class _RootGateState extends State<RootGate> {
       });
     } on ApiException catch (e) {
       final cached = _settings.licenseJson;
-      if (cached != null && e.isNetwork) {
-        _license = LicenseStatus.fromJson(cached);
+      // الجهاز مش مفعّل على السيرفر: شاشة التفعيل مش شاشة خطأ.
+      if (e.needsDeviceActivation) {
+        _license = e.license ?? (cached != null ? LicenseStatus.fromJson(cached) : null);
+        setState(() {
+          _gateMessage = e.message;
+          _stage = _Stage.activation;
+        });
+        return;
+      }
+      if (e.isNetwork) {
+        final decision = StartupRouter.decide(
+          hasLocalActivation: hasLocalActivation,
+          hasSession: _settings.sessionCookie?.isNotEmpty == true,
+          license: cached != null ? LicenseStatus.fromJson(cached) : null,
+          serverReachable: false,
+        );
+        if (decision == StartupScreen.activation) {
+          setState(() {
+            _gateMessage = 'مفيش اتصال بالخادم. محتاج نت عشان تفعّل الجهاز أول مرة.';
+            _stage = _Stage.activation;
+          });
+          return;
+        }
+        _license = cached != null ? LicenseStatus.fromJson(cached) : null;
         setState(() {
           _offlineNote = 'مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.';
-          _stage = _Stage.login;
+          _stage = decision == StartupScreen.home ? _Stage.home : _Stage.login;
         });
         return;
       }

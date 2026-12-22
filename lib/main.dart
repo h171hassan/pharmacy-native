@@ -15,7 +15,7 @@ class PharmacyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'نظام الصيدلية',
+      title: 'Pharmacy Management',
       debugShowCheckedModeBanner: false,
       theme: buildPharmacyTheme(),
       locale: const Locale('ar'),

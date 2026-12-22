@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
@@ -7,6 +5,7 @@ import '../data/api_client.dart';
 import '../data/license_key.dart';
 import '../data/models.dart';
 import '../data/pharmacy_directory.dart';
+import '../data/pharmacy_search_controller.dart';
 import '../data/storage.dart';
 import '../widgets/common.dart';
 
@@ -49,11 +48,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
   late final PharmacyDirectory _directory =
       PharmacyDirectory(baseUrl: widget.settings.serverUrl);
+  late final PharmacySearchController _searchCtl =
+      PharmacySearchController(directory: _directory);
 
   LicenseTarget _target = LicenseTarget.pharmacy;
   PharmacyOption? _selected;
   List<PharmacyOption> _results = const [];
-  Timer? _debounce;
   bool _searching = false;
   String? _searchNote;
   bool _busy = false;
@@ -74,7 +74,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
   @override
   void dispose() {
-    _debounce?.cancel();
+    _searchCtl.dispose();
     _key.dispose();
     _device.dispose();
     _server.dispose();
@@ -84,28 +84,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
   }
 
   void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    final q = PharmacyDirectory.normalizeQuery(value);
-    if (q.length < PharmacyDirectory.minQueryLength) {
+    // debounce + إسقاط الردود القديمة + حالات واضحة (need_more / empty / 429 / شبكة)
+    _searchCtl.onChanged(value, (state) {
+      if (!mounted) return;
       setState(() {
-        _results = const [];
-        _searching = false;
-        _searchNote = q.isEmpty ? null : 'اكتب ${PharmacyDirectory.minQueryLength} حروف على الأقل';
+        _searching = state.isBusy;
+        _results = state.items;
+        _searchNote = state.message;
       });
-      return;
-    }
-    setState(() => _searching = true);
-    _debounce = Timer(const Duration(milliseconds: 400), () => _runSearch(q));
-  }
-
-  Future<void> _runSearch(String q) async {
-    final result = await _directory.search(q);
-    if (!mounted) return;
-    setState(() {
-      _searching = false;
-      _results = result.items;
-      _searchNote = result.error ??
-          (result.items.isEmpty ? 'مفيش صيدلية بالاسم ده. جرّب اسم تاني أو أدخل الكود يدويًا.' : null);
     });
   }
 

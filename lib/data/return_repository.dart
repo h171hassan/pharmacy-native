@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart' hide Batch;
 
+import 'api_client.dart';
 import 'local_db.dart';
 import 'return_math.dart';
 
@@ -48,9 +49,12 @@ class ReturnResult {
 
 /// مستودع المرتجعات — بترجّع الكميات للتشغيلات الأصلية.
 class ReturnRepository {
-  ReturnRepository({Database? db}) : _injected = db;
+  ReturnRepository({Database? db, ApiClient? api}) : _injected = db, _api = api;
 
   final Database? _injected;
+
+  /// لو موجود، بيستخدمه لجلب sale_item_id الرسمية من السيرفر قبل المرتجع.
+  final ApiClient? _api;
 
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
@@ -126,6 +130,10 @@ class ReturnRepository {
       throw StateError('الفاتورة لسه ما اتزامنتش مع السيرفر — المرتجع هيتاح بعد المزامنة');
     }
 
+    // معرّفات سطور الفاتورة على السيرفر — بتتحل قبل الترانزاكشن
+    // (استعلام جوه ترانزاكشن مفتوح على نفس القاعدة بيعمل deadlock).
+    final serverItemIds = await _resolveServerItemIds(invoice);
+
     return db.transaction((txn) async {
       final returnId = await txn.insert('returns', {
         'sale_id': invoice.id,
@@ -155,7 +163,7 @@ class ReturnRepository {
         }
 
         payloadItems.add({
-          'sale_item_id': line.batchId == null ? null : await _serverSaleItemId(txn, invoice.id!, line),
+          'sale_item_id': serverItemIds[line.productId],
           'qty_strips': line.qtyStrips,
         });
       }
@@ -178,11 +186,34 @@ class ReturnRepository {
     });
   }
 
-  Future<int?> _serverSaleItemId(DatabaseExecutor txn, int saleId, ReturnLine line) async {
-    final rows = await txn.query('sale_items',
-        where: 'sale_id = ? AND product_id = ?', whereArgs: [saleId, line.productId], limit: 1);
-    if (rows.isEmpty) return null;
-    return (rows.first['server_id'] as num?)?.toInt();
+  /// خريطة product_id → sale_item_id الرسمي.
+  ///
+  /// الأولوية للمخزّن محليًا، ولو مش موجود بنجيبه من السيرفر (GET /api/sales/{id}).
+  Future<Map<int, int>> _resolveServerItemIds(InvoiceRow invoice) async {
+    final result = <int, int>{};
+    final items = await itemsOf(invoice.id);
+    for (final item in items) {
+      final serverItemId = (item['server_id'] as num?)?.toInt();
+      final productId = (item['product_id'] as num).toInt();
+      if (serverItemId != null) result[productId] = serverItemId;
+    }
+    if (result.isNotEmpty || _api == null || invoice.serverId == null) return result;
+
+    final detail = await _api.raw('GET', '/api/sales/${invoice.serverId}');
+    final sale = (detail['sale'] as Map?)?.cast<String, dynamic>();
+    final remoteItems = (sale?['items'] as List?) ?? const [];
+    for (final raw in remoteItems) {
+      if (raw is! Map) continue;
+      final itemId = (raw['id'] as num?)?.toInt();
+      final productId = (raw['product_id'] as num?)?.toInt();
+      if (itemId != null && productId != null) result[productId] = itemId;
+    }
+    // خزّنهم محليًا عشان المرات الجاية.
+    for (final entry in result.entries) {
+      await (_injected ?? await _db)?.update('sale_items', {'server_id': entry.value},
+          where: 'sale_id = ? AND product_id = ?', whereArgs: [invoice.id, entry.key]);
+    }
+    return result;
   }
 
   Future<List<Map<String, Object?>>> returnsOf(int saleId) async {
