@@ -5,14 +5,18 @@ import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../data/return_math.dart';
 import '../../data/return_repository.dart';
+import '../../data/settings_repository.dart';
 import '../../widgets/common.dart';
 
 /// الفواتير والمرتجعات: قائمة الفواتير، تفاصيلها، وتنفيذ مرتجع.
 class InvoicesScreen extends StatefulWidget {
-  const InvoicesScreen({super.key, required this.returns, this.userName = ''});
+  const InvoicesScreen({super.key, required this.returns, this.userName = '', this.role = ''});
 
   final ReturnRepository returns;
   final String userName;
+
+  /// دور المستخدم — بيحدد مين يقدر يعمل مرتجع.
+  final String role;
 
   @override
   State<InvoicesScreen> createState() => _InvoicesScreenState();
@@ -28,6 +32,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadReturnPolicy();
   }
 
   @override
@@ -188,6 +193,21 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     );
   }
 
+  /// أقل دور مسموح له بالمرتجعات من إعدادات السيرفر (افتراضيًا: الكل).
+  String _returnMinRole = '';
+  bool get _canReturn => roleAtLeast(widget.role, _returnMinRole);
+
+  Future<void> _loadReturnPolicy() async {
+    try {
+      final bundle = await SettingsRepository().cached();
+      final min = bundle?.text('return_min_role') ?? '';
+      if (!mounted || min.isEmpty) return;
+      setState(() => _returnMinRole = min);
+    } catch (_) {
+      // مفيش إعدادات مخزنة — الكل مسموح.
+    }
+  }
+
   Future<void> _openDetail(InvoiceRow row) async {
     final items = await widget.returns.itemsOf(row.id);
     if (!mounted) return;
@@ -259,7 +279,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               ),
             ),
             const Divider(),
-            Row(
+            if (_canReturn)
+              Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(

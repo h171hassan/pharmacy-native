@@ -539,7 +539,7 @@ class HomeScreen extends StatelessWidget {
         }
         if (m.phase == 4) {
           Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InvoicesScreen(returns: ReturnRepository(), userName: user.name),
+            builder: (_) => InvoicesScreen(returns: ReturnRepository(), userName: user.name, role: user.role),
           ));
           return;
         }

@@ -119,6 +119,11 @@ const Map<String, String> kEnglishStrings = {
   'اتحفظت على السيرفر واتأكدت.': 'Saved on the server and confirmed.',
   'السيرفر رفض الفاتورة: {reason}': 'The server rejected the invoice: {reason}',
   'سبب غير معروف': 'unknown reason',
+  'استلام التحويل؟': 'Receive this transfer?',
+  'الكميات هتتضاف لمخزون فرعك والتحويل هيتقفل.': 'The quantities will be added to your branch stock and the transfer will be closed.',
+  'حذف البند؟': 'Delete this item?',
+  '{label} — {amount} ج.م هيتشال من المرتب.': '{label} — {amount} EGP will be removed from the payroll.',
+  'احذف': 'Delete',
   'إعادة تهيئة البيانات المحلية': 'Reset local data',
   'بتمسح الفواتير والمرتجعات والورديات وطابور المزامنة من الجهاز، وبعدها تسحب البيانات من السيرفر من جديد.':
       'Clears invoices, returns, shifts and the sync queue on this device, then pulls everything from the server again.',

@@ -275,6 +275,22 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
   }
 
   Future<void> _removeItem(SalaryItem item) async {
+    // حذف بند من المرتب بيأثر على الصافي — لازم تأكيد قبل الحذف.
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('حذف البند؟')),
+        content: Text(trf('{label} — {amount} ج.م هيتشال من المرتب.', {
+          'label': item.label,
+          'amount': item.amount.toStringAsFixed(2),
+        })),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('احذف'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await _repo.removeItem(item.id);

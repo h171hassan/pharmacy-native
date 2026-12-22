@@ -166,6 +166,13 @@ const Map<String, int> kRoleRank = {'cashier': 1, 'pharmacist': 2, 'manager': 3,
 
 bool canManageSettings(String role) => (kRoleRank[role] ?? 1) >= 3;
 
+/// هل الدور ده بيساوي أو يعدّي الدور المطلوب؟ (افتراضي: مفيش قيد)
+bool roleAtLeast(String role, String minRole) {
+  final need = kRoleRank[minRole];
+  if (need == null) return true;
+  return (kRoleRank[role] ?? 1) >= need;
+}
+
 class SettingsRepository {
   SettingsRepository({this.db, this.api});
 

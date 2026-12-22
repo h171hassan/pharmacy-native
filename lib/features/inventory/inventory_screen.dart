@@ -357,7 +357,25 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                   ),
                 if (t.status == 'in_transit' && _isTargetBranch(t))
                   TextButton(
-                    onPressed: () => _run(() => widget.inventory.receiveTransfer(t.id!)),
+                    // استلام التحويل بيحرّك مخزون فعلي — تأكيد قبل التنفيذ.
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(tr('استلام التحويل؟')),
+                          content: Text(tr('الكميات هتتضاف لمخزون فرعك والتحويل هيتقفل.')),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+                            FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: Text(tr('استلام'))),
+                          ],
+                        ),
+                      );
+                      if (ok != true) return;
+                      await _run(() => widget.inventory.receiveTransfer(t.id!));
+                    },
                     child: Text(tr('استلام وتنفيذ')),
                   ),
                 if (t.status == 'pending' && _isTargetBranch(t))

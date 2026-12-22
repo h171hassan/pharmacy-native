@@ -277,7 +277,7 @@ class _PosScreenState extends State<PosScreen> {
                 final serverElsewhere = (out && localElsewhere == null) ? _serverElsewhere(row) : null;
                 final elsewhere = localElsewhere != null || serverElsewhere != null;
                 return InkWell(
-                  onTap: out ? null : () => _add(row),
+                  onTap: out ? null : () => _add(row, unit: SellUnit.box),
                   child: Opacity(
                     opacity: out && !elsewhere ? 0.45 : 1,
                     child: Padding(
