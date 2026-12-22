@@ -4,6 +4,7 @@ import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/settings_repository.dart';
 import '../../widgets/common.dart';
+import 'telegram_link_screen.dart';
 
 /// وصف حقل إعدادات: مفتاحه على السيرفر، عنوانه، ونوعه.
 class _Field {
@@ -440,6 +441,21 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               const SizedBox(height: 8),
               Text(_tgNote!, style: const TextStyle(fontSize: 12)),
             ],
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(
+                      builder: (_) => TelegramLinkScreen(role: widget.role, repository: _repo),
+                    ))
+                    .then((_) {
+                  if (mounted) _load();
+                }),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: Text(tr('شاشة الربط'), style: const TextStyle(fontSize: 12)),
+              ),
+            ),
           ],
         ),
       ),

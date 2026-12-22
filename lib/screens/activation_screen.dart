@@ -287,11 +287,57 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+            _telegramNote(context),
+            const SizedBox(height: 14),
             Text(tr('التفعيل مرة واحدة على كل جهاز، وبيتفضل محفوظ عليه.'),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// سطر ربط تليجرام في شاشة التفعيل — الربط نفسه بعد الدخول (محتاج حساب).
+  Widget _telegramNote(BuildContext context) {
+    return PharmCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: PharmColors.mint,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(Icons.send_rounded, color: PharmColors.primary, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('اربط تليجرام بعد الدخول عشان توصلك التنبيهات (نواقص، صلاحية، تحويلات)'),
+                  style: TextStyle(fontSize: 12.5, height: 1.6, color: PharmColors.inkOf(context)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await widget.settings.setTelegramLinkPending(true);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(tr('تمام. أول ما تدخل هيفتح لك شاشة ربط تليجرام.'))),
+              );
+            },
+            icon: const Icon(Icons.link_rounded, size: 17),
+            label: Text(tr('اربط تليجرام'), style: const TextStyle(fontSize: 12.5)),
+          ),
+        ],
       ),
     );
   }

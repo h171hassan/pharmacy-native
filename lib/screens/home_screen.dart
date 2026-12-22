@@ -15,6 +15,7 @@ import '../data/branch_admin_repository.dart';
 import '../data/catalog_sync.dart';
 import '../data/insurance_repository.dart';
 import '../data/shift_repository.dart';
+import '../data/settings_repository.dart';
 import '../features/shifts/shift_line.dart';
 import '../features/shifts/shifts_screen.dart';
 import '../features/reports/reports_screen.dart';
@@ -37,6 +38,7 @@ import '../features/pos/pos_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/sync_bar.dart';
+import '../widgets/telegram_link_prompt.dart';
 import '../widgets/update_bar.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
@@ -152,6 +154,11 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _licenseCard(),
             const SizedBox(height: 14),
+            TelegramLinkPrompt(
+              role: user.role,
+              settings: settings,
+              repository: api == null ? null : SettingsRepository(api: api),
+            ),
             const UpdateBar(),
             const SyncBar(),
             if (pullNote != null && pullNote!.isNotEmpty) ...[

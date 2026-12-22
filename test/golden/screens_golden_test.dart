@@ -22,6 +22,11 @@ import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/i18n.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/data/api_client.dart';
+import 'package:pharmacy_native/data/settings_repository.dart';
+import 'package:pharmacy_native/data/storage.dart';
+import 'package:pharmacy_native/features/settings/telegram_link_screen.dart';
+import 'package:pharmacy_native/widgets/telegram_link_prompt.dart';
+import 'package:pharmacy_native/screens/activation_screen.dart';
 
 Future<void> _loadFonts() async {
   final home = Platform.environment['HOME'] ?? '';
@@ -157,6 +162,110 @@ void main() {
     await tester.pumpWidget(page(true));
     await tester.pump(const Duration(milliseconds: 200));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bars_dark.png'));
+  });
+
+  testWidgets('ربط تليجرام — فاتح/غامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 880);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget page(bool dark) => _wrap(
+          TelegramLinkScreen(
+            role: 'owner',
+            repository: _GoldenSettingsRepo(settings: const {
+              'notify_channel': 'internal',
+              'notify_telegram_phone': '',
+              'notify_telegram_chat_id': '',
+            }),
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_dark.png'));
+  });
+
+  testWidgets('تنبيه ربط تليجرام في اللوحة — فاتح/غامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 260);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget page(bool dark) => _wrap(
+          Scaffold(
+            backgroundColor: dark ? const Color(0xFF0F1614) : PharmColors.bg,
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SizedBox(
+                width: 380,
+                child: TelegramLinkPrompt(
+                role: 'owner',
+                settings: AppSettings(
+                  installId: 'golden-device',
+                  serverUrl: 'https://example.test',
+                  tenantSlug: 'test-pharmacy',
+                  deviceName: 'test-desk',
+                ),
+                repository: _GoldenSettingsRepo(settings: const {
+                  'notify_channel': 'internal',
+                  'notify_telegram_chat_id': '',
+                }),
+                ),
+              ),
+            ),
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_prompt_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_prompt_dark.png'));
+  });
+
+  testWidgets('شاشة التفعيل — فاتح/غامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 1180);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget page(bool dark) => _wrap(
+          ActivationScreen(
+            settings: AppSettings(
+              installId: 'golden-device',
+              serverUrl: 'https://example.test',
+              tenantSlug: '',
+              deviceName: 'كاشير الفرع الرئيسي',
+            ),
+            reason: null,
+            onActivate: ({
+              required String licenseKey,
+              required String deviceName,
+              required String serverUrl,
+              required String tenantSlug,
+              required bool ownerLicense,
+            }) async =>
+                throw UnimplementedError(),
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/activation_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/activation_dark.png'));
   });
 
   testWidgets('سجل التدقيق — فاتح', (tester) async {
@@ -296,6 +405,22 @@ Map<String, dynamic> _auditPayload(String path) => {
         },
       ],
     };
+
+/// مستودع إعدادات مزيّف للقطات — من غير شبكة ولا قاعدة بيانات (عشان الشاشة تستقر).
+class _GoldenSettingsRepo extends SettingsRepository {
+  _GoldenSettingsRepo({Map<String, dynamic> settings = const {}})
+      : _settings = Map<String, dynamic>.from(settings);
+
+  final Map<String, dynamic> _settings;
+
+  @override
+  Future<SettingsBundle> fetch() async => SettingsBundle(
+        settings: Map<String, dynamic>.from(_settings),
+        users: const [],
+        branches: const [],
+        warehouses: const [],
+      );
+}
 
 Map<String, dynamic> _accountingPayload(String path) => {
       'ok': true,

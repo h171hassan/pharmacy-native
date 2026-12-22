@@ -719,4 +719,39 @@ const Map<String, String> kEnglishStrings = {
   'نسخة جديدة': 'New version',
   'متاحة': 'is available',
   'تنزيل': 'Download',
+
+  // ===== ربط تليجرام =====
+  'اربط تليجرام': 'Link Telegram',
+  'شاشة الربط': 'Linking screen',
+  'مربوط': 'Linked',
+  'لسه مش مربوط': 'Not linked yet',
+  'اربط تليجرام عشان توصلك التنبيهات': 'Link Telegram to get alerts',
+  'نواقص، صلاحية، تحويلات، وفروق عهدة. كلها على تليجرام، والربط اختياري.':
+      'Shortages, expiry, transfers and cash variances, all on Telegram. Linking is optional.',
+  'اربط تليجرام بعد الدخول عشان توصلك التنبيهات (نواقص، صلاحية، تحويلات)':
+      'Link Telegram after signing in so alerts reach you (shortages, expiry, transfers)',
+  'تمام. أول ما تدخل هيفتح لك شاشة ربط تليجرام.':
+      'Done. The Telegram linking screen opens as soon as you sign in.',
+  'الربط اختياري. التطبيق شغال عادي من غيره، بس التنبيهات مش هتوصلك على تليجرام.':
+      'Linking is optional. The app works without it, but alerts will not reach you on Telegram.',
+  'اربط رقمك عشان التنبيهات توصل على تليجرام.': 'Link your number so alerts reach you on Telegram.',
+  'خطوات الربط': 'How to link',
+  'افتح @BotFather على تليجرام واعمل بوت، وخد التوكن بتاعه.':
+      'Open @BotFather on Telegram, create a bot and copy its token.',
+  'ابعت أي رسالة للبوت من رقمك (عشان السيرفر يلاقي الـChat ID).':
+      'Send any message to the bot from your number (so the server can find the chat ID).',
+  'اكتب رقمك والتوكن تحت واضغط «اربط دلوقتي».':
+      'Enter your number and the token below, then tap "Link now".',
+  'فيه توكن بوت محفوظ على السيرفر. سيب خانته زي ما هي لو مش عايز تغيّره.':
+      'A bot token is already saved on the server. Leave its field as it is unless you want to change it.',
+  'رقم موبايل تليجرام': 'Telegram phone number',
+  'مثال: 201012345678': 'e.g. 201012345678',
+  'توكن بوت تليجرام': 'Telegram bot token',
+  'من @BotFather': 'From @BotFather',
+  'اربط دلوقتي': 'Link now',
+  'اكتشاف Chat ID بس': 'Detect chat ID only',
+  'اكتب رقم موبايل تليجرام الأول (والتوكن لو البوت لسه مش متسجّل).':
+      'Enter your Telegram phone number first (and the token if no bot is saved yet).',
+  'السيرفر مردّش Chat ID. اتأكد إنك بعت رسالة للبوت من نفس الرقم وجرّب تاني.':
+      'The server did not return a chat ID. Make sure you messaged the bot from that number and try again.',
 };

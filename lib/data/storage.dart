@@ -24,6 +24,8 @@ class AppSettings {
     this.printerUsbId = 0,
     this.printerName = '',
     this.printerRaster = false,
+    this.telegramPromptDismissedOn = '',
+    this.telegramLinkPending = false,
   });
 
   String installId;
@@ -47,6 +49,12 @@ class AppSettings {
   /// طباعة الإيصال كصورة بدل نص (لو الطابعة مش بتوصّل الحروف العربية).
   bool printerRaster;
 
+  /// آخر يوم اتقفل فيه تنبيه «اربط تليجرام» («لاحقًا») — بصيغة yyyy-mm-dd.
+  String telegramPromptDismissedOn;
+
+  /// المستخدم ضغط «اربط تليجرام» من شاشة التفعيل: بنفتح شاشة الربط أول ما يدخل.
+  bool telegramLinkPending;
+
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
   static const _kTenant = 'pharm_tenant_slug';
@@ -61,6 +69,8 @@ class AppSettings {
   static const _kPrinterUsb = 'pharm_printer_usb';
   static const _kPrinterName = 'pharm_printer_name';
   static const _kPrinterRaster = 'pharm_printer_raster';
+  static const _kTgPromptDismissed = 'pharm_tg_prompt_dismissed';
+  static const _kTgLinkPending = 'pharm_tg_link_pending';
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
@@ -94,6 +104,8 @@ class AppSettings {
       printerUsbId: p.getInt(_kPrinterUsb) ?? 0,
       printerName: p.getString(_kPrinterName) ?? '',
       printerRaster: p.getBool(_kPrinterRaster) ?? false,
+      telegramPromptDismissedOn: p.getString(_kTgPromptDismissed) ?? '',
+      telegramLinkPending: p.getBool(_kTgLinkPending) ?? false,
     );
   }
 
@@ -137,6 +149,35 @@ class AppSettings {
     await p.setInt(_kPrinterUsb, printerUsbId);
     await p.setString(_kPrinterName, printerName);
     await p.setBool(_kPrinterRaster, printerRaster);
+  }
+
+  /// مفتاح اليوم بصيغة yyyy-mm-dd — أساس إخفاء تنبيه تليجرام لبقية اليوم.
+  static String dayKey([DateTime? now]) {
+    final d = now ?? DateTime.now();
+    return '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+  }
+
+  /// تنبيه ربط تليجرام اتقفل النهارده؟
+  bool get telegramPromptDismissedToday => telegramPromptDismissedOn == dayKey();
+
+  /// «لاحقًا» — التنبيه مايظهرش تاني في نفس اليوم.
+  Future<void> dismissTelegramPromptToday() async {
+    telegramPromptDismissedOn = dayKey();
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kTgPromptDismissed, telegramPromptDismissedOn);
+  }
+
+  /// علم «هيفتح شاشة الربط بعد الدخول» — بيتحط من شاشة التفعيل.
+  Future<void> setTelegramLinkPending(bool value) async {
+    telegramLinkPending = value;
+    final p = await SharedPreferences.getInstance();
+    if (value) {
+      await p.setBool(_kTgLinkPending, true);
+    } else {
+      await p.remove(_kTgLinkPending);
+    }
   }
 
   Future<void> saveLicense(LicenseStatus status) async {
