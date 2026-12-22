@@ -1,6 +1,7 @@
 name: build-windows
 
 # بناء نسخة ويندوز (exe) — بيشتغل على ويندوز حقيقي عشان MSVC/CMake.
+# التوقيع: شهادة self-signed واحدة مخزّنة في الـSecrets، وكل بناء بيوقّع بنفس الشهادة.
 on:
   workflow_dispatch:
   push:
@@ -21,11 +22,65 @@ jobs:
       - name: flutter test (golden excluded; any real failure fails the build)
         run: flutter test --exclude-tags golden
       - run: flutter build windows --release
-      - name: حزم الناتج كامل (exe + dll + data)
+
+      - name: تحضير شهادة التوقيع (self-signed) من الـSecrets
+        shell: pwsh
+        run: |
+          $b64 = "${{ secrets.WINDOWS_CERT_BASE64 }}"
+          if (-not $b64) { throw "secret WINDOWS_CERT_BASE64 مش موجود" }
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.p12"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($b64))
+          $certPwd = "${{ secrets.WINDOWS_CERT_PASSWORD }}"
+          $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $certPwd, $flags)
+          $cer = Join-Path $env:RUNNER_TEMP "PharmacyNative.cer"
+          [IO.File]::WriteAllBytes($cer, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+          "CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "subject : $($cert.Subject)"
+          Write-Host "thumb   : $($cert.Thumbprint)"
+          Write-Host "expires : $($cert.NotAfter)"
+          # نضيف الشهادة العامة لجذر الثقة على الـrunner فقط، عشان التحقق يعدي (مش جزء من الـZIP)
+          certutil -addstore -f Root $cer | Out-Null
+
+      - name: توقيع pharmacy_native.exe والتحقق منه
+        shell: pwsh
+        run: |
+          $exe = "build\windows\x64\runner\Release\pharmacy_native.exe"
+          if (-not (Test-Path $exe)) { throw "الـexe مش موجود: $exe" }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+                      Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) {
+            $signtool = Get-ChildItem "${env:ProgramFiles}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+                        Sort-Object FullName -Descending | Select-Object -First 1
+          }
+          if (-not $signtool) { throw "signtool.exe مش موجود على الـrunner" }
+          Write-Host "signtool: $($signtool.FullName)"
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.p12"
+          & $signtool.FullName sign /f $pfx /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" /fd sha256 /td sha256 "$exe"
+          if ($LASTEXITCODE -ne 0) { throw "فشل التوقيع (exit $LASTEXITCODE)" }
+          $s = Get-AuthenticodeSignature $exe
+          Write-Host "status    : $($s.Status)"
+          Write-Host "signer    : $($s.SignerCertificate.Subject)"
+          Write-Host "thumbprint: $($s.SignerCertificate.Thumbprint)"
+          if ($null -eq $s.SignerCertificate) { throw "الملف لسه مش موقّع" }
+          if ($s.SignerCertificate.Thumbprint -ne $env:CERT_THUMBPRINT) {
+            throw "بصمة الموقّع مختلفة عن شهادة التوقيع: $($s.SignerCertificate.Thumbprint) != $env:CERT_THUMBPRINT"
+          }
+          if ($s.Status -ne 'Valid') { throw "التوقيع مش صالح: $($s.Status) — $($s.StatusMessage)" }
+          & $signtool.FullName verify /pa /v "$exe"
+          if ($LASTEXITCODE -ne 0) { throw "signtool verify فشل" }
+          Write-Host "OK — التوقيع اتأكد (thumbprint + verify /pa)"
+
+      - name: حزم الناتج كامل (exe + dll + data) + الشهادة العامة + خطوات التشغيل
         shell: pwsh
         run: |
           $out = "build\windows\x64\runner\Release"
+          Copy-Item (Join-Path $env:RUNNER_TEMP "PharmacyNative.cer") -Destination $out -Force
+          Copy-Item ".github\windows\*" -Destination $out -Force
+          Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
           Compress-Archive -Path "$out\*" -DestinationPath "pharmacy-native-windows.zip" -Force
+          Write-Host "zip size: $((Get-Item 'pharmacy-native-windows.zip').Length)"
+
       - uses: actions/upload-artifact@v4
         with:
           name: pharmacy-native-windows

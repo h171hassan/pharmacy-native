@@ -1,0 +1,19 @@
+اقرا-قبل-التشغيل — نسخة ويندوز (Pharmacy Native)
+=================================================
+
+التطبيق موقّع بشهادة توقيع خاصة (self-signed)، مش شهادة تجارية. عشان كده ويندوز
+أول مرة ممكن يعرض تحذير SmartScreen، لأن الشهادة لسه مش معروفة على الجهاز.
+
+خطوة مرة واحدة بس على كل جهاز (بتخلي التحذير يختفي):
+1. كليك يمين على ملف PharmacyNative.cer اللي جوه نفس الـZIP → Install Certificate.
+2. اختار Local Machine → Next → وافق على رسالة الـUAC.
+3. اختار "Place all certificates in the following store" → Browse.
+4. اختار "Trusted Root Certification Authorities" → OK → Next → Finish.
+5. لو ظهر تحذير أمان، اضغط Yes.
+6. شغّل pharmacy_native.exe عادي — مش المفروض يظهر تحذير.
+
+ملاحظات:
+- PharmacyNative.cer هو الشهادة العامة بس. المفتاح الخاص مش موجود في الـZIP ولا بيطلع من أي مكان.
+- الخطوة اختيارية: التطبيق بيشتغل من غيرها، بس التحذير هيفضل يظهر كل مرة.
+- لو حبيت تشيل الثقة بعدين: certmgr.msc → Trusted Root Certification Authorities → Certificates
+  → امسح "Pharmacy Native".
