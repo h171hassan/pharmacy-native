@@ -424,7 +424,7 @@ class _PosScreenState extends State<PosScreen> {
                             ),
                           ),
                           TextButton(
-                            onPressed: out ? null : () => _add(row),
+                            onPressed: out ? null : () => _add(row, unit: SellUnit.strip),
                             child: Text(tr('شريط'), style: TextStyle(fontSize: 11.5)),
                           ),
                           if (box > 0)
@@ -515,11 +515,7 @@ class _PosScreenState extends State<PosScreen> {
     final boxPrice = (branch != null && branch.box > 0) ? branch.box : p.boxPrice;
     final stripPrice = (branch != null && branch.strip > 0) ? branch.strip : p.stripPrice;
     final singlePrice = p.singleUnitPrice;
-    final price = switch (unit) {
-      SellUnit.box => boxPrice,
-      SellUnit.strip => stripPrice,
-      SellUnit.unit => singlePrice,
-    };
+    final price = unitPriceFor(unit, box: boxPrice, strip: stripPrice, single: singlePrice);
     setState(() {
       _cart = _cart.add(CartLine(
         productId: p.id!,

@@ -440,6 +440,54 @@ void main() {
     });
   });
 
+  group('اختيار الوحدة في الكاشير (علبة ٩٣٦ / شريط ٧٨)', () {
+    test('«شريط» يضيف بسعر الشريط وكمية شريط واحد', () {
+      final price = unitPriceFor(SellUnit.strip, box: 936, strip: 78, single: 6.5);
+      expect(price, 78);
+      final cart = const Cart().add(CartLine(
+          productId: 2074, name: 'أموكسيسيل 500 مجم', unitPrice: price, qty: 1, unit: SellUnit.strip, unitsPerBox: 12));
+      expect(cart.lines.single.unit, SellUnit.strip);
+      expect(cart.lines.single.qty, 1);
+      expect(cart.lines.single.strips, 1);
+      expect(cart.lines.single.total, 78);
+      expect(cart.subtotal, 78);
+    });
+
+    test('«علبة» يضيف بسعر العلبة و١٢ شريط', () {
+      final price = unitPriceFor(SellUnit.box, box: 936, strip: 78, single: 6.5);
+      expect(price, 936);
+      final cart = const Cart().add(CartLine(
+          productId: 2074, name: 'أموكسيسيل', unitPrice: price, qty: 1, unit: SellUnit.box, unitsPerBox: 12));
+      expect(cart.lines.single.strips, 12);
+      expect(cart.lines.single.total, 936);
+      expect(cart.subtotal, 936);
+    });
+
+    test('«قرص» يضيف بسعر القرص', () {
+      final price = unitPriceFor(SellUnit.unit, box: 936, strip: 78, single: 6.5);
+      expect(price, 6.5);
+      final cart = const Cart().add(CartLine(
+          productId: 2074,
+          name: 'أموكسيسيل',
+          unitPrice: price,
+          qty: 2,
+          unit: SellUnit.unit,
+          unitsPerBox: 12,
+          unitsPerStrip: 12));
+      expect(cart.lines.single.strips, closeTo(0.1667, 0.001));
+      expect(cart.lines.single.total, 13);
+    });
+
+    test('التحذير بيحسب بنفس وحدة السطر (١ شريط مش ١٢)', () {
+      const stripLine = CartLine(
+          productId: 2074, name: 'x', unitPrice: 78, qty: 1, unit: SellUnit.strip, unitsPerBox: 12, availableStrips: 8);
+      expect(stripLine.overStock, isFalse, reason: 'شريط واحد والمتاح ٨');
+      const boxLine = CartLine(
+          productId: 2074, name: 'x', unitPrice: 936, qty: 1, unit: SellUnit.box, unitsPerBox: 12, availableStrips: 8);
+      expect(boxLine.overStock, isTrue, reason: 'علبة = ١٢ شريط والمتاح ٨');
+    });
+  });
+
   group('وحدات العد', () {
     test('صنف بوحدة واحدة (علبة) بيشتغل من غير كسر', () {
       const p = Product(name: 'شاش', priceStrip: 50, unitsPerBox: 1, unitKind: 'piece');

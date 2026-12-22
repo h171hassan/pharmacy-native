@@ -841,6 +841,11 @@ class LocalDb {
       'transfers',
       'transfer_items',
       'attendance_log',
+      // الكتالوج القديم كمان — بيتسحب من السيرفر من جديد بعد المسح.
+      'batches',
+      'products',
+      'branch_prices',
+      'offers',
     ];
     for (final table in tables) {
       try {

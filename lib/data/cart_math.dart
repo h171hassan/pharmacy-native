@@ -11,6 +11,19 @@ String sellUnitCode(SellUnit unit) => switch (unit) {
       SellUnit.unit => 'unit',
     };
 
+/// سعر الوحدة المختارة من أسعار الصنف (أو أسعار الفرع لو موجودة).
+double unitPriceFor(
+  SellUnit unit, {
+  required double box,
+  required double strip,
+  required double single,
+}) =>
+    switch (unit) {
+      SellUnit.box => box,
+      SellUnit.strip => strip,
+      SellUnit.unit => single,
+    };
+
 /// سطر في سلة الكاشير.
 class CartLine {
   const CartLine({
