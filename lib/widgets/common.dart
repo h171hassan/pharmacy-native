@@ -14,12 +14,8 @@ class BrandMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [PharmColors.accent, PharmColors.primaryDark],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.28),
+        color: const Color(0xFF16365E),
+        borderRadius: BorderRadius.circular(size * 0.24),
         boxShadow: [
           BoxShadow(
             color: PharmColors.primary.withValues(alpha: 0.28),
@@ -28,7 +24,16 @@ class BrandMark extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(Icons.local_pharmacy_rounded, color: Colors.white, size: size * 0.55),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/icon/logo_1024.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) =>
+            Icon(Icons.local_pharmacy_rounded, color: Colors.white, size: size * 0.55),
+      ),
     );
   }
 }
