@@ -80,8 +80,10 @@ jobs:
           p=sys.argv[1]; s=open(p).read()
           if 'signingConfigs' in s and 'getByName("release")' in s:
               print('signing already configured'); raise SystemExit(0)
+          if 'import java.util.Properties' not in s:
+              s = 'import java.util.Properties\n\n' + s
           loader = """
-          val keystoreProperties = java.util.Properties()
+          val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
