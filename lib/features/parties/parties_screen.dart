@@ -117,7 +117,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(tr('آجل العملاء'), style: TextStyle(color: Colors.white70, fontSize: 11.5)),
-                Text('${_totals.receivable.toStringAsFixed(2)} ج.م',
+                Text(trf('{amount} ج.م', {'amount': _totals.receivable.toStringAsFixed(2)}),
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
               ],
             ),
@@ -130,7 +130,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(tr('مستحق للموردين'), style: TextStyle(color: Colors.white70, fontSize: 11.5)),
-                  Text('${_totals.payable.toStringAsFixed(2)} ج.م',
+                  Text(trf('{amount} ج.م', {'amount': _totals.payable.toStringAsFixed(2)}),
                       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                 ],
               ),
@@ -156,11 +156,11 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           name: c.name,
           subtitle: c.phone.isEmpty ? tr('بدون تليفون') : c.phone,
           balance: c.balance,
-          extra: 'متاح ${available.toStringAsFixed(2)}',
+          extra: trf('متاح {amount}', {'amount': available.toStringAsFixed(2)}),
           isDebt: c.balance > 0,
           onEdit: () => _editCustomer(c),
           onPay: () => _pay(
-            title: 'تحصيل من ${c.name}',
+            title: trf('تحصيل من {name}', {'name': c.name}),
             balance: c.balance,
             onPay: (amount) => widget.repository.payCustomer(c.id!, amount),
           ),
@@ -183,11 +183,11 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           name: s.name,
           subtitle: s.phone.isEmpty ? (s.email.isEmpty ? tr('بدون بيانات') : s.email) : s.phone,
           balance: s.balance,
-          extra: s.bonusTerms.isEmpty ? '' : 'بونص: ${s.bonusTerms}',
+          extra: s.bonusTerms.isEmpty ? '' : trf('بونص: {terms}', {'terms': s.bonusTerms}),
           isDebt: s.balance > 0,
           onEdit: () => _editSupplier(s),
           onPay: () => _pay(
-            title: 'سداد لـ${s.name}',
+            title: trf('سداد لـ{name}', {'name': s.name}),
             balance: s.balance,
             onPay: (amount) => widget.repository.paySupplier(s.id!, amount),
           ),
@@ -238,7 +238,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('${balance.toStringAsFixed(2)} ج.م',
+              Text(trf('{amount} ج.م', {'amount': balance.toStringAsFixed(2)}),
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -278,7 +278,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('الرصيد الحالي: ${balance.toStringAsFixed(2)} ج.م',
+            Text(trf('الرصيد الحالي: {amount} ج.م', {'amount': balance.toStringAsFixed(2)}),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 12),
             TextField(
@@ -303,7 +303,10 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
       final newBalance = await onPay(amount);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم — الرصيد بقى ${newBalance.toStringAsFixed(2)} ج.م')),
+        SnackBar(
+          content: Text(trf('تم. الرصيد بقى {amount} ج.م',
+              {'amount': newBalance.toStringAsFixed(2)})),
+        ),
       );
       _load();
     } catch (e) {

@@ -25,13 +25,13 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
   bool _loading = false;
   String? _error;
 
-  static const _reports = [
-    ('pnl', 'الأرباح والخسائر'),
-    ('balance', 'الميزانية العمومية'),
-    ('cashbook', 'حركة الخزينة'),
-    ('aging', 'أعمار الذمم'),
-    ('ledger', 'دفتر أستاذ حساب'),
-    ('check', 'فحص سلامة الدفاتر'),
+  static List<(String, String)> get _reports => [
+    ('pnl', tr('الأرباح والخسائر')),
+    ('balance', tr('الميزانية العمومية')),
+    ('cashbook', tr('حركة الخزينة')),
+    ('aging', tr('أعمار الذمم')),
+    ('ledger', tr('دفتر أستاذ حساب')),
+    ('check', tr('فحص سلامة الدفاتر')),
   ];
 
   @override

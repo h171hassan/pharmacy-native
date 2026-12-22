@@ -198,7 +198,11 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                Text('حد التنبيه ${p.minStrips} شريط · ${line.batches.length} تشغيلة',
+                Text(
+                    trf('حد التنبيه {min} شريط · {batches} تشغيلة', {
+                      'min': p.minStrips,
+                      'batches': line.batches.length,
+                    }),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               ],
             ),
@@ -260,7 +264,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             children: [
               Expanded(
                 child: Text(
-                  '${_transfers.length} تحويل',
+                  trf('{count} تحويل', {'count': _transfers.length}),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -291,7 +295,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
     for (final b in widget.branches) {
       if (b.id == id) return b.name;
     }
-    return 'فرع $id';
+    return trf('فرع {id}', {'id': id});
   }
 
   Widget _transferTile(Transfer t) {
@@ -415,7 +419,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
           child: Row(
             children: [
               Expanded(
-                child: Text('${_shortages.length} صنف تحت حد التنبيه',
+                child: Text(trf('{count} صنف تحت حد التنبيه', {'count': _shortages.length}),
                     style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
               if (_shortages.isNotEmpty)
@@ -456,13 +460,18 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                                 Text(
                                     // النواقص بالعلبة زي ما النظام بيعرضها، ومعاها الشريط.
-                                    'المخزون ${_boxes(s.stockBoxes)} علبة (${_qty(s.stockStrips)} شريط)'
-                                    ' · الحد ${_boxes(s.minStockBoxes)} علبة',
+                                    trf('المخزون {boxes} علبة ({strips} شريط) · الحد {min} علبة', {
+                                      'boxes': _boxes(s.stockBoxes),
+                                      'strips': _qty(s.stockStrips),
+                                      'min': _boxes(s.minStockBoxes),
+                                    }),
                                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                               ],
                             ),
                           ),
-                          InfoPill(text: 'اطلب ${s.suggestedBoxes} علبة', color: PharmColors.warn),
+                          InfoPill(
+                              text: trf('اطلب {count} علبة', {'count': s.suggestedBoxes}),
+                              color: PharmColors.warn),
                         ],
                       ),
                     );
@@ -602,7 +611,8 @@ class _TransferItemsSheetState extends State<_TransferItemsSheet> {
                 return ListTile(
                   dense: true,
                   title: Text(line.product.name, style: const TextStyle(fontSize: 13)),
-                  subtitle: Text('متاح ${line.strips} شريط', style: const TextStyle(fontSize: 11)),
+                  subtitle: Text(trf('متاح {count} شريط', {'count': line.strips}),
+                      style: const TextStyle(fontSize: 11)),
                   trailing: SizedBox(
                     width: 64,
                     child: TextField(
@@ -625,7 +635,7 @@ class _TransferItemsSheetState extends State<_TransferItemsSheet> {
             ),
           ),
           PrimaryButton(
-            label: 'متابعة (${_qty.length} صنف)',
+            label: trf('متابعة ({count} صنف)', {'count': _qty.length}),
             onPressed: () {
               final items = <TransferItem>[];
               _qty.forEach((productId, qty) {

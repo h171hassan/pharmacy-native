@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
 import 'local_db.dart';
+import '../app/i18n.dart';
 
 /// نتيجة محاولة مزامنة واحدة.
 class SyncReport {
@@ -24,11 +25,11 @@ class SyncReport {
   bool get hasWork => pushed + failed + conflicts > 0;
 
   String get summary {
-    if (pushed == 0 && failed == 0 && conflicts == 0) return 'مفيش حاجة مستنية مزامنة';
+    if (pushed == 0 && failed == 0 && conflicts == 0) return tr('مفيش حاجة مستنية مزامنة');
     final parts = <String>[];
-    if (pushed > 0) parts.add('اتزامن $pushed');
-    if (conflicts > 0) parts.add('$conflicts تعارض');
-    if (failed > 0) parts.add('$failed فشل');
+    if (pushed > 0) parts.add(trf('اتزامن {count}', {'count': pushed}));
+    if (conflicts > 0) parts.add(trf('{count} تعارض', {'count': conflicts}));
+    if (failed > 0) parts.add(trf('{count} فشل', {'count': failed}));
     return parts.join(' · ');
   }
 }
@@ -60,7 +61,7 @@ class SyncEngine {
 
   Future<SyncReport> push() async {
     final db = await _db;
-    if (db == null) return const SyncReport(message: 'قاعدة البيانات المحلية مش متاحة');
+    if (db == null) return SyncReport(message: tr('قاعدة البيانات المحلية مش متاحة'));
 
     final rows = await db.query('outbox',
         where: "status = 'pending'", orderBy: 'id ASC', limit: batchSize);
@@ -122,7 +123,9 @@ class SyncEngine {
       failed: failed,
       conflicts: conflicts,
       pending: pending,
-      message: pending > 0 ? 'فاضل $pending عملية مستنية المزامنة' : null,
+      message: pending > 0
+          ? trf('فاضل {count} عملية مستنية المزامنة', {'count': pending})
+          : null,
     );
   }
 
@@ -132,7 +135,7 @@ class SyncEngine {
     final rows = await db.query('app_meta', where: 'key = ?', whereArgs: ['att_cookie'], limit: 1);
     final cookie = rows.isEmpty ? null : (rows.first['value'] ?? '').toString();
     if (cookie == null || cookie.isEmpty) {
-      throw ApiException('بصمة الموظف محتاجة تسجيل دخول مرة واحدة والنت شغال', code: 'no_att_session');
+      throw ApiException(tr('بصمة الموظف محتاجة تسجيل دخول مرة واحدة والنت شغال'), code: 'no_att_session');
     }
     final temp = ApiClient(baseUrl: api.baseUrl, tenantSlug: api.tenantSlug, deviceId: api.deviceId)
       ..sessionCookie = cookie;
@@ -171,7 +174,7 @@ class SyncEngine {
     if (entity == 'batch') {
       final serverProduct = await serverProductId(out['local_product_id'] ?? out['product_id']);
       if (serverProduct == null) {
-        throw ApiException('الصنف لسه ما اتزامنش — التشغيلة هتتبعت بعديه', code: 'network');
+        throw ApiException(tr('الصنف لسه ما اتزامنش — التشغيلة هتتبعت بعديه'), code: 'network');
       }
       out['product_id'] = serverProduct;
       out.remove('local_product_id');
@@ -185,7 +188,7 @@ class SyncEngine {
         final item = Map<String, dynamic>.from((raw as Map).cast<String, dynamic>());
         final serverProduct = await serverProductId(item['local_product_id'] ?? item['product_id']);
         if (serverProduct == null) {
-          throw ApiException('في صنف في الفاتورة لسه ما اتزامنش — الفاتورة هتتبعت بعديه', code: 'network');
+          throw ApiException(tr('في صنف في الفاتورة لسه ما اتزامنش — الفاتورة هتتبعت بعديه'), code: 'network');
         }
         item['product_id'] = serverProduct;
         item.remove('local_product_id');
@@ -199,7 +202,7 @@ class SyncEngine {
         if (rows.isNotEmpty) {
           final serverCustomer = (rows.first['server_id'] as num?)?.toInt();
           if (serverCustomer == null) {
-            throw ApiException('العميل لسه ما اتزامنش — الفاتورة هتتبعت بعده', code: 'network');
+            throw ApiException(tr('العميل لسه ما اتزامنش — الفاتورة هتتبعت بعده'), code: 'network');
           }
           out['customer_id'] = serverCustomer;
         }
@@ -228,13 +231,13 @@ class SyncEngine {
       case 'product':
         if (op == 'create') return OutboxRequest('POST', '/api/products', payload);
         if (serverId == null) {
-          throw ApiException('الصنف مش متزامن قبل كده — لازم يتعمل أول مرة', code: 'missing_server_id');
+          throw ApiException(tr('الصنف مش متزامن قبل كده — لازم يتعمل أول مرة'), code: 'missing_server_id');
         }
         return OutboxRequest('PUT', '/api/products/$serverId', payload);
       case 'batch':
         if (op == 'create') return OutboxRequest('POST', '/api/batches', payload);
         if (serverId == null) {
-          throw ApiException('التشغيلة مش متزامنة قبل كده', code: 'missing_server_id');
+          throw ApiException(tr('التشغيلة مش متزامنة قبل كده'), code: 'missing_server_id');
         }
         if (op == 'delete') return OutboxRequest('DELETE', '/api/batches/$serverId', payload);
         return OutboxRequest('PUT', '/api/batches/$serverId', payload);
@@ -289,7 +292,7 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/salary-items', payload);
       case 'salary_item_delete':
         final id = payload['server_id'];
-        if (id == null) throw ApiException('البند مش متزامن قبل كده', code: 'missing_server_id');
+        if (id == null) throw ApiException(tr('البند مش متزامن قبل كده'), code: 'missing_server_id');
         return OutboxRequest('DELETE', '/api/salary-items/$id', payload);
       case 'sale_cancel':
         return OutboxRequest('POST', '/api/sales/${payload['sale_id']}/cancel', payload);
@@ -300,27 +303,27 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/absences', payload);
       case 'absence_update':
         final id = payload['server_id'];
-        if (id == null) throw ApiException('الغياب مش متزامن قبل كده', code: 'missing_server_id');
+        if (id == null) throw ApiException(tr('الغياب مش متزامن قبل كده'), code: 'missing_server_id');
         return OutboxRequest('PUT', '/api/absences/$id', payload);
       case 'absence_delete':
         final id = payload['server_id'];
-        if (id == null) throw ApiException('الغياب مش متزامن قبل كده', code: 'missing_server_id');
+        if (id == null) throw ApiException(tr('الغياب مش متزامن قبل كده'), code: 'missing_server_id');
         return OutboxRequest('DELETE', '/api/absences/$id', payload);
       // ===== المرتبات =====
       case 'payroll_adjust':
         final id = payload['server_id'];
-        if (id == null) throw ApiException('سطر المرتب مش متزامن قبل كده', code: 'missing_server_id');
+        if (id == null) throw ApiException(tr('سطر المرتب مش متزامن قبل كده'), code: 'missing_server_id');
         return OutboxRequest('PUT', '/api/payroll/$id', payload);
       case 'payroll_pay':
         final id = payload['server_id'];
-        if (id == null) throw ApiException('سطر المرتب مش متزامن قبل كده', code: 'missing_server_id');
+        if (id == null) throw ApiException(tr('سطر المرتب مش متزامن قبل كده'), code: 'missing_server_id');
         return OutboxRequest('PUT', '/api/payroll/$id', payload);
       // ===== المستخدمون =====
       case 'user_create':
         return OutboxRequest('POST', '/api/users', payload);
       case 'user_update':
         final id = payload['server_id'] ?? payload['id'];
-        if (id == null) throw ApiException('المستخدم مش متزامن قبل كده', code: 'missing_server_id');
+        if (id == null) throw ApiException(tr('المستخدم مش متزامن قبل كده'), code: 'missing_server_id');
         return OutboxRequest('PUT', '/api/users/$id', payload);
       // ===== الإعدادات =====
       case 'settings_save':
@@ -328,7 +331,8 @@ class SyncEngine {
       case 'stocktake_apply':
         return OutboxRequest('POST', '/api/stocktake/apply', payload);
       default:
-        throw ApiException('نوع غير معروف في طابور المزامنة: $entity', code: 'unknown_entity');
+        throw ApiException(trf('نوع غير معروف في طابور المزامنة: {entity}', {'entity': entity}),
+            code: 'unknown_entity');
     }
   }
 

@@ -177,13 +177,19 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                   ],
                 ),
                 SizedBox(height: 4),
-                Text('فتح ${_fmt(shift.openedAt)}${shift.closedAt.isEmpty ? '' : ' · غلق ${_fmt(shift.closedAt)}'}',
+                Text(
+                    shift.closedAt.isEmpty
+                        ? trf('فتح {open}', {'open': _fmt(shift.openedAt)})
+                        : trf('فتح {open} · غلق {close}',
+                            {'open': _fmt(shift.openedAt), 'close': _fmt(shift.closedAt)}),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                 if (shift.expectedCash != null)
                   Text(
-                    'متوقع ${shift.expectedCash!.toStringAsFixed(2)} · فعلي '
-                    '${shift.countedCash?.toStringAsFixed(2) ?? '—'} · '
-                    '${CashMath.differenceLabel(shift.difference ?? 0)}',
+                    trf('متوقع {expected} · فعلي {counted} · {diff}', {
+                      'expected': shift.expectedCash!.toStringAsFixed(2),
+                      'counted': shift.countedCash?.toStringAsFixed(2) ?? '—',
+                      'diff': CashMath.differenceLabel(shift.difference ?? 0),
+                    }),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                   ),
               ],
@@ -202,7 +208,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         children: [
           Text(label, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
           const Spacer(),
-          Text('${value.toStringAsFixed(2)} ج.م',
+          Text(trf('{amount} ج.م', {'amount': value.toStringAsFixed(2)}),
               style: TextStyle(
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
                   fontSize: bold ? 15 : 13,
@@ -219,7 +225,8 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: Row(
             children: [
-              Text('مصروفات النهارده: ${_expensesToday.toStringAsFixed(2)} ج.م',
+              Text(trf('مصروفات النهارده: {amount} ج.م',
+                  {'amount': _expensesToday.toStringAsFixed(2)}),
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
               FilledButton.icon(
@@ -270,7 +277,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                               ],
                             ),
                           ),
-                          Text('${e.amount.toStringAsFixed(2)} ج.م',
+                          Text(trf('{amount} ج.م', {'amount': e.amount.toStringAsFixed(2)}),
                               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                         ],
                       ),
@@ -327,7 +334,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('المتوقع: ${_expected.toStringAsFixed(2)} ج.م',
+            Text(trf('المتوقع: {amount} ج.م', {'amount': _expected.toStringAsFixed(2)}),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 10),
             TextField(
@@ -351,8 +358,10 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
       final closed = await widget.repository.closeShift(countedCash: value, userName: widget.userName);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('اتقفلت — متوقع ${closed.expectedCash?.toStringAsFixed(2)} · '
-            '${CashMath.differenceLabel(closed.difference ?? 0)}'),
+        content: Text(trf('اتقفلت. متوقع {expected} · {diff}', {
+          'expected': closed.expectedCash?.toStringAsFixed(2) ?? '—',
+          'diff': CashMath.differenceLabel(closed.difference ?? 0),
+        })),
       ));
       _load();
     } catch (e) {

@@ -237,7 +237,7 @@ class HomeScreen extends StatelessWidget {
   
             SizedBox(height: 14),
             Center(
-              child: Text('إصدار $versionLabel',
+              child: Text(trf('إصدار {version}', {'version': versionLabel}),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
             ),
           ],
@@ -393,7 +393,7 @@ class HomeScreen extends StatelessWidget {
                 child: Text(
                   user.branches.isEmpty
                       ? tr('الفرع الرئيسي')
-                      : 'الفروع: ${user.branches.take(3).join(' · ')}',
+                      : trf('الفروع: {list}', {'list': user.branches.take(3).join(' · ')}),
                   style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                   overflow: TextOverflow.ellipsis,
                 ),

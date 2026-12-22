@@ -124,11 +124,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       if (!mounted) return;
       setState(() {
         _busy = false;
-        final what = result.isIn ? 'الحضور' : 'الانصراف';
-        final at = result.time.isEmpty ? '' : ' الساعة ${result.time}';
+        final what = result.isIn ? tr('الحضور') : tr('الانصراف');
+        final at = result.time.isEmpty ? '' : trf(' الساعة {time}', {'time': result.time});
         _notice = result.offline
-            ? 'اتسجل $what$at محليًا — هيتزامن مع السيرفر أول ما النت يرجع'
-            : 'تم تسجيل $what$at';
+            ? trf('اتسجل {what}{at} محليًا. هيتزامن مع السيرفر أول ما النت يرجع',
+                {'what': what, 'at': at})
+            : trf('تم تسجيل {what}{at}', {'what': what, 'at': at});
         _secret.clear();
       });
       await _load();
@@ -136,7 +137,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أسجل الحضور (${_short(e)}). اتأكد من البريد والـPIN.';
+        _error = trf('مش قادر أسجل الحضور ({error}). اتأكد من البريد والـPIN.',
+            {'error': _short(e)});
       });
     }
   }
@@ -247,7 +249,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
         if (_error != null) ...[ErrorBanner(_error!), const SizedBox(height: 8)],
         Row(
           children: [
-            Expanded(child: Text('حضور اليوم ($today)', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
+            Expanded(
+                child: Text(trf('حضور اليوم ({date})', {'date': today}),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
             IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
           ],
         ),
@@ -274,10 +278,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                       ],
                     ),
                   ),
-                  Text('حضور ${r.clockIn.isEmpty ? '—' : r.clockInTime}',
+                  Text(trf('حضور {time}', {'time': r.clockIn.isEmpty ? '—' : r.clockInTime}),
                       style: const TextStyle(fontSize: 12)),
                   const SizedBox(width: 10),
-                  Text('انصراف ${r.clockOut.isEmpty ? '—' : r.clockOutTime}',
+                  Text(trf('انصراف {time}', {'time': r.clockOut.isEmpty ? '—' : r.clockOutTime}),
                       style: TextStyle(fontSize: 12, color: r.open ? PharmColors.primary : null)),
                 ],
               ),
@@ -408,7 +412,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       if (!mounted) return;
       setState(() {
         _absenceBusy = false;
-        _absenceError = 'مش قادر أسجل الغياب (${_short(e)}).';
+        _absenceError = trf('مش قادر أسجل الغياب ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -443,7 +447,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       if (!mounted) return;
       setState(() {
         _absenceBusy = false;
-        _absenceError = 'مش قادر ألغي الغياب (${_short(e)}).';
+        _absenceError = trf('مش قادر ألغي الغياب ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -463,7 +467,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
         Row(
           children: [
             Expanded(
-              child: Text('غياب وإجازات ${month.year}-${month.month.toString().padLeft(2, '0')}',
+              child: Text(
+                  trf('غياب وإجازات {month}', {
+                    'month': '${month.year}-${month.month.toString().padLeft(2, '0')}',
+                  }),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             ),
             IconButton(onPressed: _absenceBusy ? null : _loadAbsences, icon: const Icon(Icons.refresh)),

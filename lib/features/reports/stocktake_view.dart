@@ -122,7 +122,7 @@ class _StocktakeViewState extends State<StocktakeView> {
         _lines = lines;
         _savedDrafts = count;
         _busy = false;
-        _notice = 'اتحفظ العد محليًا ($count بند). تقدر تكمّل بعدين.';
+        _notice = trf('اتحفظ العد محليًا ({count} بند). تقدر تكمّل بعدين.', {'count': count});
       });
     } catch (e) {
       if (!mounted) return;
@@ -143,8 +143,9 @@ class _StocktakeViewState extends State<StocktakeView> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('اعتماد الجرد')),
         content: Text(changed == 0
-            ? 'مفيش فروق في العد. اعتماد الجرد هيسجّل الجلسة من غير تغيير مخزون.'
-            : 'فيه $changed بند بفرق. الاعتماد هيسوّي المخزون على العد الفعلي.'),
+            ? tr('مفيش فروق في العد. اعتماد الجرد هيسجّل الجلسة من غير تغيير مخزون.')
+            : trf('فيه {count} بند بفرق. الاعتماد هيسوّي المخزون على العد الفعلي.',
+                {'count': changed})),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('اعتمد'))),
@@ -166,18 +167,20 @@ class _StocktakeViewState extends State<StocktakeView> {
         _applying = false;
         _lines = lines;
         _savedDrafts = 0;
-        _notice = 'تم اعتماد الجرد وتسوية المخزون ($changed بند بفرق).';
+        _notice =
+            trf('تم اعتماد الجرد وتسوية المخزون ({count} بند بفرق).', {'count': changed});
       });
     } catch (e) {
       if (!mounted) return;
       final text = _short(e);
-      final maybeApplied = text.contains('تعذر الاتصال') || text.contains('Timeout') || text.contains('timeout');
+      final maybeApplied = text.contains(tr('تعذر الاتصال')) || text.contains('Timeout') || text.contains('timeout');
       setState(() {
         _busy = false;
         _applying = false;
         _error = maybeApplied
-            ? 'الاعتماد خد وقت أطول من المتوقع. السيرفر ممكن يكون سجّل الجرد فعلًا — اضغط «تحديث البنود» واتأكد قبل ما تعيد الاعتماد.'
-            : 'مش قادر أعتمد الجرد ($text). العد لسه موجود، جرّب تاني أو احفظه محليًا.';
+            ? tr('الاعتماد خد وقت أطول من المتوقع. السيرفر ممكن يكون سجّل الجرد فعلًا. اضغط «تحديث البنود» واتأكد قبل ما تعيد الاعتماد.')
+            : trf('مش قادر أعتمد الجرد ({error}). العد لسه موجود، جرّب تاني أو احفظه محليًا.',
+                {'error': text});
       });
     }
   }
@@ -199,10 +202,10 @@ class _StocktakeViewState extends State<StocktakeView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('جرد المخزون', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(tr('جرد المخزون'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 6),
               Text(
-                'ابدأ جرد جديد، عدّ كل تشغيلة، احفظ العد محليًا لو حبيت، وبعدين اعتمد الجرد عشان المخزون يتسوّى.',
+                tr('ابدأ جرد جديد، عدّ كل تشغيلة، احفظ العد محليًا لو حبيت، وبعدين اعتمد الجرد عشان المخزون يتسوّى.'),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context), height: 1.6),
               ),
               const SizedBox(height: 10),
@@ -213,7 +216,9 @@ class _StocktakeViewState extends State<StocktakeView> {
                   FilledButton.icon(
                     onPressed: _busy ? null : _start,
                     icon: const Icon(Icons.playlist_add_check, size: 18),
-                    label: Text(_sessionId == null ? 'بدء جرد جديد' : 'بدء جرد جديد (جلسة ${_sessionId!})'),
+                    label: Text(_sessionId == null
+                        ? tr('بدء جرد جديد')
+                        : trf('بدء جرد جديد (جلسة {id})', {'id': _sessionId!})),
                   ),
                   if (_sessionId != null) ...[
                     OutlinedButton.icon(
@@ -243,7 +248,7 @@ class _StocktakeViewState extends State<StocktakeView> {
                     if (_applying)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد ٣ دقايق. سيب الشاشة مفتوحة.',
+                        child: Text(tr('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد ٣ دقايق. سيب الشاشة مفتوحة.'),
                             style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                       ),
                   ],
@@ -274,7 +279,7 @@ class _StocktakeViewState extends State<StocktakeView> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 30),
             child: Center(
-              child: Text('مفيش بنود جرد لسه — اضغط «بدء جرد جديد».',
+              child: Text(tr('مفيش بنود جرد لسه — اضغط «بدء جرد جديد».'),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13)),
             ),
           )
@@ -306,7 +311,11 @@ class _StocktakeViewState extends State<StocktakeView> {
               children: [
                 Text(line.productName, maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13)),
-                Text('تشغيلة ${line.batchNo.isEmpty ? "—" : line.batchNo} · صلاحية ${line.expiryDate}',
+                Text(
+                    trf('تشغيلة {batch} · صلاحية {expiry}', {
+                      'batch': line.batchNo.isEmpty ? '—' : line.batchNo,
+                      'expiry': line.expiryDate,
+                    }),
                     style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                 if (hasDiff)
                   Text('${tr('فرق')} ${diff > 0 ? "+" : ""}'

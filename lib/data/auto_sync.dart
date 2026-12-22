@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../app/i18n.dart';
 
 import 'api_client.dart';
 import 'catalog_sync.dart';
@@ -135,7 +136,8 @@ class AutoSync {
         await SyncStatus.instance.recordSuccess(pushed: report.pushed);
       } else {
         final firstError = await _firstOutboxError();
-        await SyncStatus.instance.recordFailure(firstError ?? 'فشل مزامنة ${report.failed} عملية');
+        await SyncStatus.instance
+            .recordFailure(firstError ?? trf('فشل مزامنة {count} عملية', {'count': report.failed}));
       }
       if (report.pushed > 0 || report.failed > 0) _controller.add(result);
       return result;

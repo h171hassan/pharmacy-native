@@ -1,3 +1,5 @@
+import '../app/i18n.dart';
+
 /// سطر فاتورة قابل للمرتجع.
 class ReturnableLine {
   ReturnableLine({
@@ -27,9 +29,9 @@ class ReturnableLine {
   double get soldUnits => unitFactor <= 0 ? soldStrips.toDouble() : soldStrips / unitFactor;
 
   String get unitLabel => switch (unit) {
-        'box' => 'علبة',
-        'unit' => 'وحدة',
-        _ => 'شريط',
+        'box' => tr('علبة'),
+        'unit' => tr('وحدة'),
+        _ => tr('شريط'),
       };
 
   /// رقم مختصر من غير كسور زيادة.
@@ -42,9 +44,13 @@ class ReturnableLine {
   /// نص العرض: «١٠ شريط» أو «١٠ شريط (١٠٠ قرص)».
   String get display {
     if (unit.isEmpty || unit == 'strip' || unitFactor <= 0 || unitFactor == 1) {
-      return '${_qtyText(soldStrips)} شريط';
+      return trf('{count} شريط', {'count': _qtyText(soldStrips)});
     }
-    return '${_qtyText(soldStrips)} شريط (${_qtyText(soldUnits)} $unitLabel)';
+    return trf('{strips} شريط ({units} {unit})', {
+      'strips': _qtyText(soldStrips),
+      'units': _qtyText(soldUnits),
+      'unit': unitLabel,
+    });
   }
 
   double get remaining {
@@ -98,14 +104,15 @@ class ReturnMath {
     requestedByProduct.forEach((productId, qty) {
       final line = sold.where((l) => l.productId == productId).toList();
       if (line.isEmpty) {
-        errors.add('الصنف مش في الفاتورة');
+        errors.add(tr('الصنف مش في الفاتورة'));
         return;
       }
       final merged = line.first;
       final qtyValue = qty.toDouble();
       if (qtyValue <= 0) return;
       if (qtyValue > merged.remaining + 0.0001) {
-        errors.add('${merged.productName}: الكمية المطلوبة أكبر من المتبقي (${merged.remaining})');
+        errors.add(trf('{name}: الكمية المطلوبة أكبر من المتبقي ({left})',
+            {'name': merged.productName, 'left': merged.remaining}));
         return;
       }
       final total = _round2(merged.pricePerStrip * qtyValue);
@@ -118,7 +125,7 @@ class ReturnMath {
       ));
     });
 
-    if (lines.isEmpty && errors.isEmpty) errors.add('اختار كمية واحدة على الأقل');
+    if (lines.isEmpty && errors.isEmpty) errors.add(tr('اختار كمية واحدة على الأقل'));
     return ReturnPlan(lines: lines, errors: errors);
   }
 

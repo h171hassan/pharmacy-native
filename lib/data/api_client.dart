@@ -1,3 +1,4 @@
+import '../app/app_config.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -7,6 +8,7 @@ import 'net_status.dart';
 import 'storage.dart';
 
 import 'models.dart';
+import '../app/i18n.dart';
 
 /// خطأ من الـAPI — الرسالة جاهزة للعرض للمستخدم بالعربي.
 class ApiException implements Exception {
@@ -55,7 +57,8 @@ class ApiClient {
   /// كوكي الجلسة (pharm_session) — بيتخزن على الجهاز وبيتبعت في كل طلب.
   String? sessionCookie;
 
-  static const String defaultBaseUrl = 'https://pharmacy-system.medicalstore-pharmacy.workers.dev';
+  /// العنوان الافتراضي — معرّف في مكان واحد بس (`AppConfig`).
+  static String get defaultBaseUrl => AppConfig.baseUrl;
   static const Duration _timeout = Duration(seconds: 25);
 
   Uri _uri(String path, [Map<String, String>? query]) {
@@ -111,7 +114,7 @@ class ApiClient {
     } catch (_) {
       // فشل الاتصال نفسه (مفيش نت أو السيرفر مش واصل).
       NetStatus.instance.markOffline();
-      throw ApiException('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.', code: 'network');
+      throw ApiException(tr('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.'), code: 'network');
     }
     // أي رد من السيرفر — حتى لو خطأ منطقي — معناه الاتصال شغال.
     NetStatus.instance.markOnline();
@@ -150,7 +153,9 @@ class ApiClient {
 
     final serverMessage = (data['error'] ?? data['message'] ?? '').toString().trim();
     throw ApiException(
-      serverMessage.isNotEmpty ? serverMessage : 'خطأ من الخادم (${res.statusCode})',
+      serverMessage.isNotEmpty
+          ? serverMessage
+          : trf('خطأ من الخادم ({code})', {'code': res.statusCode}),
       code: (data['code'] ?? '').toString(),
       status: res.statusCode,
       data: data,
@@ -182,7 +187,7 @@ class ApiClient {
     final lic = data['license'];
     final status = LicenseStatus.fromJson(lic is Map ? lic.cast<String, dynamic>() : data);
     if (status.valid && status.deviceActivated) return status;
-    throw ApiException('الترخيص اتقبل بس تأكيد الجهاز لسه مش مكتمل. حاول تاني.',
+    throw ApiException(tr('الترخيص اتقبل بس تأكيد الجهاز لسه مش مكتمل. حاول تاني.'),
         code: 'activation_incomplete', data: data);
   }
 

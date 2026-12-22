@@ -7,6 +7,7 @@ import 'local_db.dart';
 import 'party_models.dart';
 import 'product_models.dart';
 import 'pricing_math.dart';
+import '../app/i18n.dart';
 
 /// نتيجة سحب البيانات من السيرفر للتطبيق.
 class PullReport {
@@ -16,8 +17,10 @@ class PullReport {
   final int batches;
   final String? error;
 
-  String get summary =>
-      error != null ? 'تعذر السحب: $error' : 'اتسحب $products صنف و$batches تشغيلة';
+  String get summary => error != null
+      ? trf('تعذر السحب: {error}', {'error': error})
+      : trf('اتسحب {products} صنف و{batches} تشغيلة',
+          {'products': products, 'batches': batches});
 }
 
 /// سحب بيانات النظام (أصناف/تشغيلات) من السيرفر للقاعدة المحلية.
@@ -34,7 +37,7 @@ class CatalogSync {
 
   Future<PullReport> pullAll() async {
     final db = await _db;
-    if (db == null) return const PullReport(error: 'قاعدة البيانات المحلية مش متاحة');
+    if (db == null) return PullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
     try {
       final boot = await api.bootstrap();
       // القائمة الكاملة من /api/products — bootstrap بيرجّع المفعّل بس (وبعض

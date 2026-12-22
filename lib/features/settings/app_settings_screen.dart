@@ -9,6 +9,7 @@ import '../../data/local_db.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 import '../../widgets/common.dart';
+import '../../app/i18n.dart';
 
 /// إعدادات التطبيق نفسه: الوضع الليلي، اللغة، الثيم اللوني، الإشعارات.
 class AppSettingsScreen extends StatefulWidget {
@@ -69,13 +70,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = 'اتعملت نسخة احتياطية (${info.sizeLabel}) — ${_dateLabel(info.createdAt)}';
+        _notice = trf('اتعملت نسخة احتياطية ({size}) · {date}', {
+          'size': info.sizeLabel,
+          'date': _dateLabel(info.createdAt),
+        });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أعمل نسخة: $e';
+        _error = trf('مش قادر أعمل نسخة: {error}', {'error': e});
       });
     }
   }
@@ -175,7 +179,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 children: [
                   _chips<String>(
                     options: [
-                      ('ar', 'العربية (RTL)'),
+                      ('ar', tr('العربية (RTL)')),
                       ('en', 'English (LTR)'),
                     ],
                     selected: prefs.languageId,

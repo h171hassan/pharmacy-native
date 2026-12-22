@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/payroll_repository.dart';
 
-const _base = String.fromEnvironment('PHARM_BASE');
+// عنوان السيرفر: --dart-define=SERVER_URL=... (وPHARM_BASE لسه شغالة للتوافق)
+const _base = String.fromEnvironment('SERVER_URL', defaultValue: String.fromEnvironment('PHARM_BASE'));
 const _tenant = String.fromEnvironment('PHARM_TENANT');
 const _device = String.fromEnvironment('PHARM_DEVICE');
 const _email = String.fromEnvironment('PHARM_EMAIL');

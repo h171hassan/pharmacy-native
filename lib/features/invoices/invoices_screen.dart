@@ -62,8 +62,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       _ => tr('شريط'),
     };
     final qtyText = units != null && unit.isNotEmpty && unit != 'strip'
-        ? '${trim(units)} $unitLabel (${trim(strips)} شريط)'
-        : '${trim(strips)} شريط';
+        ? trf('{units} {unit} ({strips} شريط)',
+            {'units': trim(units), 'unit': unitLabel, 'strips': trim(strips)})
+        : trf('{strips} شريط', {'strips': trim(strips)});
     final price = (item['unit_price'] as num?)?.toDouble() ?? 0;
     final shownPrice = unit.isNotEmpty && unit != 'strip' ? price * factor : price;
     final totalText = total != null ? total.toStringAsFixed(2) : (shownPrice * (units ?? strips)).toStringAsFixed(2);
@@ -119,7 +120,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   showCheckmark: false,
                 ),
                 const Spacer(),
-                Text('إجمالي: ${total.toStringAsFixed(2)} ج.م',
+                Text(trf('إجمالي: {amount} ج.م', {'amount': total.toStringAsFixed(2)}),
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
               ],
             ),
@@ -204,10 +205,14 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('فاتورة ${row.invoiceNo}',
+            Text(trf('فاتورة {no}', {'no': row.invoiceNo}),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             SizedBox(height: 6),
-            Text('${row.statusLabel} · ${row.total.toStringAsFixed(2)} ج.م',
+            Text(
+                trf('{status} · {amount} ج.م', {
+                  'status': row.statusLabel,
+                  'amount': row.total.toStringAsFixed(2),
+                }),
                 style: TextStyle(color: PharmColors.mutedOf(context))),
             const Divider(),
             ConstrainedBox(
@@ -287,7 +292,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم المرتجع: ${done.total.toStringAsFixed(2)} ج.م (${done.stripsLabel} شريط)')),
+        SnackBar(
+          content: Text(trf('تم المرتجع: {amount} ج.م ({qty} شريط)', {
+            'amount': done.total.toStringAsFixed(2),
+            'qty': done.stripsLabel,
+          })),
+        ),
       );
       _load();
     } catch (e) {
@@ -385,7 +395,13 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(line.productName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                            Text('مباع ${line.display} · متبقي ${line.remaining == line.remaining.roundToDouble() ? line.remaining.toStringAsFixed(0) : line.remaining.toStringAsFixed(2)} شريط',
+                            Text(
+                                trf('مباع {sold} · متبقي {left} شريط', {
+                                  'sold': line.display,
+                                  'left': line.remaining == line.remaining.roundToDouble()
+                                      ? line.remaining.toStringAsFixed(0)
+                                      : line.remaining.toStringAsFixed(2),
+                                }),
                                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
                             if (line.unit.isNotEmpty && line.unit != 'strip')
                               Padding(
@@ -436,9 +452,15 @@ class _ReturnSheetState extends State<_ReturnSheet> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  InfoPill(text: 'الإجمالي ${_preview.toStringAsFixed(2)} ج.م', color: PharmColors.primary),
+                  InfoPill(
+                      text: trf('الإجمالي {amount} ج.م',
+                          {'amount': _preview.toStringAsFixed(2)}),
+                      color: PharmColors.primary),
                   Spacer(),
-                  Text('${_qty.values.fold<double>(0, (a, b) => a + b).toStringAsFixed(2)} شريط',
+                  Text(
+                      trf('{qty} شريط', {
+                        'qty': _qty.values.fold<double>(0, (a, b) => a + b).toStringAsFixed(2),
+                      }),
                       style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
                 ],
               ),

@@ -71,7 +71,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         if (cached != null) {
           _data = cached;
           _stale = true;
-          _error = 'مش قادر أجيب تقرير جديد (${_short(e)}). اللي تحت آخر نسخة محفوظة.';
+          _error = trf('مش قادر أجيب تقرير جديد ({error}). اللي تحت آخر نسخة محفوظة.',
+              {'error': _short(e)});
         } else {
           _error = _short(e);
         }
@@ -235,10 +236,12 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         children: [
-          _stat(tr('المبيعات'), d.summary.total, '${d.summary.invoices} فاتورة'),
-          _stat(tr('مجمل الربح'), d.grossProfit, 'تكلفة ${_money(d.cogs)}'),
+          _stat(tr('المبيعات'), d.summary.total,
+              trf('{count} فاتورة', {'count': d.summary.invoices})),
+          _stat(tr('مجمل الربح'), d.grossProfit,
+              trf('تكلفة {amount}', {'amount': _money(d.cogs)})),
           _stat(tr('المصروفات'), d.expenses,
-              _allBranches ? '' : 'المصروفات غير المسندة لفرع مش داخلة في فلتر الفرع'),
+              _allBranches ? '' : tr('المصروفات غير المسندة لفرع مش داخلة في فلتر الفرع')),
           _stat(tr('صافي تقريبي'), d.net, '', accent: true),
         ],
       ),
@@ -253,16 +256,22 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           _row([
             _chip(p.cls),
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
-            Text('${_qty(p.qty)} · ${_money(p.revenue)} · ربح ${_money(p.profit)}',
+            Text(
+                trf('{qty} · {revenue} · ربح {profit}', {
+                  'qty': _qty(p.qty),
+                  'revenue': _money(p.revenue),
+                  'profit': _money(p.profit),
+                }),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش مبيعات في الفترة دي')),
       _section(tr('الربح بالتشغيلة'), [
         for (final p in d.byBatch)
           _row([
-            Expanded(child: Text('${p.name} — تشغيلة ${p.batchNo.isEmpty ? "—" : p.batchNo}',
+            Expanded(child: Text(trf('{name} · تشغيلة {batch}',
+                {'name': p.name, 'batch': p.batchNo.isEmpty ? '—' : p.batchNo}),
                 maxLines: 2, overflow: TextOverflow.ellipsis)),
-            Text('${_qty(p.qty)} · ربح ${_money(p.profit)}',
+            Text(trf('{qty} · ربح {profit}', {'qty': _qty(p.qty), 'profit': _money(p.profit)}),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش بيانات تشغيلات')),
@@ -270,7 +279,11 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         for (final p in d.dead)
           _row([
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
-            Text('مخزون ${_qty(p.stock)} · ${p.lastSale.isEmpty ? "لم يُبع" : p.lastSale}',
+            Text(
+                trf('مخزون {stock} · {last}', {
+                  'stock': _qty(p.stock),
+                  'last': p.lastSale.isEmpty ? tr('لم يُبع') : p.lastSale,
+                }),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش رواكد')),
@@ -396,7 +409,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     }
   }
 
-  String _money(double v) => '${v.toStringAsFixed(2)} ج.م';
+  String _money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
 
   String _qty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 }

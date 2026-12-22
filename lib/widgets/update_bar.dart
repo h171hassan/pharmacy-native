@@ -70,7 +70,7 @@ class _UpdateBarState extends State<UpdateBar> {
       _busy = false;
       _notice = message;
     });
-    if (message.contains('بيتنزل')) await _service.dismiss(info);
+    if (message.contains(tr('بيتنزل'))) await _service.dismiss(info);
   }
 
   Future<void> _later() async {

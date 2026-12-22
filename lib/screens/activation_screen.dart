@@ -126,7 +126,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('✅ تم تفعيل الجهاز — ${lic.clientName.isEmpty ? 'الصيدلية' : lic.clientName}')),
+        SnackBar(
+          content: Text(trf('✅ تم تفعيل الجهاز: {name}', {
+            'name': lic.clientName.isEmpty ? tr('الصيدلية') : lic.clientName,
+          })),
+        ),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -142,7 +146,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'حصل خطأ غير متوقع: $e');
+      setState(() => _error = trf('حصل خطأ غير متوقع: {error}', {'error': e}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -222,7 +226,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           const Icon(Icons.check_circle_outline, size: 16, color: PharmColors.primary),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text('المفتاح لصيدلية: ${parsed.clientName}',
+                            child: Text(trf('المفتاح لصيدلية: {name}', {'name': parsed.clientName}),
                                 style: const TextStyle(color: PharmColors.primary, fontSize: 12.5)),
                           ),
                         ],
@@ -257,7 +261,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       controller: _server,
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(fontSize: 12.5),
-                      decoration: const InputDecoration(hintText: ApiClient.defaultBaseUrl),
+                      decoration: InputDecoration(hintText: ApiClient.defaultBaseUrl),
                     ),
                   ],
                   if (_error != null) ErrorBanner(_error!),
@@ -276,7 +280,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'معرّف التثبيت: ${widget.settings.installId}',
+                          trf('معرّف التثبيت: {id}', {'id': widget.settings.installId}),
                           textDirection: TextDirection.ltr,
                           style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11),
                           overflow: TextOverflow.ellipsis,

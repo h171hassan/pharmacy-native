@@ -3,6 +3,8 @@
 /// التطبيق بيخزّن كل حاجة بالشرائط داخليًا، والعرض بس بيتحوّل.
 library;
 
+import 'i18n.dart';
+
 String _num(double v) {
   if (v == v.roundToDouble()) return v.toStringAsFixed(0);
   final text = v.toStringAsFixed(2);
@@ -16,12 +18,16 @@ String formatPacks(
   double strips, {
   double stripsPerBox = 0,
   double unitsPerStrip = 0,
-  String unitLabel = 'قرص',
-  String boxLabel = 'علبة',
-  String stripLabel = 'شريط',
+  String? unitLabel,
+  String? boxLabel,
+  String? stripLabel,
   bool zeroLabel = true,
 }) {
-  if (strips <= 0) return zeroLabel ? '0 $stripLabel' : '';
+  // الأسماء الافتراضية بتتترجم مع لغة الواجهة.
+  final unit = unitLabel ?? tr('قرص');
+  final box = boxLabel ?? tr('علبة');
+  final strip = stripLabel ?? tr('شريط');
+  if (strips <= 0) return zeroLabel ? '0 $strip' : '';
   final spb = stripsPerBox > 0 ? stripsPerBox : 0;
   final ups = unitsPerStrip > 0 ? unitsPerStrip : 0;
 
@@ -29,10 +35,10 @@ String formatPacks(
   if (spb <= 1) {
     if (ups > 0 && strips < 1) {
       final units = strips * ups;
-      if (units >= 0.99) return '${_num(units)} $unitLabel';
-      return '${_num(strips)} $stripLabel';
+      if (units >= 0.99) return '${_num(units)} $unit';
+      return '${_num(strips)} $strip';
     }
-    return '${_num(strips)} $stripLabel';
+    return '${_num(strips)} $strip';
   }
 
   final boxes = (strips / spb).floor();
@@ -42,12 +48,12 @@ String formatPacks(
   final units = ups > 0 ? (frac * ups).round() : 0;
 
   final parts = <String>[];
-  if (boxes > 0) parts.add('$boxes $boxLabel');
-  if (wholeStrips > 0) parts.add('$wholeStrips $stripLabel');
-  if (units > 0) parts.add('$units $unitLabel');
+  if (boxes > 0) parts.add('$boxes $box');
+  if (wholeStrips > 0) parts.add('$wholeStrips $strip');
+  if (units > 0) parts.add('$units $unit');
   if (parts.isEmpty) {
     // كسر شريط صغير جدًا.
-    return '${_num(strips)} $stripLabel';
+    return '${_num(strips)} $strip';
   }
   return parts.join(' + ');
 }

@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'api_client.dart';
 import 'auto_sync.dart';
 import 'local_db.dart';
+import '../app/i18n.dart';
 
 String _str(dynamic v) => v == null ? '' : v.toString();
 double _num(dynamic v) {
@@ -151,12 +152,12 @@ class SettingsBundle {
 }
 
 /// أدوار النظام زي ما السيرفر بيعرّفها.
-const Map<String, String> kRoles = {
-  'owner': 'مالك',
-  'manager': 'مدير',
-  'pharmacist': 'صيدلي',
-  'cashier': 'كاشير',
-};
+Map<String, String> get kRoles => {
+      'owner': tr('مالك'),
+      'manager': tr('مدير'),
+      'pharmacist': tr('صيدلي'),
+      'cashier': tr('كاشير'),
+    };
 
 String roleLabel(String role) => kRoles[role] ?? role;
 
@@ -173,7 +174,7 @@ class SettingsRepository {
 
   Future<Database> _database() async {
     final existing = db ?? await LocalDb.instance();
-    if (existing == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    if (existing == null) throw StateError(tr('قاعدة البيانات المحلية مش متاحة'));
     db = existing;
     return existing;
   }

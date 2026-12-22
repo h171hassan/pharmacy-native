@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart';
 
 import 'api_client.dart';
+import '../app/i18n.dart';
 
 /// صف من ملف الاستيراد بعد التحقق.
 class ImportRow {
@@ -57,26 +58,27 @@ class ImportService {
     'controlled',
   ];
 
-  static const columnLabels = {
-    'name': 'الاسم',
-    'barcode': 'الباركود',
-    'active_ingredient': 'المادة الفعالة',
-    'category': 'الفئة',
-    'form': 'الشكل',
-    'manufacturer': 'الشركة',
-    'price_box': 'سعر العلبة',
-    'price_strip': 'سعر الشريط',
-    'strips_per_box': 'شرائط في العلبة',
-    'min_stock': 'حد الطلب',
-    'requires_rx': 'يحتاج روشتة',
-    'controlled': 'مراقب',
+  static Map<String, String> get columnLabels => {
+    'name': tr('الاسم'),
+    'barcode': tr('الباركود'),
+    'active_ingredient': tr('المادة الفعالة'),
+    'category': tr('الفئة'),
+    'form': tr('الشكل'),
+    'manufacturer': tr('الشركة'),
+    'price_box': tr('سعر العلبة'),
+    'price_strip': tr('سعر الشريط'),
+    'strips_per_box': tr('شرائط في العلبة'),
+    'min_stock': tr('حد الطلب'),
+    'requires_rx': tr('يحتاج روشتة'),
+    'controlled': tr('مراقب'),
   };
 
   /// قالب CSV جاهز بنفس أسماء الأعمدة.
   static String template() {
     final b = StringBuffer()..writeln(columns.join(','));
-    b.writeln('أوجمنتين 1جم 14 قرص,,أموكسيسيلين,مضاد حيوي,أقراص,,210.00,15.00,14,10,0,0');
-    b.writeln('بانادول 24 قرص,,باراسيتامول,مسكن,أقراص,,60.00,5.00,12,6,0,0');
+    // i18n-ignore: بيانات نموذجية في قالب CSV — بتفضل عربي زي ما هي.
+    b.writeln('أوجمنتين 1جم 14 قرص,,أموكسيسيلين,مضاد حيوي,أقراص,,210.00,15.00,14,10,0,0'); // i18n-ignore
+    b.writeln('بانادول 24 قرص,,باراسيتامول,مسكن,أقراص,,60.00,5.00,12,6,0,0'); // i18n-ignore
     return b.toString();
   }
 
@@ -127,16 +129,17 @@ class ImportService {
     final seenBarcodes = <String, int>{};
     for (final row in rows) {
       final problems = <String>[];
-      if (row.name.isEmpty) problems.add('الاسم فاضي');
+      if (row.name.isEmpty) problems.add(tr('الاسم فاضي'));
       final box = double.tryParse(row.values['price_box'] ?? '');
       final strip = double.tryParse(row.values['price_strip'] ?? '');
       if ((box == null || box <= 0) && (strip == null || strip <= 0)) {
-        problems.add('السعر صفر أو مش رقم');
+        problems.add(tr('السعر صفر أو مش رقم'));
       }
       final barcode = row.barcode;
       if (barcode.isNotEmpty) {
         if (seenBarcodes.containsKey(barcode)) {
-          problems.add('باركود مكرر في الملف (سطر ${seenBarcodes[barcode]})');
+          problems.add(
+              trf('باركود مكرر في الملف (سطر {line})', {'line': seenBarcodes[barcode]}));
         } else {
           seenBarcodes[barcode] = row.line;
         }
@@ -149,7 +152,7 @@ class ImportService {
   Future<ImportResult> upload(List<ImportRow> rows, {void Function(int done, int total)? onProgress}) async {
     final valid = rows.where((r) => r.valid).toList();
     if (valid.isEmpty) {
-      return ImportResult(failed: rows.length, errors: const ['مفيش صفوف صالحة']);
+      return ImportResult(failed: rows.length, errors: [tr('مفيش صفوف صالحة')]);
     }
     final client = api ?? await ApiClient.fromSettings();
     var created = 0;
@@ -171,7 +174,8 @@ class ImportService {
           errors.add('$e');
         }
       } catch (e) {
-        errors.add('الدفعة من السطر ${batch.first.line}: $e');
+        errors.add(trf('الدفعة من السطر {line}: {error}',
+            {'line': batch.first.line, 'error': e}));
       }
       onProgress?.call(start + batch.length, valid.length);
     }

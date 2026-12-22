@@ -4,6 +4,7 @@ import 'escpos_raster.dart';
 import 'receipt.dart';
 import 'storage.dart';
 import 'windows_print.dart';
+import '../app/i18n.dart';
 
 /// بيختار الطابعة حسب الإعدادات ويرجّع نسخة جاهزة للطباعة.
 class PrintService {
@@ -58,14 +59,14 @@ class PrintService {
 
   /// إيصال تجربة للطباعة.
   ReceiptData sampleReceipt() => ReceiptData(
-        pharmacyName: 'صيدلية تجريبية',
+        pharmacyName: tr('صيدلية تجريبية'),
         invoiceNo: 'TEST-0001',
         dateTime: DateTime.now(),
-        cashierName: 'اختبار الطباعة',
+        cashierName: tr('اختبار الطباعة'),
         paymentMethod: 'cash',
-        lines: const [
-          ReceiptLine(name: 'باراسيتامول ٥٠٠', qty: 2, unitPrice: 12.5, total: 25),
-          ReceiptLine(name: 'فيتامين سي', qty: 1, unitPrice: 30, total: 30),
+        lines: [
+          ReceiptLine(name: tr('باراسيتامول ٥٠٠'), qty: 2, unitPrice: 12.5, total: 25),
+          ReceiptLine(name: tr('فيتامين سي'), qty: 1, unitPrice: 30, total: 30),
         ],
         total: 55,
         paid: 100,

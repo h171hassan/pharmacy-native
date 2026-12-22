@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'api_client.dart';
 import 'local_db.dart';
 import 'report_models.dart';
+import '../app/i18n.dart';
 
 /// تقارير المبيعات والأرباح. الحساب على السيرفر، والتطبيق بيحتفظ بآخر نسخة
 /// عشان لو النت قطع يشوف آخر تقرير مع وقت تحديثه.
@@ -16,7 +17,7 @@ class ReportRepository {
 
   Future<Database> _database() async {
     final existing = db ?? await LocalDb.instance();
-    if (existing == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    if (existing == null) throw StateError(tr('قاعدة البيانات المحلية مش متاحة'));
     db = existing;
     return existing;
   }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../app/i18n.dart';
 import 'dart:math';
 
 import 'package:sqflite/sqflite.dart' hide Batch;
@@ -67,7 +68,8 @@ class SaleRepository {
         final batches = rows.map(Batch.fromDb).toList();
         final allocation = StockMath.allocate(batches.map((b) => b.toLike()), line.strips, today: when);
         if (!allocation.fulfilled) {
-          shortages.add('${line.name} (ناقص ${allocation.shortfall} شريط)');
+          shortages.add(trf('{name} (ناقص {count} شريط)',
+              {'name': line.name, 'count': allocation.shortfall}));
           continue;
         }
         for (final alloc in allocation.allocations) {
@@ -290,7 +292,7 @@ class SaleException implements Exception {
 
   final List<String> shortages;
 
-  String get message => 'مخزون غير كافي: ${shortages.join(' · ')}';
+  String get message => trf('مخزون غير كافي: {list}', {'list': shortages.join(' · ')});
 
   @override
   String toString() => message;

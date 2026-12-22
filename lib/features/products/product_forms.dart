@@ -143,20 +143,21 @@ class _ProductSheetState extends State<_ProductSheet> {
   @override
   Widget build(BuildContext context) {
     return _SheetShell(
-      title: widget.initial == null ? 'إضافة صنف' : 'تعديل صنف',
+      title: widget.initial == null ? tr('إضافة صنف') : tr('تعديل صنف'),
       child: Form(
         key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const FieldLabel('اسم الصنف'),
+            FieldLabel(tr('اسم الصنف')),
             TextFormField(
               controller: _name,
               decoration: InputDecoration(hintText: tr('مثال: أوجمنتين ١ جم')),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'اسم الصنف مطلوب' : null,
+              validator: (v) => (v == null || v.trim().isEmpty) ? tr('اسم الصنف مطلوب') : null,
             ),
             const SizedBox(height: 12),
-            const FieldLabel('الباركود', hint: 'اختياري — لو سايبه فاضي السيرفر بيولّد باركود تلقائي'),
+            FieldLabel(tr('الباركود'),
+                hint: tr('اختياري. لو سايبه فاضي السيرفر بيولّد باركود تلقائي')),
             TextFormField(
               controller: _barcode,
               keyboardType: TextInputType.number,
@@ -164,7 +165,7 @@ class _ProductSheetState extends State<_ProductSheet> {
               decoration: const InputDecoration(hintText: '6221000000000'),
             ),
             const SizedBox(height: 12),
-            const FieldLabel('المادة الفعالة', hint: 'بتستخدم في البدائل'),
+            FieldLabel(tr('المادة الفعالة'), hint: tr('بتستخدم في البدائل')),
             TextFormField(
               controller: _ingredient,
               decoration: InputDecoration(hintText: tr('أموكسيسيلين + كلافولانيك')),
@@ -176,7 +177,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FieldLabel('سعر العلبة'),
+                      FieldLabel(tr('سعر العلبة')),
                       TextFormField(
                         controller: _priceBox,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -191,7 +192,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FieldLabel('سعر الشريط'),
+                      FieldLabel(tr('سعر الشريط')),
                       TextFormField(
                         controller: _priceStrip,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -210,7 +211,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FieldLabel('شريط في العلبة'),
+                      FieldLabel(tr('شريط في العلبة')),
                       TextFormField(
                         controller: _unitsPerBox,
                         keyboardType: TextInputType.number,
@@ -224,7 +225,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FieldLabel('حد التنبيه (شريط)'),
+                      FieldLabel(tr('حد التنبيه (شريط)')),
                       TextFormField(
                         controller: _minStrips,
                         keyboardType: TextInputType.number,
@@ -236,9 +237,9 @@ class _ProductSheetState extends State<_ProductSheet> {
               ],
             ),
             const SizedBox(height: 18),
-            PrimaryButton(label: 'حفظ الصنف', busy: _busy, onPressed: _save, icon: Icons.save_outlined),
+            PrimaryButton(label: tr('حفظ الصنف'), busy: _busy, onPressed: _save, icon: Icons.save_outlined),
             const SizedBox(height: 8),
-            Text('الحفظ بيتم على الجهاز الأول، والمزامنة بتحصل لما النت يرجع.',
+            Text(tr('الحفظ بيتم على الجهاز الأول، والمزامنة بتحصل لما النت يرجع.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
@@ -304,7 +305,7 @@ class _BatchSheetState extends State<_BatchSheet> {
   }
 
   String get _expiryText => _expiry == null
-      ? 'اختر تاريخ الصلاحية'
+      ? tr('اختر تاريخ الصلاحية')
       : '${_expiry!.year}-${_expiry!.month.toString().padLeft(2, '0')}-${_expiry!.day.toString().padLeft(2, '0')}';
 
   Future<void> _save() async {
@@ -318,7 +319,7 @@ class _BatchSheetState extends State<_BatchSheet> {
       id: widget.initial?.id,
       serverId: widget.initial?.serverId,
       productId: widget.productId,
-      batchNo: _batchNo.text.trim().isEmpty ? 'بدون رقم' : _batchNo.text.trim(),
+      batchNo: _batchNo.text.trim().isEmpty ? tr('بدون رقم') : _batchNo.text.trim(),
       expiryDate: _expiryText,
       qtyStrips: int.tryParse(_qty.text.trim()) ?? 0,
       costStrip: double.tryParse(_cost.text.trim()) ?? 0,
@@ -333,20 +334,20 @@ class _BatchSheetState extends State<_BatchSheet> {
   @override
   Widget build(BuildContext context) {
     return _SheetShell(
-      title: widget.initial == null ? 'إضافة تشغيلة' : 'تعديل تشغيلة',
+      title: widget.initial == null ? tr('إضافة تشغيلة') : tr('تعديل تشغيلة'),
       child: Form(
         key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const FieldLabel('رقم التشغيلة'),
+            FieldLabel(tr('رقم التشغيلة')),
             TextFormField(
               controller: _batchNo,
               textDirection: TextDirection.ltr,
               decoration: const InputDecoration(hintText: 'B-2026-01'),
             ),
             const SizedBox(height: 12),
-            const FieldLabel('تاريخ الصلاحية'),
+            FieldLabel(tr('تاريخ الصلاحية')),
             InkWell(
               onTap: _pickExpiry,
               borderRadius: BorderRadius.circular(14),
@@ -376,12 +377,12 @@ class _BatchSheetState extends State<_BatchSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FieldLabel('الكمية (شريط)'),
+                      FieldLabel(tr('الكمية (شريط)')),
                       TextFormField(
                         controller: _qty,
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'مطلوب' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty) ? tr('مطلوب') : null,
                       ),
                     ],
                   ),
@@ -391,7 +392,7 @@ class _BatchSheetState extends State<_BatchSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FieldLabel('تكلفة الشريط'),
+                      FieldLabel(tr('تكلفة الشريط')),
                       TextFormField(
                         controller: _cost,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -403,14 +404,15 @@ class _BatchSheetState extends State<_BatchSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            const FieldLabel('بونص (شريط)', hint: 'اختياري'),
+            FieldLabel(tr('بونص (شريط)'), hint: tr('اختياري')),
             TextFormField(
               controller: _bonus,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             const SizedBox(height: 18),
-            PrimaryButton(label: 'حفظ التشغيلة', busy: _busy, onPressed: _save, icon: Icons.save_outlined),
+            PrimaryButton(
+                label: tr('حفظ التشغيلة'), busy: _busy, onPressed: _save, icon: Icons.save_outlined),
           ],
         ),
       ),

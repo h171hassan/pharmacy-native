@@ -38,7 +38,7 @@ List<_Group> _schema = [
     _Field('next_invoice_number', tr('رقم الفاتورة التالي'), type: 'number'),
     _Field('invoice_number_padding', tr('خانات الترقيم'), type: 'number'),
     // بادئة الباركود اللي السيرفر بيولّد بيها باركود الأصناف الجديدة.
-    _Field('barcode_prefix', 'بادئة الباركود (بيتولّد تلقائيًا)'),
+    _Field('barcode_prefix', tr('بادئة الباركود (بيتولّد تلقائيًا)')),
     _Field('receipt_show_tax', tr('إظهار الضريبة في الإيصال'), type: 'bool'),
     _Field('receipt_footer', tr('تذييل الإيصال')),
   ]),
@@ -175,7 +175,10 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       final cached = await _repo.cached();
       if (!mounted) return;
       if (cached != null) {
-        _applyBundle(cached, stale: true, note: 'مش قادر أجيب إعدادات جديدة (${_short(e)}). اللي تحت آخر نسخة محفوظة.');
+        _applyBundle(cached,
+            stale: true,
+            note: trf('مش قادر أجيب إعدادات جديدة ({error}). اللي تحت آخر نسخة محفوظة.',
+                {'error': _short(e)}));
       } else {
         setState(() {
           _loading = false;
@@ -251,13 +254,14 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       _applyBundle(bundle, stale: false);
       setState(() {
         _saving = false;
-        _notice = 'اتحفظت الإعدادات ($changed تغيير).';
+        _notice = trf('اتحفظت الإعدادات ({count} تغيير).', {'count': changed});
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'مش قادر أحفظ (${_short(e)}). التغييرات لسه في الشاشة، جرّب تاني.';
+        _error = trf('مش قادر أحفظ ({error}). التغييرات لسه في الشاشة، جرّب تاني.',
+            {'error': _short(e)});
       });
     }
   }
@@ -335,7 +339,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         if (_stale)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('نسخة محفوظة: ${_bundle!.fetchedAt ?? ""}',
+            child: Text(
+                trf('نسخة محفوظة: {date}', {'date': _bundle!.fetchedAt ?? ''}),
                 style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
           ),
         for (final group in _schema) _groupCard(group),
@@ -350,7 +355,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: const Icon(Icons.save_outlined, size: 18),
-                label: Text(changes == 0 ? tr('حفظ') : 'حفظ ($changes تغيير)'),
+                label: Text(changes == 0
+                    ? tr('حفظ')
+                    : trf('حفظ ({count} تغيير)', {'count': changes})),
               ),
             ),
             const SizedBox(width: 10),
@@ -393,15 +400,25 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       setState(() {
         _tgBusy = false;
         _tgNote = result.ok
-            ? '✅ اتربط البوت @${result.botUsername} — Chat ID: ${result.chatId}'
-                '${action == 'test' ? (result.sent ? ' — رسالة الاختبار وصلت ✅' : ' — الاختبار فشل: ${result.note}') : ''}'
-            : 'تعذر الربط: ${result.error.isEmpty ? 'رد غير متوقع من السيرفر' : result.error}';
+            ? trf('✅ اتربط البوت @{bot} · Chat ID: {chat}', {
+                'bot': result.botUsername,
+                'chat': result.chatId,
+              }) +
+                (action == 'test'
+                    ? (result.sent
+                        ? tr(' · رسالة الاختبار وصلت ✅')
+                        : trf(' · الاختبار فشل: {note}', {'note': result.note}))
+                    : '')
+            : trf('تعذر الربط: {error}', {
+                'error': result.error.isEmpty ? tr('رد غير متوقع من السيرفر') : result.error,
+              });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _tgBusy = false;
-        _tgNote = 'تعذر الربط (${_short(e)}). اتأكد إن النت شغال وإن التوكن صح.';
+        _tgNote = trf('تعذر الربط ({error}). اتأكد إن النت شغال وإن التوكن صح.',
+            {'error': _short(e)});
       });
     }
   }
@@ -482,7 +499,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         _alertsText = result.text.isEmpty ? null : result.text;
         if (!result.sent) {
           _alertsError = result.note.isNotEmpty
-              ? 'الرسالة اتبنت بس ما اتبعتتش: ${result.note}'
+              ? trf('الرسالة اتبنت بس ما اتبعتتش: {note}', {'note': result.note})
               : (result.error.isNotEmpty ? result.error : tr('الرسالة اتبنت بس ما اتبعتتش.'));
         } else if (result.text.isEmpty) {
           _alertsError = tr('اتبعتت بس السيرفر مرجّعش نص الرسالة.');
@@ -492,7 +509,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       if (!mounted) return;
       setState(() {
         _alertsBusy = false;
-        _alertsError = 'تعذر إرسال الاختبار (${_short(e)}).';
+        _alertsError = trf('تعذر إرسال الاختبار ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -680,7 +697,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   child: Row(
                     children: [
                       Expanded(child: Text(w.name, style: const TextStyle(fontSize: 13))),
-                      Text('${w.branchName} · ${w.active ? "نشط" : "معطّل"}',
+                      Text(
+                          trf('{branch} · {state}', {
+                            'branch': w.branchName,
+                            'state': w.active ? tr('نشط') : tr('معطّل'),
+                          }),
                           style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                     ],
                   ),
@@ -708,7 +729,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           Row(
             children: [
               Expanded(
-                child: Text('${bundle.users.length} عضو في الفريق',
+                child: Text(trf('{count} عضو في الفريق', {'count': bundle.users.length}),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               ),
               FilledButton.icon(
@@ -764,8 +785,10 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       if (u.branchName.isNotEmpty) u.branchName,
                       if (u.phone.isNotEmpty) u.phone,
                       u.hasPin ? tr('PIN مضبوط') : tr('مفيش PIN'),
-                      if (u.salary > 0) 'راتب ${u.salary.toStringAsFixed(0)}',
-                      if (u.commissionPercent > 0) 'عمولة ${u.commissionPercent.toStringAsFixed(0)}%',
+                      if (u.salary > 0)
+                        trf('راتب {amount}', {'amount': u.salary.toStringAsFixed(0)}),
+                      if (u.commissionPercent > 0)
+                        trf('عمولة {percent}%', {'percent': u.commissionPercent.toStringAsFixed(0)}),
                     ].join(' · '),
                     style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
                   ),
@@ -808,13 +831,15 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       _applyBundle(fresh, stale: false);
       setState(() {
         _saving = false;
-        _notice = member == null ? 'اتضاف عضو جديد: ${result['name']}' : 'اتعدّلت بيانات ${result['name']}';
+        _notice = member == null
+            ? trf('اتضاف عضو جديد: {name}', {'name': result['name']})
+            : trf('اتعدّلت بيانات {name}', {'name': result['name']});
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'مش قادر أحفظ العضو (${_short(e)}).';
+        _error = trf('مش قادر أحفظ العضو ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -910,7 +935,9 @@ class _UserSheetState extends State<_UserSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(isNew ? tr('عضو فريق جديد') : 'تعديل ${widget.member!.name}',
+              Text(isNew
+                  ? tr('عضو فريق جديد')
+                  : trf('تعديل {name}', {'name': widget.member!.name}),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 12),
               _field('name', tr('الاسم')),

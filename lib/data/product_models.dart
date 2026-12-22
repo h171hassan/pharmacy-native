@@ -1,4 +1,5 @@
 import 'stock_math.dart';
+import '../app/i18n.dart';
 
 /// صنف — نفس حقول النظام الحالي (اسم، باركود، مادة فعالة، سعر علبة/شريط).
 class Product {
@@ -209,23 +210,23 @@ class Product {
   static String unitKindLabelOf(String kind) {
     switch (kind) {
       case 'tablet':
-        return 'قرص';
+        return tr('قرص');
       case 'capsule':
-        return 'كبسولة';
+        return tr('كبسولة');
       case 'vial':
-        return 'فيال';
+        return tr('فيال');
       case 'ampoule':
-        return 'أمبول';
+        return tr('أمبول');
       case 'bottle':
-        return 'زجاجة';
+        return tr('زجاجة');
       case 'tube':
-        return 'أنبوبة';
+        return tr('أنبوبة');
       case 'sachet':
-        return 'كيس';
+        return tr('كيس');
       case 'piece':
-        return 'قطعة';
+        return tr('قطعة');
       default:
-        return 'وحدة';
+        return tr('وحدة');
     }
   }
 

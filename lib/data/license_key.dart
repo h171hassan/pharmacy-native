@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../app/i18n.dart';
 
 /// فحص مفتاح الترخيص محليًا قبل إرساله للسيرفر.
 ///
@@ -44,15 +45,15 @@ class LicenseKeyParser {
   /// بيرجع رسالة خطأ عربي، أو null لو الشكل سليم مبدئيًا.
   static String? validate(String? raw) {
     final n = normalize(raw ?? '');
-    if (n.isEmpty) return 'أدخل مفتاح الترخيص';
-    if (!_allowed.hasMatch(n)) return 'المفتاح فيه رموز غير مسموحة — انسخه زي ما هو من غير تعديل';
+    if (n.isEmpty) return tr('أدخل مفتاح الترخيص');
+    if (!_allowed.hasMatch(n)) return tr('المفتاح فيه رموز غير مسموحة — انسخه زي ما هو من غير تعديل');
     if (n.startsWith('PHARM2')) {
       if (!n.contains('.') || n.split('.').length < 3) {
-        return 'المفتاح ناقص — انسخه كامل من تبويب «التراخيص»';
+        return tr('المفتاح ناقص — انسخه كامل من تبويب «التراخيص»');
       }
       return null;
     }
-    if (n.length < 12) return 'المفتاح قصير جدًا — انسخ المفتاح كامل';
+    if (n.length < 12) return tr('المفتاح قصير جدًا — انسخ المفتاح كامل');
     return null;
   }
 

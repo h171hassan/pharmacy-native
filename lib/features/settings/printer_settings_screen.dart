@@ -106,7 +106,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trf('اتبعثت للطباعة — {printer}', {'printer': service.label}))));
       }
     } catch (e) {
-      if (mounted) setState(() => _error = 'تعذرت الطباعة: $e');
+      if (mounted) setState(() => _error = trf('تعذرت الطباعة: {error}', {'error': e}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -123,15 +123,15 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('نوع الطباعة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(tr('نوع الطباعة'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 10),
                 for (final option in [
-                  ('system', 'طباعة عادية (PDF/نظام)', Icons.print_outlined),
-                  ('network', 'طابعة حرارية على الشبكة', Icons.router_outlined),
-                  ('bluetooth', 'طابعة حرارية بلوتوث', Icons.bluetooth),
-                  ('usb', 'طابعة حرارية USB', Icons.usb),
+                  ('system', tr('طباعة عادية (PDF/نظام)'), Icons.print_outlined),
+                  ('network', tr('طابعة حرارية على الشبكة'), Icons.router_outlined),
+                  ('bluetooth', tr('طابعة حرارية بلوتوث'), Icons.bluetooth),
+                  ('usb', tr('طابعة حرارية USB'), Icons.usb),
                   if (Platform.isWindows)
-                    ('windows', 'طابعة ويندوز مثبتة (خام ESC/POS)', Icons.desktop_windows_outlined),
+                    ('windows', tr('طابعة ويندوز مثبتة (خام ESC/POS)'), Icons.desktop_windows_outlined),
                 ])
                   RadioListTile<String>(
                     value: option.$1,
@@ -159,14 +159,14 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const FieldLabel('عنوان الطابعة (IP)'),
+                  FieldLabel(tr('عنوان الطابعة (IP)')),
                   TextField(
                     controller: _host,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(hintText: '192.168.1.50'),
                   ),
                   const SizedBox(height: 10),
-                  const FieldLabel('البورت'),
+                  FieldLabel(tr('البورت')),
                   TextField(
                     controller: _port,
                     textDirection: TextDirection.ltr,
@@ -182,13 +182,13 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('طابعة ويندوز', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(tr('طابعة ويندوز'), style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
                       TextButton(onPressed: () => _loadDevices('windows'), child: Text(tr('تحديث القائمة'))),
                     ],
                   ),
                   if (_winPrinters.isEmpty)
-                    Text('مفيش طابعات — ثبّت الطابعة من إعدادات ويندوز الأول.',
+                    Text(tr('مفيش طابعات. ثبّت الطابعة من إعدادات ويندوز الأول.'),
                         style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5))
                   else
                     DropdownButtonFormField<String>(
@@ -202,7 +202,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                     ),
                   const SizedBox(height: 6),
                   Text(
-                    'الطباعة بتتبعت خام (RAW) للطابعة، زي برامج الكاشير على ويندوز — مناسبة للطابعات الحرارية الموصولة USB أو المشتركة على الجهاز.',
+                    tr('الطباعة بتتبعت خام (RAW) للطابعة، زي برامج الكاشير على ويندوز. مناسبة للطابعات الحرارية الموصولة USB أو المشتركة على الجهاز.'),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5, height: 1.5),
                   ),
                 ],
@@ -215,13 +215,13 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('الأجهزة المقترنة', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(tr('الأجهزة المقترنة'), style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
                       TextButton(onPressed: () => _loadDevices('bluetooth'), child: Text(tr('تحديث'))),
                     ],
                   ),
                   if (_bluetooth.isEmpty)
-                    Text('مفيش أجهزة — اقترن بالطابعة من إعدادات البلوتوث الأول.',
+                    Text(tr('مفيش أجهزة. اقترن بالطابعة من إعدادات البلوتوث الأول.'),
                         style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                   for (final d in _bluetooth)
                     ListTile(
@@ -245,13 +245,14 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('أجهزة USB', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(tr('أجهزة USB'), style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
                       TextButton(onPressed: () => _loadDevices('usb'), child: Text(tr('تحديث'))),
                     ],
                   ),
                   if (_usb.isEmpty)
-                    Text('مفيش أجهزة USB موصولة.', style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
+                    Text(tr('مفيش أجهزة USB موصولة.'),
+                        style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                   for (final d in _usb)
                     ListTile(
                       dense: true,
@@ -275,9 +276,9 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _raster,
                   onChanged: (v) => setState(() => _raster = v),
-                  title: Text('طباعة الإيصال كصورة', style: TextStyle(fontSize: 13.5)),
+                  title: Text(tr('طباعة الإيصال كصورة'), style: TextStyle(fontSize: 13.5)),
                   subtitle: Text(
-                    'فعّلها لو الحروف العربية طلعت رموز على الطابعة الحرارية — الإيصال بيتطبع كصورة، أبطأ شوية بس مضمون.',
+                    tr('فعّلها لو الحروف العربية طلعت رموز على الطابعة الحرارية. الإيصال بيتطبع كصورة، أبطأ شوية بس مضمون.'),
                     style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context), height: 1.5),
                   ),
                 ),
@@ -286,7 +287,8 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           ),
           if (_error != null) ErrorBanner(_error!),
           const SizedBox(height: 14),
-          PrimaryButton(label: 'حفظ الإعدادات', icon: Icons.save_outlined, busy: _busy, onPressed: _save),
+          PrimaryButton(
+              label: tr('حفظ الإعدادات'), icon: Icons.save_outlined, busy: _busy, onPressed: _save),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy ? null : _test,
@@ -295,7 +297,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'الأذونات (بلوتوث/USB) بتتطلب وقت أول طباعة بس، ومش إلزامية لو مش بتطبع.',
+            tr('الأذونات (بلوتوث/USB) بتتطلب وقت أول طباعة بس، ومش إلزامية لو مش بتطبع.'),
             style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
             textAlign: TextAlign.center,
           ),

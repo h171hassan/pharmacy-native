@@ -1,3 +1,5 @@
+import '../app/i18n.dart';
+
 /// عميل — بنفس حقول النظام الحالي (حد الائتمان + الرصيد + نقاط الولاء).
 class Customer {
   const Customer({
@@ -224,8 +226,8 @@ class CreditMath {
 
   /// تحقق من مبلغ السداد.
   static String? validatePayment(double amount) {
-    if (amount <= 0) return 'المبلغ لازم يكون أكبر من صفر';
-    if (amount.isNaN) return 'مبلغ غير صحيح';
+    if (amount <= 0) return tr('المبلغ لازم يكون أكبر من صفر');
+    if (amount.isNaN) return tr('مبلغ غير صحيح');
     return null;
   }
 

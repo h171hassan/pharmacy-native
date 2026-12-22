@@ -86,7 +86,8 @@ class _TelegramLinkScreenState extends State<TelegramLinkScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'مش قادر أجيب حالة الربط (${_short(e)}). اتأكد إن النت شغال.';
+        _error = trf('مش قادر أجيب حالة الربط ({error}). اتأكد إن النت شغال.',
+            {'error': _short(e)});
       });
     }
   }
@@ -141,15 +142,17 @@ class _TelegramLinkScreenState extends State<TelegramLinkScreen> {
           _token.text = _mask;
         }
         if (!res.ok) {
-          _error = 'تعذر الربط: ${res.error.isEmpty ? 'رد غير متوقع من السيرفر' : res.error}';
+          _error = trf('تعذر الربط: {error}', {
+            'error': res.error.isEmpty ? tr('رد غير متوقع من السيرفر') : res.error,
+          });
         } else if (chatId.isEmpty) {
           _error = tr('السيرفر مردّش Chat ID. اتأكد إنك بعت رسالة للبوت من نفس الرقم وجرّب تاني.');
         } else {
           _note = sendTest
               ? (res.sent
-                  ? '✅ اتربط، ورسالة الاختبار وصلت على تليجرام.'
-                  : '✅ اتربط، بس رسالة الاختبار ما وصلتش: ${res.note}')
-              : '✅ اتربط. اتعرّف على Chat ID، جرّب رسالة اختبار عشان تتأكد.';
+                  ? tr('✅ اتربط، ورسالة الاختبار وصلت على تليجرام.')
+                  : trf('✅ اتربط، بس رسالة الاختبار ما وصلتش: {note}', {'note': res.note}))
+              : tr('✅ اتربط. اتعرّف على Chat ID، جرّب رسالة اختبار عشان تتأكد.');
         }
       });
       if (res.ok && chatId.isNotEmpty) {
@@ -161,7 +164,8 @@ class _TelegramLinkScreenState extends State<TelegramLinkScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'تعذر الربط (${_short(e)}). اتأكد إن النت شغال وإن التوكن صح.';
+        _error = trf('تعذر الربط ({error}). اتأكد إن النت شغال وإن التوكن صح.',
+            {'error': _short(e)});
       });
     }
   }

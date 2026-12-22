@@ -238,7 +238,7 @@ class _PosScreenState extends State<PosScreen> {
       child: rows.isEmpty && !_browseLoading
           ? Center(
               child: Text(
-                _search.text.trim().isEmpty ? 'مفيش أصناف متسحبة — اسحب من السيرفر' : 'مفيش نتائج للبحث',
+                _search.text.trim().isEmpty ? tr('مفيش أصناف متسحبة — اسحب من السيرفر') : tr('مفيش نتائج للبحث'),
                 style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context)),
               ),
             )
@@ -281,12 +281,22 @@ class _PosScreenState extends State<PosScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   [
-                                    'شريط ${strip.toStringAsFixed(2)}',
-                                    if (box > 0) 'علبة ${box.toStringAsFixed(2)}',
-                                    if (single > 0 && p.canSellUnit) '${p.unitKindLabel} ${single.toStringAsFixed(2)}',
+                                    trf('شريط {price}', {'price': strip.toStringAsFixed(2)}),
+                                    if (box > 0)
+                                      trf('علبة {price}', {'price': box.toStringAsFixed(2)}),
+                                    if (single > 0 && p.canSellUnit)
+                                      trf('{unit} {price}', {
+                                        'unit': p.unitKindLabel,
+                                        'price': single.toStringAsFixed(2),
+                                      }),
                                     out
-                                        ? 'مخزون صفر'
-                                        : 'متاح ${formatPacks(row.sellable, stripsPerBox: p.unitsPerBox.toDouble(), unitsPerStrip: p.unitsPerStrip.toDouble(), unitLabel: p.unitKindLabel)}',
+                                        ? tr('مخزون صفر')
+                                        : trf('متاح {qty}', {
+                                            'qty': formatPacks(row.sellable,
+                                                stripsPerBox: p.unitsPerBox.toDouble(),
+                                                unitsPerStrip: p.unitsPerStrip.toDouble(),
+                                                unitLabel: p.unitKindLabel),
+                                          }),
                                   ].join(' · '),
                                   style: TextStyle(
                                     fontSize: 11,
@@ -334,12 +344,12 @@ class _PosScreenState extends State<PosScreen> {
                           ),
                           TextButton(
                             onPressed: out ? null : () => _add(row),
-                            child: Text('شريط', style: TextStyle(fontSize: 11.5)),
+                            child: Text(tr('شريط'), style: TextStyle(fontSize: 11.5)),
                           ),
                           if (box > 0)
                             TextButton(
                               onPressed: out ? null : () => _add(row, unit: SellUnit.box),
-                              child: Text('علبة', style: TextStyle(fontSize: 11.5)),
+                              child: Text(tr('علبة'), style: TextStyle(fontSize: 11.5)),
                             ),
                           if (p.canSellUnit)
                             TextButton(
@@ -399,7 +409,7 @@ class _PosScreenState extends State<PosScreen> {
         fromBranchId: source.branchId,
         toBranchId: widget.branchId!,
         items: [TransferItem(productId: product.id!, productName: product.name, qtyStrips: qty)],
-        note: 'طلب تحويل من الكاشير',
+        note: tr('طلب تحويل من الكاشير'),
         userName: widget.userName,
       );
       if (!mounted) return;
@@ -505,10 +515,17 @@ class _PosScreenState extends State<PosScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _receiptLine(tr('رقم الفاتورة'), sale.invoiceNo),
-                _receiptLine(tr('الإجمالي'), '${sale.total.toStringAsFixed(2)} ج.م'),
-                _receiptLine(tr('المدفوع'), '${payment.paid.toStringAsFixed(2)} ج.م'),
-                _receiptLine(tr('الباقي'),
-                    '${(payment.paid - sale.total).clamp(0, double.infinity).toStringAsFixed(2)} ج.م'),
+                _receiptLine(tr('الإجمالي'),
+                    trf('{amount} ج.م', {'amount': sale.total.toStringAsFixed(2)})),
+                _receiptLine(tr('المدفوع'),
+                    trf('{amount} ج.م', {'amount': payment.paid.toStringAsFixed(2)})),
+                _receiptLine(
+                    tr('الباقي'),
+                    trf('{amount} ج.م', {
+                      'amount': (payment.paid - sale.total)
+                          .clamp(0, double.infinity)
+                          .toStringAsFixed(2),
+                    })),
                 const Divider(),
                 for (final item in items)
                   _receiptLine(
@@ -526,7 +543,10 @@ class _PosScreenState extends State<PosScreen> {
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(
-                  text: 'فاتورة ${sale.invoiceNo} — ${sale.total.toStringAsFixed(2)} ج.م'));
+                  text: trf('فاتورة {no} · {amount} ج.م', {
+                    'no': sale.invoiceNo,
+                    'amount': sale.total.toStringAsFixed(2),
+                  })));
               Navigator.pop(ctx);
             },
             child: Text(tr('نسخ')),
@@ -612,8 +632,10 @@ class _PosScreenState extends State<PosScreen> {
             for (final row in held)
               ListTile(
                 leading: const Icon(Icons.pause_circle_outline, color: PharmColors.warn),
-                title: Text(
-                    '${row['invoice_no'] ?? 'معلّقة'} — ${(row['total'] as num?)?.toStringAsFixed(2) ?? '0'} ج.م'),
+                title: Text(trf('{no} · {amount} ج.م', {
+                  'no': row['invoice_no'] ?? tr('معلّقة'),
+                  'amount': (row['total'] as num?)?.toStringAsFixed(2) ?? '0.00',
+                })),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -737,7 +759,11 @@ class _PosScreenState extends State<PosScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                                   Text(
-                                    '${line.unitPrice.toStringAsFixed(2)} ج.م × ${line.qty} ${line.unitName}',
+                                    trf('{price} ج.م × {qty} {unit}', {
+                                      'price': line.unitPrice.toStringAsFixed(2),
+                                      'qty': line.qty,
+                                      'unit': line.unitName,
+                                    }),
                                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                                   ),
                                 ],
@@ -785,9 +811,13 @@ class _PosScreenState extends State<PosScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${_cart.itemCount} صنف · ${_cart.stripsCount} شريط',
+              Text(
+                  trf('{items} صنف · {strips} شريط', {
+                    'items': _cart.itemCount,
+                    'strips': _cart.stripsCount,
+                  }),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
-              Text('${_totals.total.toStringAsFixed(2)} ج.م',
+              Text(trf('{amount} ج.م', {'amount': _totals.total.toStringAsFixed(2)}),
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
             ],
@@ -940,7 +970,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     _customerSearch.clear();
                     _points.clear();
                   }),
-                  child: Text('تغيير', style: TextStyle(fontSize: 11.5)),
+                  child: Text(tr('تغيير'), style: TextStyle(fontSize: 11.5)),
                 ),
               ],
             ),
@@ -999,8 +1029,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   icon: const Icon(Icons.person_add_alt_1, size: 16),
                   label: Text(
                     _customerSearch.text.trim().isEmpty
-                        ? 'عميل جديد'
-                        : 'أضفه كعميل جديد (${_customerSearch.text.trim()})',
+                        ? tr('عميل جديد')
+                        : trf('أضفه كعميل جديد ({name})',
+                            {'name': _customerSearch.text.trim()}),
                     style: const TextStyle(fontSize: 11.5),
                   ),
                 ),
@@ -1059,14 +1090,15 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     final nameText = name.text.trim();
     final phoneText = phone.text.trim();
     if (nameText.isEmpty || phoneText.isEmpty) {
-      setState(() => _customerError = 'الاسم ورقم الموبايل مطلوبين.');
+      setState(() => _customerError = tr('الاسم ورقم الموبايل مطلوبين.'));
       return;
     }
     // رقم مكرر → رسالة واضحة واقتراح العميل الموجود
     final existing = _customers.where((c) => c.phone.isNotEmpty && c.phone == phoneText).toList();
     if (existing.isNotEmpty) {
       setState(() => _customerError =
-          'رقم الموبايل ده مستخدم للعميل «${existing.first.name}» — اختاره بدل ما تضيفه تاني.');
+          trf('رقم الموبايل ده مستخدم للعميل «{name}». اختاره بدل ما تضيفه تاني.',
+              {'name': existing.first.name}));
       return;
     }
     setState(() {
@@ -1097,7 +1129,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       if (!mounted) return;
       setState(() {
         _savingCustomer = false;
-        _customerError = 'مش قادر أضيف العميل: $e';
+        _customerError = trf('مش قادر أضيف العميل: {error}', {'error': e});
       });
     }
   }
@@ -1185,20 +1217,32 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 decoration: BoxDecoration(color: PharmColors.line, borderRadius: BorderRadius.circular(4)),
               ),
             ),
-            Text('الإجمالي ${totals.total.toStringAsFixed(2)} ج.م',
+            Text(trf('الإجمالي {amount} ج.م', {'amount': totals.total.toStringAsFixed(2)}),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             if (totals.discountApplied > 0 || totals.taxAmount > 0) ...[
               const SizedBox(height: 6),
               Text(
                 [
-                  'مجموع ${totals.subtotal.toStringAsFixed(2)}',
-                  if (totals.offerDiscount > 0) 'خصم عروض −${totals.offerDiscount.toStringAsFixed(2)}',
-                  if (totals.manualDiscount > 0) 'خصم يدوي −${totals.manualDiscount.toStringAsFixed(2)}',
-                  if (totals.couponDiscount > 0) 'كود خصم −${totals.couponDiscount.toStringAsFixed(2)}',
-                  if (totals.loyaltyDiscount > 0) 'نقاط ولاء −${totals.loyaltyDiscount.toStringAsFixed(2)}',
-                  if (totals.taxAmount > 0) 'ضريبة ${totals.taxAmount.toStringAsFixed(2)}',
+                  trf('مجموع {amount}', {'amount': totals.subtotal.toStringAsFixed(2)}),
+                  if (totals.offerDiscount > 0)
+                    trf('خصم عروض −{amount}',
+                        {'amount': totals.offerDiscount.toStringAsFixed(2)}),
+                  if (totals.manualDiscount > 0)
+                    trf('خصم يدوي −{amount}',
+                        {'amount': totals.manualDiscount.toStringAsFixed(2)}),
+                  if (totals.couponDiscount > 0)
+                    trf('كود خصم −{amount}',
+                        {'amount': totals.couponDiscount.toStringAsFixed(2)}),
+                  if (totals.loyaltyDiscount > 0)
+                    trf('نقاط ولاء −{amount}',
+                        {'amount': totals.loyaltyDiscount.toStringAsFixed(2)}),
+                  if (totals.taxAmount > 0)
+                    trf('ضريبة {amount}', {'amount': totals.taxAmount.toStringAsFixed(2)}),
                   if (totals.roundingAmount != 0)
-                    'تقريب ${totals.roundingAmount > 0 ? '+' : ''}${totals.roundingAmount.toStringAsFixed(2)}',
+                    trf('تقريب {sign}{amount}', {
+                      'sign': totals.roundingAmount > 0 ? '+' : '',
+                      'amount': totals.roundingAmount.toStringAsFixed(2),
+                    }),
                 ].join(' · '),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)),
               ),
@@ -1299,12 +1343,12 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               children: [
                 InfoPill(
                   text: payment.due > 0
-                      ? 'متبقي ${payment.due.toStringAsFixed(2)}'
-                      : 'الباقي ${payment.change.toStringAsFixed(2)}',
+                      ? trf('متبقي {amount}', {'amount': payment.due.toStringAsFixed(2)})
+                      : trf('الباقي {amount}', {'amount': payment.change.toStringAsFixed(2)}),
                   color: payment.due > 0 ? PharmColors.danger : PharmColors.primary,
                 ),
                 Spacer(),
-                Text('${widget.cart.stripsCount} شريط',
+                Text(trf('{count} شريط', {'count': widget.cart.stripsCount}),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ],
             ),

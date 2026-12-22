@@ -2,7 +2,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/pharmacy_directory.dart';
 
-const _base = String.fromEnvironment('PHARM_BASE', defaultValue: 'https://pharmacy-system.medicalstore-pharmacy.workers.dev');
+// عنوان السيرفر: --dart-define=SERVER_URL=... (وPHARM_BASE لسه شغالة للتوافق)
+const _base = String.fromEnvironment('SERVER_URL', defaultValue: String.fromEnvironment('PHARM_BASE'));
 
 void main() {
   late PharmacyDirectory dir;

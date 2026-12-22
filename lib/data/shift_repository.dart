@@ -7,6 +7,7 @@ import 'cash_math.dart';
 import 'local_db.dart';
 
 import 'auto_sync.dart';
+import '../app/i18n.dart';
 
 /// وردية (شيفت) في الخزنة.
 class Shift {
@@ -93,11 +94,11 @@ class Expense {
   String get methodLabel {
     switch (method) {
       case 'cash':
-        return 'كاش';
+        return tr('كاش');
       case 'card':
-        return 'كارت';
+        return tr('كارت');
       case 'wallet':
-        return 'محفظة';
+        return tr('محفظة');
       default:
         return method;
     }
@@ -152,9 +153,9 @@ class ShiftRepository {
     String userName = '',
   }) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     final existing = await currentShift();
-    if (existing != null) throw StateError('فيه وردية مفتوحة بالفعل');
+    if (existing != null) throw StateError(tr('فيه وردية مفتوحة بالفعل'));
 
     final uuid = _uuid();
     final now = DateTime.now().toIso8601String();
@@ -202,12 +203,12 @@ class ShiftRepository {
   /// إغلاق وردية بالعد الفعلي — بيحسب المتوقع من مبيعات الكاش ومصروفات الكاش.
   Future<Shift> closeShift({required double countedCash, String userName = ''}) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     final error = CashMath.validateCounted(countedCash);
     if (error != null) throw StateError(error);
 
     final open = await currentShift();
-    if (open == null) throw StateError('مفيش وردية مفتوحة');
+    if (open == null) throw StateError(tr('مفيش وردية مفتوحة'));
 
     final cashSales = await cashSalesSince(open.openedAt);
     final cashExpenses = await cashExpensesSince(open.openedAt);
@@ -288,7 +289,7 @@ class ShiftRepository {
 
   Future<int> addExpense(Expense expense, {String userName = ''}) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     final error = CashMath.validateExpense(expense.amount);
     if (error != null) throw StateError(error);
 

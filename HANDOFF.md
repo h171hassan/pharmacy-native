@@ -55,3 +55,37 @@
   (تطبيق مقفول) أو `onDidReceiveNotificationResponse` (مفتوح). العنوان/النص من `data.title`/`data.body`.
 - **ويندوز polling:** `GET /api/push/pending?device_id=...` كل 5 دقايق (+ أول سؤال بعد 20 ثانية)،
   بيمنع التكرار بـ`_seen`، وأي فشل بيتجاهل. الثوابت: `PushService.pendingPath` و`windowsPollEvery`.
+
+## عنوان السيرفر (مكان واحد) — 1.10.0
+- `lib/app/app_config.dart`: `AppConfig.baseUrl = String.fromEnvironment('SERVER_URL', defaultValue: <الافتراضي>)`.
+- `ApiClient.defaultBaseUrl` بقى بيقرا منه، ومفيش عنوان مكتوب في أي ملف تاني في `lib/`.
+- `AppSettings.load()` بيعمل ترحيل: العنوان المحفوظ لو كان من `AppConfig.legacyBaseUrls` بيتحدّث
+  للعنوان الحالي ويتحفظ؛ أي عنوان تاني (سيرفر عميل) بيتسيب زي ما هو.
+- نقل السيرفر = `--dart-define=SERVER_URL=...` أو تغيير سطر واحد في `app_config.dart`.
+- سكربتات `integration/` كلها بقت على `--dart-define=SERVER_URL=...` (و`PHARM_BASE` لسه شغالة
+  كبديل للتوافق). مفيش أي عنوان سيرفر مكتوب في أي ملف Dart في المشروع.
+
+## الترجمة — الجولة النهائية (1.10.0)
+- الـ88 نص اللي كانوا في `Text/labelText/hintText/tooltip` اتلفّوا بـ`tr/trf` يدوي ملف-ملف،
+  وحارس الترجمة بقى **صفر** بدل 90، وضفت `FieldLabel(` لنفس الفحص.
+- كمان اتلفّ ~64 نص في مواضع تانية: عناوين أقسام، labels، رسائل SnackBar، أزرار،
+  شاشة الطباعة، التقارير، الجرد، الإعدادات، الفروع، الحضور، الرواتب، التأمين، المخزون،
+  الفواتير، العملاء، الكاشير، الورديات، حالة الترخيص، رسائل شاشة الدخول/التفعيل.
+- `qty_format`: أسماء الوحدات الافتراضية (قرص/علبة/شريط) بقت بتتترجم مع اللغة.
+- `models.dart`: رسائل الترخيص (gateReason) بقت بـ`tr`.
+- اختبار جديد: مفيش قيمة إنجليزي فيها حروف عربي (بيمنع نسخ النص زي ما هو).
+- **لسه ناقص (بيانات، مش شاشات):** رسائل الخطأ في طبقة البيانات (`*_repository.dart`،
+  `sync_engine.dart`، `import_service.dart`، `product_models.dart`) لسه عربي، وقالب
+  الإيصال المطبوع (`receipt.dart`) عربي بالقصد للعميل.
+
+## عنوان السيرفر الجديد (1.11.0)
+- الافتراضي بقى `https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev` في `lib/app/app_config.dart`،
+  والعنوان القديم في `legacyBaseUrls` فالأجهزة المفعلّة عليه بتترحّل تلقائيًا عند التشغيل.
+- البناء: `--dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev`.
+
+## الترجمة الكاملة (1.11.0)
+- كل نص عربي في `lib/` (ما عدا `receipt.dart` = الإيصال المطبوع للعميل، و`i18n.dart` = أسماء الشهور/الأرقام)
+  بقى ملفوف بـ`tr/trf` وله ترجمة إنجليزي. ~430 نص.
+- حارس الترجمة: صفر نصوص غير ملفوفة، صفر نصوص من غير ترجمة، صفر قيمة إنجليزي فيها عربي.
+- اختبار جديد في golden: الواجهة بالإنجليزي مفيهاش أي نص عربي (شاشة التفعيل + شاشة ربط تليجرام).
+- سطور بيانات نموذجية (قالب CSV) معلّمة بـ`// i18n-ignore`.

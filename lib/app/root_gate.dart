@@ -7,6 +7,7 @@ import 'dart:io';
 import '../data/auto_sync.dart';
 import '../data/backup_service.dart';
 import 'app_prefs.dart';
+import 'i18n.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
@@ -159,14 +160,14 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         );
         if (decision == StartupScreen.activation) {
           setState(() {
-            _gateMessage = 'مفيش اتصال بالخادم. محتاج نت عشان تفعّل الجهاز أول مرة.';
+            _gateMessage = tr('مفيش اتصال بالخادم. محتاج نت عشان تفعّل الجهاز أول مرة.');
             _stage = _Stage.activation;
           });
           return;
         }
         _license = cached != null ? LicenseStatus.fromJson(cached) : null;
         setState(() {
-          _offlineNote = 'مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.';
+          _offlineNote = tr('مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.');
           _stage = decision == StartupScreen.home ? _Stage.home : _Stage.login;
         });
         return;
@@ -177,7 +178,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       });
     } catch (e) {
       setState(() {
-        _bootError = 'حصل خطأ غير متوقع: $e';
+        _bootError = trf('حصل خطأ غير متوقع: {error}', {'error': e});
         _stage = _Stage.bootError;
       });
     }
@@ -340,7 +341,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       case _Stage.boot:
         return const _BootScreen();
       case _Stage.bootError:
-        return _BootErrorScreen(message: _bootError ?? 'مشكلة في الاتصال', onRetry: _checkLicense);
+        return _BootErrorScreen(message: _bootError ?? tr('مشكلة في الاتصال'), onRetry: _checkLicense);
       case _Stage.activation:
         return ActivationScreen(
           settings: _settings,
@@ -362,7 +363,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           onLogout: _logout,
           onSync: _sync,
           api: _api,
-          pullNote: _lastPull?.error == null ? null : 'مش قادر أسحب بيانات النظام: ${_lastPull!.error}',
+          pullNote: _lastPull?.error == null
+              ? null
+              : trf('مش قادر أسحب بيانات النظام: {error}', {'error': _lastPull!.error}),
           prefs: widget.prefs,
           versionLabel: _versionLabel,
         );
@@ -375,17 +378,18 @@ class _BootScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            BrandMark(size: 84),
-            SizedBox(height: 20),
-            Text('💊 جاري تحميل الصيدلية...',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: PharmColors.primaryDark)),
-            SizedBox(height: 18),
-            SizedBox(height: 26, width: 26, child: CircularProgressIndicator(strokeWidth: 2.6)),
+            const BrandMark(size: 84),
+            const SizedBox(height: 20),
+            Text(tr('💊 جاري تحميل الصيدلية...'),
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600, color: PharmColors.primaryDark)),
+            const SizedBox(height: 18),
+            const SizedBox(height: 26, width: 26, child: CircularProgressIndicator(strokeWidth: 2.6)),
           ],
         ),
       ),
@@ -409,14 +413,14 @@ class _BootErrorScreen extends StatelessWidget {
             children: [
               const Icon(Icons.cloud_off_rounded, size: 46, color: PharmColors.warn),
               const SizedBox(height: 12),
-              const Text('تعذر الوصول للنظام',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              Text(tr('تعذر الوصول للنظام'),
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
               SizedBox(height: 8),
               Text(message,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: PharmColors.mutedOf(context), height: 1.6)),
               const SizedBox(height: 18),
-              PrimaryButton(label: 'حاول تاني', icon: Icons.refresh_rounded, onPressed: onRetry),
+              PrimaryButton(label: tr('حاول تاني'), icon: Icons.refresh_rounded, onPressed: onRetry),
             ],
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api_client.dart';
 import 'local_db.dart';
+import '../app/i18n.dart';
 
 /// معلومات تحديث متاحة من السيرفر.
 class UpdateInfo {
@@ -118,10 +119,10 @@ class UpdateService {
   /// أندرويد: تنزيل داخل التطبيق ثم فتح المثبّت.
   /// ويندوز: فتح لينك التنزيل في المتصفح.
   Future<String> download(UpdateInfo info) async {
-    if (info.url.isEmpty) return 'مفيش لينك تنزيل للتحديث';
+    if (info.url.isEmpty) return tr('مفيش لينك تنزيل للتحديث');
     if (_os == 'windows') {
       final ok = await launchUrl(Uri.parse(info.url), mode: LaunchMode.externalApplication);
-      return ok ? 'اتفتح لينك التنزيل في المتصفح' : 'مش قادر أفتح لينك التنزيل';
+      return ok ? tr('اتفتح لينك التنزيل في المتصفح') : tr('مش قادر أفتح لينك التنزيل');
     }
     final result = await AppUpdater.startDownload(info.url);
     return result;
@@ -139,9 +140,9 @@ class AppUpdater {
   static Future<String> startDownload(String url) async {
     try {
       final res = await _channel.invokeMethod<String>('downloadAndInstall', {'url': url});
-      return res ?? 'بيتنزل التحديث…';
+      return res ?? tr('بيتنزل التحديث…');
     } catch (e) {
-      return 'مش قادر أبدأ التنزيل ($e)';
+      return trf('مش قادر أبدأ التنزيل ({error})', {'error': e});
     }
   }
 

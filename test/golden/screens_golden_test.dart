@@ -268,6 +268,63 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/activation_dark.png'));
   });
 
+  testWidgets('الواجهة بالإنجليزي — مفيش أي نص عربي ظاهر', (tester) async {
+    tester.view.physicalSize = const Size(412, 1180);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    I18n.setFromCode('en');
+
+    final arabic = RegExp(r'[\u0600-\u06FF]');
+    void assertNoArabic(String screen) {
+      final texts = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .where((t) => t.isNotEmpty && arabic.hasMatch(t))
+          .toList();
+      expect(texts, isEmpty, reason: '$screen فيها نص عربي في الوضع الإنجليزي: $texts');
+    }
+
+    await tester.pumpWidget(_wrap(
+      ActivationScreen(
+        settings: AppSettings(
+          installId: 'golden-device',
+          serverUrl: 'https://example.test',
+          tenantSlug: '',
+          deviceName: 'Main counter',
+        ),
+        reason: null,
+        onActivate: ({
+          required String licenseKey,
+          required String deviceName,
+          required String serverUrl,
+          required String tenantSlug,
+          required bool ownerLicense,
+        }) async =>
+            throw UnimplementedError(),
+      ),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    assertNoArabic('شاشة التفعيل');
+
+    await tester.pumpWidget(_wrap(
+      TelegramLinkScreen(
+        role: 'owner',
+        repository: _GoldenSettingsRepo(settings: const {
+          'notify_channel': 'internal',
+          'notify_telegram_chat_id': '',
+        }),
+      ),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pumpAndSettle();
+    assertNoArabic('شاشة ربط تليجرام');
+
+    I18n.setFromCode('ar');
+  });
+
   testWidgets('سجل التدقيق — فاتح', (tester) async {
     tester.view.physicalSize = const Size(412, 720);
     tester.view.devicePixelRatio = 1.0;

@@ -90,7 +90,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
   Future<void> _downloadTemplate() async {
     final text = ImportService.template();
     final dir = Directory.systemTemp;
-    final file = File(p.join(dir.path, 'قالب_استيراد_الأصناف.csv'));
+    final file = File(p.join(dir.path, tr('قالب_استيراد_الأصناف.csv')));
     await file.writeAsString(text);
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr('قالب استيراد الأصناف')));
   }
@@ -106,7 +106,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
     for (final e in result.errors) {
       b.writeln(e);
     }
-    final file = File(p.join(Directory.systemTemp.path, 'تقرير_أخطاء_الاستيراد.txt'));
+    final file = File(p.join(Directory.systemTemp.path, tr('تقرير_أخطاء_الاستيراد.txt')));
     await file.writeAsString(b.toString());
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr('تقرير أخطاء الاستيراد')));
   }

@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/api_client.dart';
+
 import 'package:pharmacy_native/data/pricing_math.dart';
+
+// عنوان السيرفر: --dart-define=SERVER_URL=... (وPHARM_BASE لسه شغالة للتوافق)
+const _base = String.fromEnvironment('SERVER_URL', defaultValue: String.fromEnvironment('PHARM_BASE'));
 
 void main() {
   test('مثال السيرفر الحقيقي: 2 جاست ريج × 32، خصم 5.10 → 59.00', () async {
     final api = ApiClient(
-      baseUrl: 'https://pharmacy-system.medicalstore-pharmacy.workers.dev',
+      baseUrl: _base,
       tenantSlug: 'test-pharmacy',
       deviceId: 'test-desk-1',
     );

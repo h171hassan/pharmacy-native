@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import '../app/i18n.dart';
 
 /// صيدلية واحدة زي ما بترجع من دليل الصيدليات العام (slug + name بس).
 class PharmacyOption {
@@ -60,26 +61,27 @@ class PharmacyDirectory {
           .get(uri, headers: const {'accept': 'application/json'})
           .timeout(const Duration(seconds: 20));
     } catch (_) {
-      return const PharmacySearchResult(error: 'تعذر الاتصال بالخادم. حاول تاني.');
+      return PharmacySearchResult(error: tr('تعذر الاتصال بالخادم. حاول تاني.'));
     }
 
     if (res.statusCode == 429) {
-      return const PharmacySearchResult(
+      return PharmacySearchResult(
         rateLimited: true,
-        error: 'بحثت كتير بسرعة. استنى لحظة وحاول تاني.',
+        error: tr('بحثت كتير بسرعة. استنى لحظة وحاول تاني.'),
       );
     }
     if (res.statusCode == 401) {
       // مشكلة صلاحيات/مسار — مش «مفيش نتايج».
-      return const PharmacySearchResult(
-        error: 'السيرفر رفض الطلب (401). حدّث التطبيق أو كلّم الدعم.',
+      return PharmacySearchResult(
+        error: tr('السيرفر رفض الطلب (401). حدّث التطبيق أو كلّم الدعم.'),
       );
     }
     if (res.statusCode >= 500) {
-      return const PharmacySearchResult(error: 'السيرفر مش متاح دلوقتي. حاول تاني بعد شوية.');
+      return PharmacySearchResult(error: tr('السيرفر مش متاح دلوقتي. حاول تاني بعد شوية.'));
     }
     if (res.statusCode != 200) {
-      return PharmacySearchResult(error: 'تعذر تحميل قائمة الصيدليات (${res.statusCode}).');
+      return PharmacySearchResult(
+          error: trf('تعذر تحميل قائمة الصيدليات ({code}).', {'code': res.statusCode}));
     }
 
     try {
@@ -87,7 +89,7 @@ class PharmacyDirectory {
       if (decoded is Map && decoded['need_more'] == true) {
         return PharmacySearchResult(
           needMore: true,
-          error: (decoded['message'] ?? 'اكتب ٣ حروف على الأقل').toString(),
+          error: (decoded['message'] ?? tr('اكتب ٣ حروف على الأقل')).toString(),
         );
       }
       // السيرفر بيرجّع {"ok":true,"results":[{slug,name}],"count":N}
@@ -102,7 +104,7 @@ class PharmacyDirectory {
           .toList();
       return PharmacySearchResult(items: list);
     } catch (_) {
-      return const PharmacySearchResult(error: 'رد غير متوقع من الخادم.');
+      return PharmacySearchResult(error: tr('رد غير متوقع من الخادم.'));
     }
   }
 

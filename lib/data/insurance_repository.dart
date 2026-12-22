@@ -7,6 +7,7 @@ import 'insurance_models.dart';
 import 'local_db.dart';
 
 import 'auto_sync.dart';
+import '../app/i18n.dart';
 
 /// مستودع التأمين والمزمنة والمراقبة — سحب من السيرفر + أوامر أوفلاين-فرست.
 class InsuranceRepository {
@@ -20,7 +21,7 @@ class InsuranceRepository {
   /// سحب الشركات والمطالبات والمزمنة وسجل المراقبة.
   Future<String?> pullAll() async {
     final db = await _db;
-    if (db == null || api == null) return 'المستودع مش جاهز';
+    if (db == null || api == null) return tr('المستودع مش جاهز');
     try {
       // شركات التأمين بتيجي من bootstrap (مسار /api/insurance مش موجود).
       final boot = await api!.bootstrap();
@@ -181,9 +182,9 @@ class InsuranceRepository {
     String note = '',
   }) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
-    if (productId <= 0) throw StateError('اختار الصنف');
-    if (qtyStrips == 0) throw StateError('الكمية مطلوبة');
+    if (db == null) throw StateError(tr('قاعدة البيانات المحلية مش متاحة'));
+    if (productId <= 0) throw StateError(tr('اختار الصنف'));
+    if (qtyStrips == 0) throw StateError(tr('الكمية مطلوبة'));
     final now = DateTime.now().toIso8601String();
     return db.transaction((txn) async {
       final id = await txn.insert('controlled_log', {
@@ -224,9 +225,9 @@ class InsuranceRepository {
     double coveragePercent = 0,
   }) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات المحلية مش متاحة'));
     final clean = name.trim();
-    if (clean.isEmpty) throw StateError('اسم الشركة مطلوب');
+    if (clean.isEmpty) throw StateError(tr('اسم الشركة مطلوب'));
     return db.transaction((txn) async {
       final id = await txn.insert('insurance_companies', {
         'server_id': null,
@@ -264,10 +265,10 @@ class InsuranceRepository {
     String nextRefill = '',
   }) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
-    if (customerId <= 0) throw StateError('اختار العميل');
-    if (productId <= 0) throw StateError('اختار الصنف');
-    if (refillDays <= 0) throw StateError('عدد أيام التكرار لازم يكون أكبر من صفر');
+    if (db == null) throw StateError(tr('قاعدة البيانات المحلية مش متاحة'));
+    if (customerId <= 0) throw StateError(tr('اختار العميل'));
+    if (productId <= 0) throw StateError(tr('اختار الصنف'));
+    if (refillDays <= 0) throw StateError(tr('عدد أيام التكرار لازم يكون أكبر من صفر'));
     final next = nextRefill.trim().isEmpty
         ? _dateOnly(DateTime.now().add(Duration(days: refillDays)))
         : nextRefill.trim();

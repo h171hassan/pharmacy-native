@@ -1,3 +1,5 @@
+import '../app/i18n.dart';
+
 /// شركة تأمين.
 class InsuranceCompany {
   const InsuranceCompany({
@@ -62,11 +64,11 @@ class Claim {
   String get statusLabel {
     switch (status) {
       case 'pending':
-        return 'معلقة';
+        return tr('معلقة');
       case 'settled':
-        return 'تمت التسوية';
+        return tr('تمت التسوية');
       case 'rejected':
-        return 'مرفوضة';
+        return tr('مرفوضة');
       default:
         return status;
     }
@@ -193,13 +195,13 @@ class ControlledEntry {
   String get typeLabel {
     switch (type) {
       case 'dispense':
-        return 'صرف';
+        return tr('صرف');
       case 'receive':
-        return 'استلام';
+        return tr('استلام');
       case 'adjust':
-        return 'تسوية';
+        return tr('تسوية');
       case 'destroy':
-        return 'إتلاف';
+        return tr('إتلاف');
       default:
         return type;
     }

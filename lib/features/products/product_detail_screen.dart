@@ -152,16 +152,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ],
           ),
           const Divider(),
-          _row(tr('الباركود'), p.barcode.isEmpty ? 'لسه ما اتولّدش — بيتولّد من السيرفر' : p.barcode, mono: true),
-          if (p.activeIngredient.trim().isNotEmpty) _row('المادة الفعالة', p.activeIngredient),
+          _row(tr('الباركود'), p.barcode.isEmpty ? tr('لسه ما اتولّدش — بيتولّد من السيرفر') : p.barcode, mono: true),
+          if (p.activeIngredient.trim().isNotEmpty) _row(tr('المادة الفعالة'), p.activeIngredient),
           _row(tr('الشركة'), p.company.isEmpty ? '—' : p.company),
           _row(tr('سعر العلبة'), p.boxPrice > 0
-              ? '${p.boxPrice.toStringAsFixed(2)} ج.م${p.unitsPerBox > 1 ? ' (${p.unitsPerBox} شريط)' : ''}'
+              ? trf('{price} ج.م{extra}', {
+                  'price': p.boxPrice.toStringAsFixed(2),
+                  'extra': p.unitsPerBox > 1
+                      ? trf(' ({count} شريط)', {'count': p.unitsPerBox})
+                      : '',
+                })
               : '—'),
-          _row(tr('سعر الشريط'), p.stripPrice > 0 ? '${p.stripPrice.toStringAsFixed(2)} ج.م' : '—'),
+          _row(tr('سعر الشريط'),
+              p.stripPrice > 0
+                  ? trf('{price} ج.م', {'price': p.stripPrice.toStringAsFixed(2)})
+                  : '—'),
           if (p.canSellUnit)
-            _row('سعر ${p.unitKindLabel}',
-                '${p.singleUnitPrice.toStringAsFixed(2)} ج.م${p.unitsPerStrip > 0 ? ' (${p.unitsPerStrip} ${p.unitKindLabel}/شريط)' : ''}'),
+            _row(
+                trf('سعر {unit}', {'unit': p.unitKindLabel}),
+                trf('{price} ج.م{extra}', {
+                  'price': p.singleUnitPrice.toStringAsFixed(2),
+                  'extra': p.unitsPerStrip > 0
+                      ? trf(' ({count} {unit}/شريط)',
+                          {'count': p.unitsPerStrip, 'unit': p.unitKindLabel})
+                      : '',
+                })),
           if (p.unitKind.isNotEmpty) _row(tr('نوع الوحدة'), p.unitKindLabel),
           _row(tr('شريط في العلبة'), '${p.unitsPerBox}'),
         ],
@@ -264,7 +279,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 Text(b.batchNo.isEmpty ? tr('بدون رقم') : b.batchNo,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                 Text(
-                  '${b.expiryDate.isEmpty ? 'بدون صلاحية' : b.expiryDate} · ${b.qtyStrips} شريط · ${b.costStrip.toStringAsFixed(2)} ج.م',
+                  trf('{expiry} · {qty} شريط · {cost} ج.م', {
+                    'expiry': b.expiryDate.isEmpty ? tr('بدون صلاحية') : b.expiryDate,
+                    'qty': b.qtyStrips,
+                    'cost': b.costStrip.toStringAsFixed(2),
+                  }),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                 ),
               ],
@@ -286,7 +305,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: Text(tr('حذف التشغيلة')),
-                    content: Text('حذف التشغيلة ${b.batchNo} من الجهاز؟ العملية هتتم مزامنتها مع السيرفر.'),
+                    content: Text(trf('حذف التشغيلة {batch} من الجهاز؟ العملية هتتم مزامنتها مع السيرفر.',
+                        {'batch': b.batchNo})),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
                       FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حذف'))),
@@ -314,10 +334,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final base = _product?.stripPrice ?? 0;
     if (base <= 0 || other.stripPrice <= 0) return '';
     final diff = other.stripPrice - base;
-    if (diff.abs() < 0.01) return 'نفس السعر';
+    if (diff.abs() < 0.01) return tr('نفس السعر');
     return diff < 0
-        ? 'أرخص ${diff.abs().toStringAsFixed(2)}'
-        : 'أغلى ${diff.toStringAsFixed(2)}';
+        ? trf('أرخص {amount}', {'amount': diff.abs().toStringAsFixed(2)})
+        : trf('أغلى {amount}', {'amount': diff.toStringAsFixed(2)});
   }
 
   String _qty(double v) {
@@ -360,14 +380,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('${row.product.stripPrice.toStringAsFixed(2)} ج.م',
+                  Text(trf('{amount} ج.م', {'amount': row.product.stripPrice.toStringAsFixed(2)}),
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                   Text(_priceDiff(row.product), style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context))),
                 ],
               ),
               const SizedBox(width: 8),
               InfoPill(
-                text: row.sellable > 0 ? 'متاح ${_qty(row.sellable)}' : tr('غير متوفر'),
+                text: row.sellable > 0
+                    ? trf('متاح {qty}', {'qty': _qty(row.sellable)})
+                    : tr('غير متوفر'),
                 color: row.sellable > 0 ? PharmColors.primary : PharmColors.danger,
               ),
             ],

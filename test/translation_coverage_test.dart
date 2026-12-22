@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/app/i18n.dart';
+import 'package:pharmacy_native/app/strings_en.dart';
 
 /// مفاتيح القاموس الإنجليزي (بنقراها من المصدر عشان نفحص التغطية كلها).
 Set<String> _dictionaryKeys() {
@@ -37,8 +38,9 @@ void main() {
         }
       }
 
-      // 2) نصوص عربية ظاهرة من غير أي لف (Text('...') أو labelText: '...')
-      for (final match in RegExp(r"(?:Text\(|labelText:|hintText:|tooltip:)\s*'((?:[^'\\]|\\.)*)'")
+      // 2) نصوص عربية ظاهرة من غير أي لف (Text/FieldLabel/labelText/hintText/tooltip)
+      for (final match in RegExp(
+              r"(?:Text\(|FieldLabel\(|labelText:|hintText:|tooltip:)\s*'((?:[^'\\]|\\.)*)'")
           .allMatches(source)) {
         final text = match.group(1)!;
         if (!_hasArabic(text)) continue;
@@ -54,10 +56,48 @@ void main() {
     // ١) صفر نصوص عربية من غير ترجمة إنجليزي — أي واحد جديد بيفشل الاختبار.
     expect(missing, isEmpty, reason: 'نصوص عربية من غير ترجمة إنجليزي:\n${missing.take(20).join('\n')}');
 
-    // ٢) النصوص اللي لسه مش ملفوفة: رقم ثابت بيتناقص كل جولة، وأي زيادة تفشل.
-    const unwrappedBudget = 90;
-    expect(unwrapped.length, lessThanOrEqualTo(unwrappedBudget),
-        reason: 'زاد عدد النصوص غير الملفوفة عن الحد المسموح ($unwrappedBudget):\n${unwrapped.take(20).join('\n')}');
+    // ٢) صفر نصوص عربية من غير لف — أي نص عربي جديد لازم يتلف بـtr/trf.
+    expect(unwrapped, isEmpty,
+        reason: 'نصوص عربية في الواجهة مش ملفوفة بـtr/trf:\n${unwrapped.take(20).join('\n')}');
+  });
+
+  test('كل نص عربي في lib ملفوف بـtr/trf (ما عدا الإيصال المطبوع وبيانات التنسيق)', () {
+    // الإيصال المطبوع للعميل بيفضل عربي، وأسماء الشهور/الأرقام في i18n بيانات تنسيق.
+    const skipped = {'lib/app/strings_en.dart', 'lib/data/receipt.dart', 'lib/app/i18n.dart'};
+    final leaks = <String>[];
+
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      if (skipped.contains(entity.path)) continue;
+      final source = entity.readAsStringSync();
+      for (final match in RegExp(r"'((?:[^'\\\n]|\\.)*)'").allMatches(source)) {
+        final text = match.group(1)!;
+        if (!_hasArabic(text)) continue;
+        final before = source.substring(0, match.start);
+        final lineStart = before.lastIndexOf('\n') + 1;
+        final linePrefix = source.substring(lineStart, match.start);
+        if (linePrefix.trimLeft().startsWith('//')) continue;
+        if (linePrefix.contains('nameAr:')) continue;
+        final lineEnd = source.indexOf('\n', match.end);
+        final fullLine = source.substring(
+            lineStart, lineEnd < 0 ? source.length : lineEnd);
+        if (fullLine.contains('i18n-ignore')) continue;
+        final tail = before.trimRight();
+        if (tail.endsWith('tr(') || tail.endsWith('trf(') || tail.endsWith('t(')) continue;
+        leaks.add('${entity.path}:${before.split('\n').length} → $text');
+      }
+    }
+
+    expect(leaks, isEmpty,
+        reason: 'نصوص عربية من غير tr/trf:\n${leaks.take(20).join('\n')}');
+  });
+
+  test('مفيش قيمة إنجليزي فيها حروف عربي (نص منسوخ زي ما هو)', () {
+    final bad = kEnglishStrings.entries
+        .where((e) => RegExp(r'[\u0600-\u06FF]').hasMatch(e.value))
+        .map((e) => '${e.key} → ${e.value}')
+        .toList();
+    expect(bad, isEmpty, reason: 'ترجمات فيها عربي:\n${bad.take(20).join('\n')}');
   });
 
   test('trf بيستبدل المتغيرات في العربي والإنجليزي', () {

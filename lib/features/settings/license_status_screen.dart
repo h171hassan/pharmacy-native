@@ -20,7 +20,10 @@ class LicenseStatusScreen extends StatelessWidget {
       (tr('الخطة'), license?.planLabel ?? '—'),
       (tr('حالة الترخيص'), license?.statusLabel ?? '—'),
       (tr('ينتهي في'), license?.expiresAt ?? '—'),
-      (tr('الجهاز'), license?.activations == null ? '—' : '${license!.activations} تفعيل'),
+      (tr('الجهاز'),
+          license?.activations == null
+              ? '—'
+              : trf('{count} تفعيل', {'count': license!.activations})),
       (tr('المستخدم'), '${user.name} (${user.email})'),
       (tr('الدور'), user.role),
       (tr('الفرع'), user.branchList.where((b) => b.id == user.branchId).map((b) => b.name).join().isEmpty

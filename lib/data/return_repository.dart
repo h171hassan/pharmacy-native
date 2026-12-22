@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'api_client.dart';
 import 'local_db.dart';
 import 'return_math.dart';
+import '../app/i18n.dart';
 
 
 /// فاتورة في القائمة.
@@ -27,13 +28,13 @@ class InvoiceRow {
   String get statusLabel {
     switch (status) {
       case 'completed':
-        return 'مكتملة';
+        return tr('مكتملة');
       case 'held':
-        return 'معلّقة';
+        return tr('معلّقة');
       case 'cancelled':
-        return 'ملغاة';
+        return tr('ملغاة');
       case 'returned':
-        return 'مرتجعة';
+        return tr('مرتجعة');
       default:
         return status;
     }
@@ -137,9 +138,9 @@ class ReturnRepository {
     String userName = '',
   }) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     if (invoice.serverId == null) {
-      throw StateError('الفاتورة لسه ما اتزامنتش مع السيرفر — المرتجع هيتاح بعد المزامنة');
+      throw StateError(tr('الفاتورة لسه ما اتزامنتش مع السيرفر — المرتجع هيتاح بعد المزامنة'));
     }
 
     // معرّفات سطور الفاتورة على السيرفر — بتتحل قبل الترانزاكشن

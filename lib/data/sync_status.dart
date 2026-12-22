@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'local_db.dart';
 import 'net_status.dart';
+import '../app/i18n.dart';
 
 /// ملخص حالة المزامنة اللي بيظهر في الشاشة الرئيسية.
 ///
@@ -59,7 +60,7 @@ class SyncStatus extends ChangeNotifier {
     if (at == null) return '';
     final h = at.hour % 12 == 0 ? 12 : at.hour % 12;
     final m = at.minute.toString().padLeft(2, '0');
-    final suffix = at.hour < 12 ? 'ص' : 'م';
+    final suffix = at.hour < 12 ? tr('ص') : tr('م');
     return '$h:$m $suffix';
   }
 }

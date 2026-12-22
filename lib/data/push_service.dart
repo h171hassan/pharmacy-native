@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:local_notifier/local_notifier.dart';
 
 import 'api_client.dart';
+import '../app/i18n.dart';
 
 /// تنبيه جاي من السيرفر: نوعه ومعرّف الكيان اللي بيتكلم عنه.
 ///
@@ -97,7 +98,7 @@ class PushService {
 
   /// قناة الإشعارات على أندرويد — نفس الاسم اللي في المانيفست.
   static const channelId = 'pharmacy_push';
-  static const channelName = 'تنبيهات الصيدلية';
+  static String get channelName => tr('تنبيهات الصيدلية');
 
   /// endpoint التنبيهات المعلّقة (ويندوز بيسأله كل ٥ دقايق لأن FCM مش بيوصل ويندوز).
   static const pendingPath = '/api/push/pending';
@@ -205,10 +206,10 @@ class PushService {
     // القناة بتتعمل بدري، لأن FCM بيستخدمها من غير ما يمر على الكود ده.
     try {
       final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      await android?.createNotificationChannel(const AndroidNotificationChannel(
+      await android?.createNotificationChannel(AndroidNotificationChannel(
         channelId,
         channelName,
-        description: 'نواقص، صلاحية، تحويلات، وفروق عهدة',
+        description: tr('نواقص، صلاحية، تحويلات، وفروق عهدة'),
         importance: Importance.high,
       ));
     } catch (_) {}
@@ -237,7 +238,7 @@ class PushService {
     final fromData = (message.data['title'] ?? '').toString().trim();
     if (fromData.isNotEmpty) return fromData;
     final fromNotification = (message.notification?.title ?? '').toString().trim();
-    return fromNotification.isEmpty ? 'نظام الصيدلية' : fromNotification;
+    return fromNotification.isEmpty ? tr('نظام الصيدلية') : fromNotification;
   }
 
   /// نص الإشعار بنفس المنطق.
@@ -255,10 +256,10 @@ class PushService {
       await plugin.initialize(settings: const InitializationSettings(android: android));
       final target = PushTarget.fromData(message.data) ??
           PushTarget.parse(message.notification?.body);
-      const details = AndroidNotificationDetails(
+      final details = AndroidNotificationDetails(
         channelId,
         channelName,
-        channelDescription: 'نواقص، صلاحية، تحويلات، وفروق عهدة',
+        channelDescription: tr('نواقص، صلاحية، تحويلات، وفروق عهدة'),
         importance: Importance.high,
         priority: Priority.high,
       );
@@ -266,7 +267,7 @@ class PushService {
         id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
         title: titleOf(message),
         body: bodyOf(message),
-        notificationDetails: const NotificationDetails(android: details),
+        notificationDetails: NotificationDetails(android: details),
         payload: target?.toString() ?? '',
       );
     } catch (_) {
@@ -286,10 +287,10 @@ class PushService {
     }
     try {
       await _initLocalNotifications();
-      const details = AndroidNotificationDetails(
+      final details = AndroidNotificationDetails(
         channelId,
         channelName,
-        channelDescription: 'نواقص، صلاحية، تحويلات، وفروق عهدة',
+        channelDescription: tr('نواقص، صلاحية، تحويلات، وفروق عهدة'),
         importance: Importance.high,
         priority: Priority.high,
       );
@@ -297,7 +298,7 @@ class PushService {
         id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(android: details),
+        notificationDetails: NotificationDetails(android: details),
         payload: payload,
       );
     } catch (_) {}
@@ -323,7 +324,7 @@ class PushService {
 
   Future<void> _startWindowsReady() async {
     if (_windowsReady) return;
-    await LocalNotifier.instance.setup(appName: 'نظام الصيدلية');
+    await LocalNotifier.instance.setup(appName: tr('نظام الصيدلية'));
     _windowsReady = true;
   }
 
@@ -358,7 +359,7 @@ class PushService {
       if (_seen.length > 200) _seen.removeAll(_seen.take(_seen.length - 200).toList());
       for (final target in fresh) {
         await showWindowsToast(
-          title: target.title.isEmpty ? 'نظام الصيدلية' : target.title,
+          title: target.title.isEmpty ? tr('نظام الصيدلية') : target.title,
           body: target.body,
           payload: target.toString(),
         );

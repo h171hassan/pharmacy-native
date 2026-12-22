@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import '../app/i18n.dart';
 
 /// طباعة على ويندوز: قائمة الطابعات المثبتة، وإرسال بيانات ESC/POS خام
 /// للطابعة عبر spooler (نفس طريقة برامج الكاشير على ويندوز).
@@ -22,7 +23,8 @@ class WindowsPrinter {
       "Get-Printer | Select-Object -ExpandProperty Name",
     ]);
     if (result.exitCode != 0) {
-      throw StateError('مش قادر أقرأ طابعات ويندوز: ${_short(result.stderr)}');
+      throw StateError(
+          trf('مش قادر أقرأ طابعات ويندوز: {error}', {'error': _short(result.stderr)}));
     }
     return (result.stdout as String)
         .split(RegExp(r'\r?\n'))
@@ -34,21 +36,21 @@ class WindowsPrinter {
   /// بيبعت بايتات ESC/POS خام للطابعة.
   static Future<void> printRaw(String printerName, List<int> bytes) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('الطباعة الخام على ويندوز بس');
+      throw UnsupportedError(tr('الطباعة الخام على ويندوز بس'));
     }
     if (printerName.trim().isEmpty) {
-      throw StateError('اسم طابعة ويندوز مطلوب');
+      throw StateError(tr('اسم طابعة ويندوز مطلوب'));
     }
     final file = await _writeTemp(bytes);
     try {
       final script = buildRawScript(printerName: printerName, filePath: file.path, docName: _docName);
       final result = await Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
       if (result.exitCode != 0) {
-        throw StateError('الطباعة فشلت: ${_short(result.stderr)}');
+        throw StateError(trf('الطباعة فشلت: {error}', {'error': _short(result.stderr)}));
       }
       final out = (result.stdout as String).trim();
       if (out.contains('FAILED')) {
-        throw StateError('الطابعة رفضت الطباعة ($printerName)');
+        throw StateError(trf('الطابعة رفضت الطباعة ({printer})', {'printer': printerName}));
       }
     } finally {
       try {
@@ -60,14 +62,14 @@ class WindowsPrinter {
   /// طباعة نص عادي على أي طابعة ويندوز (ورق A4/إيصال عادي) عبر الدرايفر.
   static Future<void> printText(String printerName, String text) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('الطباعة على ويندوز بس');
+      throw UnsupportedError(tr('الطباعة على ويندوز بس'));
     }
     final file = await _writeTemp(utf8.encode(text), suffix: '.txt');
     try {
       final script = buildTextScript(printerName: printerName, filePath: file.path);
       final result = await Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
       if (result.exitCode != 0) {
-        throw StateError('الطباعة فشلت: ${_short(result.stderr)}');
+        throw StateError(trf('الطباعة فشلت: {error}', {'error': _short(result.stderr)}));
       }
     } finally {
       try {
@@ -86,7 +88,7 @@ class WindowsPrinter {
 
   static String _short(Object? value) {
     final text = (value ?? '').toString().trim();
-    return text.isEmpty ? 'خطأ غير معروف' : text.split('\n').first;
+    return text.isEmpty ? tr('خطأ غير معروف') : text.split('\n').first;
   }
 
   /// سكربت PowerShell لإرسال ملف بايتات خام للطابعة (دالة خالصة للاختبار).

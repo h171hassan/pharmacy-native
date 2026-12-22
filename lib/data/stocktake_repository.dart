@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'api_client.dart';
 import 'auto_sync.dart';
 import 'local_db.dart';
+import '../app/i18n.dart';
 
 double _num(dynamic v) {
   if (v == null) return 0;
@@ -79,7 +80,7 @@ class StocktakeRepository {
 
   Future<Database> _database() async {
     final existing = db ?? await LocalDb.instance();
-    if (existing == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    if (existing == null) throw StateError(tr('قاعدة البيانات المحلية مش متاحة'));
     db = existing;
     return existing;
   }
@@ -96,7 +97,7 @@ class StocktakeRepository {
     // بدء الجلسة بيلف على كل التشغيلات، فبيدّي وقت أطول من الطلبات العادية.
     final res = await api.raw('POST', '/api/stocktake/start', body: const {}, timeout: const Duration(seconds: 90));
     final id = _num(res['id']).toInt();
-    if (id == 0) throw StateError('السيرفر مرجّعش رقم جلسة الجرد');
+    if (id == 0) throw StateError(tr('السيرفر مرجّعش رقم جلسة الجرد'));
     return id;
   }
 

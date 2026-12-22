@@ -9,6 +9,7 @@ import 'product_models.dart';
 import 'stock_math.dart';
 
 import 'auto_sync.dart';
+import '../app/i18n.dart';
 
 /// سطر مخزون لصنف في فرع.
 class StockLine {
@@ -80,15 +81,15 @@ class Transfer {
   String get statusLabel {
     switch (status) {
       case 'pending':
-        return 'بانتظار الموافقة';
+        return tr('بانتظار الموافقة');
       case 'approved':
-        return 'تمت الموافقة — جاهز للشحن';
+        return tr('تمت الموافقة — جاهز للشحن');
       case 'in_transit':
-        return 'في الطريق';
+        return tr('في الطريق');
       case 'rejected':
-        return 'مرفوض';
+        return tr('مرفوض');
       case 'received':
-        return 'تم الاستلام';
+        return tr('تم الاستلام');
       default:
         return status;
     }
@@ -157,7 +158,7 @@ class InventoryRepository {
     final db = await _db;
     if (db == null) return -1;
     if (fromBranchId == toBranchId) {
-      throw StateError('الفرع المصدر والهدف لازم يكونوا مختلفين');
+      throw StateError(tr('الفرع المصدر والهدف لازم يكونوا مختلفين'));
     }
     return db.transaction((txn) async {
       final id = await txn.insert('transfers', {
@@ -213,7 +214,7 @@ class InventoryRepository {
     if (db == null) return;
     await db.transaction((txn) async {
       final rows = await txn.query('transfers', where: 'id = ?', whereArgs: [transferId], limit: 1);
-      if (rows.isEmpty) throw StateError('التحويل مش موجود');
+      if (rows.isEmpty) throw StateError(tr('التحويل مش موجود'));
       final from = (rows.first['from_branch_id'] as num).toInt();
       final to = (rows.first['to_branch_id'] as num).toInt();
       final items = await txn.query('transfer_items', where: 'transfer_id = ?', whereArgs: [transferId]);
@@ -227,7 +228,8 @@ class InventoryRepository {
         final batches = batchRows.map(Batch.fromDb).toList();
         final allocation = StockMath.allocate(batches.map((b) => b.toLike()), qty);
         if (!allocation.fulfilled) {
-          throw StateError('${item['product_name']}: المتوفر في الفرع المصدر مش كفاية');
+          throw StateError(trf('{name}: المتوفر في الفرع المصدر مش كفاية',
+              {'name': item['product_name']}));
         }
         for (final alloc in allocation.allocations) {
           final batch = batches.firstWhere((b) => b.id == alloc.batch.id);
@@ -306,7 +308,7 @@ class InventoryRepository {
         // السيرفر بيرفض الرفض من غير سبب (400)، فبنبعت السبب دايمًا.
         'payload': jsonEncode({
           'transfer_id': serverId,
-          'reason': reason.trim().isEmpty ? 'مرفوض من الفرع' : reason.trim(),
+          'reason': reason.trim().isEmpty ? tr('مرفوض من الفرع') : reason.trim(),
         }),
         'status': 'pending',
         'attempts': 0,

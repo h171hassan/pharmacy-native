@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'pharmacy_directory.dart';
+import '../app/i18n.dart';
 
 enum PharmacySearchStatus { idle, needMore, loading, results, empty, rateLimited, error }
 
@@ -57,7 +58,7 @@ class PharmacySearchController {
       _lastQuery = query;
       emit(PharmacySearchState(
         status: PharmacySearchStatus.needMore,
-        message: 'اكتب حرف واحد على الأقل',
+        message: tr('اكتب حرف واحد على الأقل'),
         query: query,
       ));
       return;
@@ -79,7 +80,7 @@ class PharmacySearchController {
     if (result.needMore) {
       emit(PharmacySearchState(
         status: PharmacySearchStatus.needMore,
-        message: result.error ?? 'اكتب ٣ حروف على الأقل',
+        message: result.error ?? tr('اكتب ٣ حروف على الأقل'),
         query: query,
       ));
       return;
@@ -87,7 +88,7 @@ class PharmacySearchController {
     if (result.rateLimited) {
       emit(PharmacySearchState(
         status: PharmacySearchStatus.rateLimited,
-        message: 'استنى شوية وجرب تاني — البحث اتبعت كتير في وقت قصير.',
+        message: tr('استنى شوية وجرب تاني — البحث اتبعت كتير في وقت قصير.'),
         query: query,
       ));
       return;
@@ -99,7 +100,7 @@ class PharmacySearchController {
     if (result.items.isEmpty) {
       emit(PharmacySearchState(
         status: PharmacySearchStatus.empty,
-        message: 'مفيش صيدلية بالاسم ده. جرّب اسم تاني أو أدخل الكود يدويًا.',
+        message: tr('مفيش صيدلية بالاسم ده. جرّب اسم تاني أو أدخل الكود يدويًا.'),
         query: query,
       ));
       return;

@@ -1,3 +1,5 @@
+import '../app/i18n.dart';
+
 /// حساب النواقص واقتراح الشراء — دوال خالصة قابلة للاختبار.
 class ShortageInput {
   ShortageInput({
@@ -58,8 +60,10 @@ class InventoryMath {
   /// تنفيذ تحويل على الأرصدة: (فرع المصدر، فرع الهدف، الكمية).
   /// بيرجع خطأ لو المصدر مالوش رصيد كفاية.
   static String? validateTransfer({required int available, required int qty}) {
-    if (qty <= 0) return 'الكمية لازم تكون أكبر من صفر';
-    if (qty > available) return 'المتوفر في الفرع المصدر $available شريط بس';
+    if (qty <= 0) return tr('الكمية لازم تكون أكبر من صفر');
+    if (qty > available) {
+      return trf('المتوفر في الفرع المصدر {count} شريط بس', {'count': available});
+    }
     return null;
   }
 }

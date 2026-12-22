@@ -1,3 +1,5 @@
+import '../app/i18n.dart';
+
 /// حالة الترخيص زي ما السيرفر بيرجعها في /api/license/status و /api/license/activate.
 class LicenseStatus {
   const LicenseStatus({
@@ -74,53 +76,53 @@ class LicenseStatus {
   String get gateReason {
     if (message.isNotEmpty) return message;
     if (deviceActivationRequired || deviceActivated == false) {
-      return 'الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.';
+      return tr('الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.');
     }
     if (expired || trialEnded) {
       return trialEnded
-          ? 'انتهت الفترة التجريبية. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.'
-          : 'انتهى الاشتراك. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.';
+          ? tr('انتهت الفترة التجريبية. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.')
+          : tr('انتهى الاشتراك. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.');
     }
-    if (effectiveStatus == 'disabled') return 'السيستم معطّل. كلّم مالك البرنامج.';
-    if (effectiveStatus == 'deleted') return 'الصيدلية دي اتحذفت من السيستم.';
-    if (effectiveStatus == 'revoked') return 'الترخيص ده ملغي.';
-    return 'أدخل مفتاح الترخيص عشان تفعّل السيستم على الجهاز ده.';
+    if (effectiveStatus == 'disabled') return tr('السيستم معطّل. كلّم مالك البرنامج.');
+    if (effectiveStatus == 'deleted') return tr('الصيدلية دي اتحذفت من السيستم.');
+    if (effectiveStatus == 'revoked') return tr('الترخيص ده ملغي.');
+    return tr('أدخل مفتاح الترخيص عشان تفعّل السيستم على الجهاز ده.');
   }
 
   String get planLabel {
     switch (plan) {
       case 'owner':
-        return 'مالك';
+        return tr('مالك');
       case 'lifetime':
-        return 'مدى الحياة';
+        return tr('مدى الحياة');
       case 'trial':
-        return 'تجريبي';
+        return tr('تجريبي');
       case 'monthly':
-        return 'شهري';
+        return tr('شهري');
       case 'yearly':
-        return 'سنوي';
+        return tr('سنوي');
       default:
         return plan.isEmpty ? '—' : plan;
     }
   }
 
   String get expiryLabel {
-    if (expiresAt.isEmpty) return 'دائم';
+    if (expiresAt.isEmpty) return tr('دائم');
     if (daysLeft != null) {
-      if (daysLeft! < 0) return 'منتهي من ${-daysLeft!} يوم';
-      return '$expiresAt (باقي ${daysLeft!} يوم)';
+      if (daysLeft! < 0) return trf('منتهي من {days} يوم', {'days': -daysLeft!});
+      return trf('{date} (باقي {days} يوم)', {'date': expiresAt, 'days': daysLeft!});
     }
     return expiresAt;
   }
 
   String get statusLabel {
     if (!valid) {
-      if (expired) return 'منتهي';
-      if (deviceActivationRequired) return 'محتاج تفعيل الجهاز';
-      return 'غير مفعّل';
+      if (expired) return tr('منتهي');
+      if (deviceActivationRequired) return tr('محتاج تفعيل الجهاز');
+      return tr('غير مفعّل');
     }
-    if (grandfather) return 'مفعّل — مالك';
-    return 'مفعّل';
+    if (grandfather) return tr('مفعّل — مالك');
+    return tr('مفعّل');
   }
 
   static bool _b(Object? v) => v == true || v == 1 || v == '1' || v == 'true';
@@ -190,24 +192,24 @@ class SessionUser {
   }
 
   String get roleLabel {
-    if (isSuper) return 'مالك عام';
+    if (isSuper) return tr('مالك عام');
     switch (role) {
       case 'cashier':
-        return 'كاشير';
+        return tr('كاشير');
       case 'pharmacist':
-        return 'صيدلي';
+        return tr('صيدلي');
       case 'manager':
-        return 'مدير';
+        return tr('مدير');
       case 'owner':
-        return 'مالك';
+        return tr('مالك');
       default:
-        return role.isEmpty ? 'مستخدم' : role;
+        return role.isEmpty ? tr('مستخدم') : role;
     }
   }
 
   String get initials {
     final n = name.trim();
-    if (n.isEmpty) return '؟';
+    if (n.isEmpty) return tr('؟');
     final parts = n.split(RegExp(r'\s+'));
     if (parts.length == 1) return parts.first.firstChar();
     return '${parts.first.firstChar()}${parts[1].firstChar()}';

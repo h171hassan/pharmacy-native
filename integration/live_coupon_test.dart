@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/pricing_math.dart';
 
+// عنوان السيرفر: --dart-define=SERVER_URL=... (وPHARM_BASE لسه شغالة للتوافق)
+const _base = String.fromEnvironment('SERVER_URL', defaultValue: String.fromEnvironment('PHARM_BASE'));
+
 double _num(Object? v) {
   if (v == null) return 0;
   if (v is num) return v.toDouble();
@@ -12,7 +15,7 @@ double _num(Object? v) {
 void main() {
   test('فاتورة بكود خصم + نقاط ولاء بتتقبل من السيرفر', timeout: const Timeout(Duration(minutes: 2)), () async {
     final api = ApiClient(
-      baseUrl: 'https://pharmacy-system.medicalstore-pharmacy.workers.dev',
+      baseUrl: _base,
       tenantSlug: 'test-pharmacy',
       deviceId: 'test-desk-1',
     );

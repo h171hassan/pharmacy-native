@@ -1,14 +1,18 @@
+import '../app/i18n.dart';
+
 /// قواعد الدخول بعد التفعيل:
 /// - الجهاز لازم يكون مفعّل على صيدلية معيّنة (slug محفوظ).
 /// - الحساب لازم يكون تابع لنفس الصيدلية.
 class LoginGuard {
-  static const String tenantMismatchMessage =
-      'الحساب ده مش تابع للصيدلية المفعّلة على الجهاز. اتأكد إنك بتدخل بحساب من نفس الصيدلية.';
+  static String get tenantMismatchMessage =>
+      tr('الحساب ده مش تابع للصيدلية المفعّلة على الجهاز. اتأكد إنك بتدخل بحساب من نفس الصيدلية.');
 
   /// رسالة الخطأ لما الدخول يرفض بـ401 والجهاز مفعّل على صيدلية.
   static String unauthorizedMessage(String activatedSlug) => activatedSlug.isEmpty
-      ? 'البريد أو كلمة المرور غير صحيحة'
-      : '$tenantMismatchMessage (الصيدلية المفعّلة: $activatedSlug). ولو الحساب من نفس الصيدلية يبقى كلمة المرور غير صحيحة.';
+      ? tr('البريد أو كلمة المرور غير صحيحة')
+      : trf(
+          '{message} (الصيدلية المفعّلة: {slug}). ولو الحساب من نفس الصيدلية يبقى كلمة المرور غير صحيحة.',
+          {'message': tenantMismatchMessage, 'slug': activatedSlug});
 
   /// هل الحساب اللي دخل تابع للصيدلية المفعّلة؟
   static bool matchesTenant(String? bootTenantSlug, String activatedSlug) {

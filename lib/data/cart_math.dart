@@ -1,4 +1,5 @@
 import 'stock_math.dart';
+import '../app/i18n.dart';
 
 /// وحدة البيع: علبة، شريط، أو وحدة مفردة (قرص/كبسولة/فيال/أمبول/زجاجة…).
 enum SellUnit { strip, box, unit }
@@ -59,9 +60,9 @@ class CartLine {
 
   /// الاسم العربي للوحدة المختارة.
   String get unitName => switch (unit) {
-        SellUnit.box => 'علبة',
-        SellUnit.strip => 'شريط',
-        SellUnit.unit => unitLabel.isEmpty ? 'وحدة' : unitLabel,
+        SellUnit.box => tr('علبة'),
+        SellUnit.strip => tr('شريط'),
+        SellUnit.unit => unitLabel.isEmpty ? tr('وحدة') : unitLabel,
       };
 
   /// سعر الوحدة بالشريط (اللي السيرفر بيخزنه في unit_price).
@@ -182,7 +183,10 @@ class CheckoutMath {
     final result = <String>[];
     for (final line in cart.lines) {
       final r = plan[line.productId];
-      if (r != null && !r.fulfilled) result.add('${line.name} (ناقص ${r.shortfall} شريط)');
+      if (r != null && !r.fulfilled) {
+        result.add(trf('{name} (ناقص {count} شريط)',
+            {'name': line.name, 'count': r.shortfall}));
+      }
     }
     return result;
   }

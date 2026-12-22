@@ -58,7 +58,11 @@ keyPassword=...
 ```
 
 ### الإعدادات
-- عنوان الخادم الافتراضي: `https://pharmacy-system.medicalstore-pharmacy.workers.dev` (قابل للتغيير من «إعدادات متقدمة»).
+- عنوان الخادم في مكان واحد بس: `lib/app/app_config.dart` (`AppConfig.baseUrl`).
+  لنقل السيرفر: `flutter build apk --release --dart-define=SERVER_URL=https://new-host.example`
+  (أو غيّر القيمة الافتراضية في نفس الملف). الأجهزة اللي محفوظ عليها العنوان القديم بتتحدّث
+  تلقائيًا عند التشغيل، وأي عنوان خاص بعميل بيتسيب زي ما هو. لسه فيه «إعدادات متقدمة» في شاشة التفعيل
+  لتغيير العنوان يدويًا على الجهاز.
 - مسار الصيدلية (`t=slug`) بيتحدد مرة واحدة وقت التفعيل وبيتخزن على الجهاز.
 - مفيش أي مفاتيح أو أسرار في الكود.
 
@@ -108,3 +112,16 @@ flutter build windows --release
 - شغّل `flutter test` (١٤٠+ اختبار، منهم اختبارات مسار قاعدة ويندوز وسكربت الطباعة الخام).
 - جرّب على الجهاز: تفعيل بمفتاح test-pharmacy، دخول، فتح وردية، بيعة، إيصال على الطابعة،
   إغلاق وردية، وتقرير.
+
+## اختبارات التكامل (لايف)
+كل سكربتات `integration/` بتاخد عنوان السيرفر من `--dart-define` (مفيش عنوان مكتوب في أي سكربت):
+
+```
+flutter test integration/live_api_test.dart \
+  --dart-define=SERVER_URL=https://your-host.example \
+  --dart-define=PHARM_TENANT=test-pharmacy \
+  --dart-define=PHARM_DEVICE=test-desk-1 \
+  --dart-define=PHARM_EMAIL=... --dart-define=PHARM_PASSWORD=...
+```
+
+`PHARM_BASE` لسه مقبولة كبديل قديم لنفس القيمة (لو حد عنده أوامر قديمة).

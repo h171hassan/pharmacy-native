@@ -1,9 +1,9 @@
+import '../app/app_config.dart';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'api_client.dart';
 import 'local_db.dart';
 import 'models.dart';
 
@@ -89,9 +89,13 @@ class AppSettings {
       final raw = p.getString(_kUser);
       if (raw != null) user = (jsonDecode(raw) as Map).cast<String, dynamic>();
     } catch (_) {}
+    // عنوان السيرفر في مكان واحد: لو المحفوظ عنوان قديم بنحدّثه للعنوان الحالي.
+    final savedUrl = p.getString(_kServerUrl) ?? '';
+    final serverUrl = AppConfig.migrate(savedUrl);
+    if (serverUrl != savedUrl) await p.setString(_kServerUrl, serverUrl);
     return AppSettings(
       installId: installId,
-      serverUrl: p.getString(_kServerUrl) ?? ApiClient.defaultBaseUrl,
+      serverUrl: serverUrl,
       tenantSlug: p.getString(_kTenant) ?? '',
       deviceName: p.getString(_kDeviceName) ?? '',
       sessionCookie: p.getString(_kSession),

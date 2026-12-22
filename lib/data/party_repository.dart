@@ -6,6 +6,7 @@ import 'local_db.dart';
 import 'party_models.dart';
 
 import 'auto_sync.dart';
+import '../app/i18n.dart';
 
 /// مستودع الموردين والعملاء — كل كتابة محلية + سطر في طابور المزامنة.
 class PartyRepository {
@@ -88,13 +89,13 @@ class PartyRepository {
   /// تحصيل من عميل: بيقلل الرصيد محليًا + سطر مزامنة.
   Future<double> payCustomer(int customerId, double amount) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     final error = CreditMath.validatePayment(amount);
     if (error != null) throw StateError(error);
 
     return db.transaction((txn) async {
       final rows = await txn.query('customers', where: 'id = ?', whereArgs: [customerId], limit: 1);
-      if (rows.isEmpty) throw StateError('العميل مش موجود');
+      if (rows.isEmpty) throw StateError(tr('العميل مش موجود'));
       final customer = Customer.fromDb(rows.first);
       final newBalance = CreditMath.balanceAfterPayment(customer.balance, amount);
       await txn.update('customers', {'balance': newBalance}, where: 'id = ?', whereArgs: [customerId]);
@@ -110,13 +111,13 @@ class PartyRepository {
   /// سداد لمورد.
   Future<double> paySupplier(int supplierId, double amount) async {
     final db = await _db;
-    if (db == null) throw StateError('قاعدة البيانات مش متاحة');
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     final error = CreditMath.validatePayment(amount);
     if (error != null) throw StateError(error);
 
     return db.transaction((txn) async {
       final rows = await txn.query('suppliers', where: 'id = ?', whereArgs: [supplierId], limit: 1);
-      if (rows.isEmpty) throw StateError('المورد مش موجود');
+      if (rows.isEmpty) throw StateError(tr('المورد مش موجود'));
       final supplier = Supplier.fromDb(rows.first);
       final newBalance = CreditMath.supplierAfterPayment(supplier.balance, amount);
       await txn.update('suppliers', {'balance': newBalance}, where: 'id = ?', whereArgs: [supplierId]);

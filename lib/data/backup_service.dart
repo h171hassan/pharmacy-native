@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import '../app/i18n.dart';
 
 /// نسخ احتياطي محلي لقاعدة البيانات: تصدير، استعادة، احتفاظ بآخر نسخ،
 /// ومعلومات آخر نسخة (وقت + حجم).
@@ -14,9 +15,13 @@ class BackupInfo {
   String get fileName => p.basename(path);
 
   String get sizeLabel {
-    if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب';
-    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} ك.ب';
-    return '$bytes بايت';
+    if (bytes >= 1024 * 1024) {
+      return trf('{size} م.ب', {'size': (bytes / (1024 * 1024)).toStringAsFixed(1)});
+    }
+    if (bytes >= 1024) {
+      return trf('{size} ك.ب', {'size': (bytes / 1024).toStringAsFixed(0)});
+    }
+    return trf('{size} بايت', {'size': bytes});
   }
 }
 
@@ -79,7 +84,7 @@ class BackupService {
   /// بيعمل نسخة جديدة ويرجّع معلوماتها.
   Future<BackupInfo> create() async {
     final source = File(databasePath);
-    if (!source.existsSync()) throw StateError('ملف قاعدة البيانات مش موجود');
+    if (!source.existsSync()) throw StateError(tr('ملف قاعدة البيانات مش موجود'));
     // آخر العمليات بتتكتب في -wal — لازم تتفّرغ قبل النسخ.
     try {
       await checkpoint?.call();
@@ -136,7 +141,7 @@ class BackupService {
   /// استعادة: بياخد نسخة أمان من الحالة الحالية الأول، بعدين بيستبدل الملف.
   Future<BackupInfo> restore(String backupPath) async {
     final source = File(backupPath);
-    if (!source.existsSync()) throw StateError('ملف النسخة مش موجود');
+    if (!source.existsSync()) throw StateError(tr('ملف النسخة مش موجود'));
     final safety = await create();
     final target = File(databasePath);
     // بنقفل أي اتصال مفتوح على القاعدة الأول، وبعدين بنستبدل الملف

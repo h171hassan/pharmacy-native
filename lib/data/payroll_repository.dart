@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'api_client.dart';
 import 'auto_sync.dart';
 import 'local_db.dart';
+import '../app/i18n.dart';
 
 double _num(dynamic v) {
   if (v == null) return 0;
@@ -98,11 +99,11 @@ class SalaryItem {
   bool get isAddition => amount > 0;
 
   String get kindLabel => switch (kind) {
-        'penalty' => 'جزاء',
-        'bonus' => 'مكافأة',
-        'commission' => 'عمولة',
-        'advance' => 'سلفة',
-        'deduction' => 'خصم',
+        'penalty' => tr('جزاء'),
+        'bonus' => tr('مكافأة'),
+        'commission' => tr('عمولة'),
+        'advance' => tr('سلفة'),
+        'deduction' => tr('خصم'),
         _ => kind,
       };
 
@@ -260,24 +261,40 @@ class PayrollSlip {
 
   /// نص الكشف للمشاركة/الطباعة.
   String toText() {
-    String money(double v) => '${v.toStringAsFixed(2)} ج.م';
+    String money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
     final lines = <String>[
       if (pharmacyName.isNotEmpty) pharmacyName,
-      'كشف مرتب — $period',
-      'الموظف: $employeeName${jobTitle.isEmpty ? '' : ' ($jobTitle)'}',
-      if (branchName.isNotEmpty) 'الفرع: $branchName',
-      'الأساسي: ${money(baseSalary)}',
-      'العمولة (${commissionPercent.toStringAsFixed(0)}%): ${money(commission)}',
-      if (salesTotal > 0) 'مبيعاته: ${money(salesTotal)} ($salesCount فاتورة)',
-      'مكافأة: ${money(bonus)}',
-      'خصومات: ${money(deductions)}',
+      trf('كشف مرتب · {period}', {'period': period}),
+      trf('الموظف: {name}{title}', {
+        'name': employeeName,
+        'title': jobTitle.isEmpty ? '' : ' ($jobTitle)',
+      }),
+      if (branchName.isNotEmpty) trf('الفرع: {branch}', {'branch': branchName}),
+      trf('الأساسي: {amount}', {'amount': money(baseSalary)}),
+      trf('العمولة ({percent}%): {amount}', {
+        'percent': commissionPercent.toStringAsFixed(0),
+        'amount': money(commission),
+      }),
+      if (salesTotal > 0)
+        trf('مبيعاته: {amount} ({count} فاتورة)',
+            {'amount': money(salesTotal), 'count': salesCount}),
+      trf('مكافأة: {amount}', {'amount': money(bonus)}),
+      trf('خصومات: {amount}', {'amount': money(deductions)}),
       if (absenceKnown)
-        'غياب: ${_numText(absenceDays)} يوم × ${money(absencePerDay)} = ${money(absenceDeduction)}'
+        trf('غياب: {days} يوم × {perDay} = {total}', {
+          'days': _numText(absenceDays),
+          'perDay': money(absencePerDay),
+          'total': money(absenceDeduction),
+        })
       else
-        'خصم غياب: غير متاح',
-      'الصافي: ${money(net)}',
-      'الحالة: ${paid ? 'مدفوع${paidAt.isEmpty ? '' : ' ($paidAt)'}' : 'مسودة'}',
-      if (pharmacyPhone.isNotEmpty) 'هاتف: $pharmacyPhone',
+        tr('خصم غياب: غير متاح'),
+      trf('الصافي: {amount}', {'amount': money(net)}),
+      trf('الحالة: {state}', {
+        'state': paid
+            ? trf('مدفوع{at}', {'at': paidAt.isEmpty ? '' : ' ($paidAt)'})
+            : tr('مسودة'),
+      }),
+      if (pharmacyPhone.isNotEmpty) trf('هاتف: {phone}', {'phone': pharmacyPhone}),
     ];
     return lines.join('\n');
   }

@@ -152,11 +152,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                _chip('الكل', ProductFilter.all),
-                _chip('متوفر', ProductFilter.available),
-                _chip('قارب على النفاد', ProductFilter.low),
-                _chip('ناقص', ProductFilter.out),
-                _chip('قرب انتهاء', ProductFilter.nearExpiry),
+                _chip(tr('الكل'), ProductFilter.all),
+                _chip(tr('متوفر'), ProductFilter.available),
+                _chip(tr('قارب على النفاد'), ProductFilter.low),
+                _chip(tr('ناقص'), ProductFilter.out),
+                _chip(tr('قرب انتهاء'), ProductFilter.nearExpiry),
               ],
             ),
           ),
@@ -218,7 +218,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             const Icon(Icons.medication_outlined, size: 52, color: PharmColors.line),
             SizedBox(height: 12),
             Text(
-              _search.text.isEmpty ? 'مفيش أصناف لسه.' : 'مفيش نتايج للبحث ده.',
+              _search.text.isEmpty ? tr('مفيش أصناف لسه.') : tr('مفيش نتايج للبحث ده.'),
               style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 14),
               textAlign: TextAlign.center,
             ),
@@ -226,7 +226,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text('آخر محاولة سحب فشلت: $_pullError',
+                child: Text(trf('آخر محاولة سحب فشلت: {error}', {'error': _pullError}),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: PharmColors.danger, fontSize: 12)),
               ),
@@ -292,7 +292,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     children: [
                       _stockPill(row.state, row.sellable.round()),
                       SizedBox(width: 8),
-                      Text('شريط ${p.priceStrip.toStringAsFixed(2)}',
+                      Text(trf('شريط {price}', {'price': p.priceStrip.toStringAsFixed(2)}),
                           style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                     ],
                   ),
@@ -311,16 +311,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
     late Color color;
     switch (state) {
       case StockState.available:
-        label = 'متوفر $sellable';
+        label = trf('متوفر {count}', {'count': sellable});
         color = PharmColors.primary;
       case StockState.low:
-        label = 'قارب $sellable';
+        label = trf('قارب {count}', {'count': sellable});
         color = PharmColors.warn;
       case StockState.out:
-        label = 'ناقص';
+        label = tr('ناقص');
         color = PharmColors.danger;
       case StockState.expiredOnly:
-        label = 'منتهي الصلاحية';
+        label = tr('منتهي الصلاحية');
         color = PharmColors.danger;
     }
     return InfoPill(text: label, color: color);

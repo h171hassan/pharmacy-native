@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import 'receipt.dart';
+import '../app/i18n.dart';
 
 /// صورة أحادية اللون (1-bit) جاهزة لأمر GS v 0 في ESC/POS.
 class RasterImage {
@@ -28,7 +29,7 @@ class RasterImage {
 /// البيانات كل بايت فيه ٨ نقط أفقية، والأولوية للبت الأعلى (نقطة أقصى الشمال).
 List<int> encodeRasterCommand(RasterImage image) {
   if (image.width % 8 != 0 || image.width <= 0 || image.height < 0) {
-    throw ArgumentError('عرض الصورة لازم يكون من مضاعفات ٨');
+    throw ArgumentError(tr('عرض الصورة لازم يكون من مضاعفات ٨'));
   }
   final bytesPerRow = image.bytesPerRow;
   final data = <int>[];
@@ -103,7 +104,7 @@ Future<RasterImage> renderReceiptRaster(
   final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
   picture.dispose();
   image.dispose();
-  if (data == null) throw StateError('مش قادر أرسم الإيصال كصورة');
+  if (data == null) throw StateError(tr('مش قادر أرسم الإيصال كصورة'));
   return rasterFromRgba(data.buffer.asUint8List(), width, height);
 }
 
@@ -119,7 +120,7 @@ class RasterEscPosReceiptPrinter implements ReceiptPrinter {
   String get id => 'escpos-raster-80';
 
   @override
-  String get label => 'طابعة حرارية ESC/POS (صورة)';
+  String get label => tr('طابعة حرارية ESC/POS (صورة)');
 
   @override
   bool get requiresBluetooth => true;

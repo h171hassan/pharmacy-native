@@ -356,8 +356,10 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
               const Icon(Icons.health_and_safety_outlined, color: PharmColors.primary),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('${_claims.where((c) => c.status == 'pending').length} مطالبة معلقة · '
-                    '${_pendingTotal.toStringAsFixed(2)} ج.م',
+                child: Text(trf('{count} مطالبة معلقة · {amount} ج.م', {
+                  'count': _claims.where((c) => c.status == 'pending').length,
+                  'amount': _pendingTotal.toStringAsFixed(2),
+                }),
                     style: const TextStyle(fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
               ),
             ],
@@ -409,7 +411,11 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
               children: [
                 Text(claim.saleCode.isEmpty ? tr('فاتورة') : claim.saleCode,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                Text('${claim.companyName} · ${claim.amount.toStringAsFixed(2)} ج.م',
+                Text(
+                    trf('{company} · {amount} ج.م', {
+                      'company': claim.companyName,
+                      'amount': claim.amount.toStringAsFixed(2),
+                    }),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               ],
             ),
@@ -442,7 +448,11 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        Text('${due.length} مستحق الصرف النهارده من ${_chronic.length}',
+        Text(
+            trf('{due} مستحق الصرف النهارده من {total}', {
+              'due': due.length,
+              'total': _chronic.length,
+            }),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         if (_chronic.isEmpty)
@@ -466,9 +476,15 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                      Text('${med.customerName} · ${med.dose} · كل ${med.refillDays} يوم',
+                      Text(
+                          trf('{customer} · {dose} · كل {days} يوم', {
+                            'customer': med.customerName,
+                            'dose': med.dose,
+                            'days': med.refillDays,
+                          }),
                           style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
-                      Text('الصرف القادم: ${med.nextRefill.isEmpty ? '—' : med.nextRefill}',
+                      Text(trf('الصرف القادم: {date}',
+                              {'date': med.nextRefill.isEmpty ? '—' : med.nextRefill}),
                           style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
                     ],
                   ),
@@ -520,7 +536,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
-                Text('${entry.qtyStrips} شريط',
+                Text(trf('{count} شريط', {'count': entry.qtyStrips}),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
               ],
             ),

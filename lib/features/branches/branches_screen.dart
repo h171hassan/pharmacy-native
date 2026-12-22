@@ -69,7 +69,8 @@ class _BranchesScreenState extends State<BranchesScreen> {
   String _branchError(Object e) {
     final text = _short(e);
     if (text.contains(tr('حد الفروع')) || text.contains(tr('ترخيصك'))) {
-      return '$text — عشان تفتح فرع جديد لازم تزوّد حد الفروع في ترخيص الصيدلية. الفروع الحالية شغالة عادي.';
+      return trf('{message}. عشان تفتح فرع جديد لازم تزوّد حد الفروع في ترخيص الصيدلية. الفروع الحالية شغالة عادي.',
+          {'message': text});
     }
     return text;
   }
@@ -160,7 +161,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أحفظ الفرع (${_branchError(e)}).';
+        _error = trf('مش قادر أحفظ الفرع ({error}).', {'error': _branchError(e)});
       });
     }
   }
@@ -169,7 +170,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('تعطيل ${branch.name}؟'),
+        title: Text(trf('تعطيل {name}؟', {'name': branch.name})),
         content: Text(tr('الفرع هيتعطّل ومش هيظهر في البيع. المستخدمين والبيانات بتفضل زي ما هي.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
@@ -187,14 +188,14 @@ class _BranchesScreenState extends State<BranchesScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = 'الفرع ${branch.name} اتعطّل.';
+        _notice = trf('الفرع {name} اتعطّل.', {'name': branch.name});
       });
       await _load();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أعطّل الفرع (${_branchError(e)}).';
+        _error = trf('مش قادر أعطّل الفرع ({error}).', {'error': _branchError(e)});
       });
     }
   }
@@ -252,7 +253,8 @@ class _BranchesScreenState extends State<BranchesScreen> {
                                     if (!mounted) return;
                                     setSheet(() {
                                       _busy = false;
-                                      _error = 'مش قادر أربط المستخدم (${_short(e)}).';
+                                      _error =
+                                          trf('مش قادر أربط المستخدم ({error}).', {'error': _short(e)});
                                     });
                                   }
                                 },
@@ -351,19 +353,22 @@ class _BranchesScreenState extends State<BranchesScreen> {
               ],
             ),
             if (b.code.isNotEmpty)
-              Text('كود: ${b.code}', style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+              Text(trf('كود: {code}', {'code': b.code}),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             const SizedBox(height: 6),
             Wrap(
               spacing: 14,
               runSpacing: 4,
               children: [
-                Text('مستخدمين: ${b.users}', style: const TextStyle(fontSize: 12)),
-                Text('أصناف: ${b.products}', style: const TextStyle(fontSize: 12)),
-                Text('مخزون: ${b.stock.toStringAsFixed(0)} شريط', style: const TextStyle(fontSize: 12)),
+                Text(trf('مستخدمين: {count}', {'count': b.users}), style: const TextStyle(fontSize: 12)),
+                Text(trf('أصناف: {count}', {'count': b.products}), style: const TextStyle(fontSize: 12)),
+                Text(trf('مخزون: {count} شريط', {'count': b.stock.toStringAsFixed(0)}),
+                    style: const TextStyle(fontSize: 12)),
               ],
             ),
             if (b.managerName.isNotEmpty)
-              Text('المدير: ${b.managerName}', style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
+              Text(trf('المدير: {name}', {'name': b.managerName}),
+                  style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
             if (b.address.isNotEmpty)
               Text(b.address, style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             const SizedBox(height: 6),

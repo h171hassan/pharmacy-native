@@ -66,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _error = e.message);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'حصل خطأ غير متوقع: $e');
+      setState(() => _error = trf('حصل خطأ غير متوقع: {error}', {'error': e}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     InfoPill(text: lic.statusLabel, icon: Icons.verified_rounded),
                     InfoPill(
-                      text: 'خطة: ${lic.planLabel}',
+                      text: trf('خطة: {plan}', {'plan': lic.planLabel}),
                       icon: Icons.workspace_premium_outlined,
                       color: PharmColors.primaryDark,
                     ),
@@ -193,7 +193,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             SizedBox(height: 16),
-            Text('الجهاز مفعّل · ${lic?.clientName ?? ''}',
+            Text(trf('الجهاز مفعّل · {name}', {'name': lic?.clientName ?? ''}),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
         ),

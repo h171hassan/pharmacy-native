@@ -6,6 +6,7 @@ import 'auto_sync.dart';
 
 import 'api_client.dart';
 import 'local_db.dart';
+import '../app/i18n.dart';
 
 double _num(dynamic v) {
   if (v == null) return 0;
@@ -26,9 +27,9 @@ String absenceKindCode(AbsenceKind kind) => switch (kind) {
     };
 
 String absenceKindLabel(AbsenceKind kind) => switch (kind) {
-      AbsenceKind.absent => 'غياب',
-      AbsenceKind.leave => 'إجازة',
-      AbsenceKind.permission => 'إذن',
+      AbsenceKind.absent => tr('غياب'),
+      AbsenceKind.leave => tr('إجازة'),
+      AbsenceKind.permission => tr('إذن'),
     };
 
 AbsenceKind absenceKindOf(String code) => switch (code) {

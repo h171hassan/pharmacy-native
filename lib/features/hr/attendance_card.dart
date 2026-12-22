@@ -79,9 +79,9 @@ class _AttendanceCardState extends State<AttendanceCard> {
         : _error != null
             ? _error!
             : clockedOut
-                ? 'سجلت انصراف الساعة ${row.clockOutTime}'
+                ? trf('سجلت انصراف الساعة {time}', {'time': row.clockOutTime})
                 : clockedIn
-                    ? 'مسجل حضور الساعة ${row.clockInTime}'
+                    ? trf('مسجل حضور الساعة {time}', {'time': row.clockInTime})
                     : tr('لسه مسجلتش حضور النهاردة');
 
     return Container(

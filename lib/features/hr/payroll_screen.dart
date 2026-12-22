@@ -74,7 +74,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
     return text.startsWith('Exception: ') ? text.substring(11) : text;
   }
 
-  String _money(double v) => '${v.toStringAsFixed(2)} ج.م';
+  String _money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
 
   Future<void> _generate() async {
     setState(() {
@@ -87,14 +87,14 @@ class _PayrollScreenState extends State<PayrollScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = 'اتولدت رواتب $_period على السيرفر.';
+        _notice = trf('اتولدت رواتب {period} على السيرفر.', {'period': _period});
       });
       await _load();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أولّد الرواتب (${_short(e)}).';
+        _error = trf('مش قادر أولّد الرواتب ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -120,7 +120,11 @@ class _PayrollScreenState extends State<PayrollScreen> {
               decoration: InputDecoration(labelText: tr('خصومات')),
             ),
             SizedBox(height: 6),
-            Text('الأساسي ${_money(row.baseSalary)} + عمولة ${_money(row.commission)}',
+            Text(
+                trf('الأساسي {base} + عمولة {commission}', {
+                  'base': _money(row.baseSalary),
+                  'commission': _money(row.commission),
+                }),
                 style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
           ],
         ),
@@ -141,14 +145,14 @@ class _PayrollScreenState extends State<PayrollScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = 'اتعدّل مرتب ${row.userName}.';
+        _notice = trf('اتعدّل مرتب {name}.', {'name': row.userName});
       });
       await _load();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أعدّل المرتب (${_short(e)}).';
+        _error = trf('مش قادر أعدّل المرتب ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -172,14 +176,14 @@ class _PayrollScreenState extends State<PayrollScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = 'اتصرف مرتب ${row.userName}.';
+        _notice = trf('اتصرف مرتب {name}.', {'name': row.userName});
       });
       await _load();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أصرف المرتب (${_short(e)}).';
+        _error = trf('مش قادر أصرف المرتب ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -210,7 +214,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'مش قادر أجيب كشف المرتب (${_short(e)}).';
+        _error = trf('مش قادر أجيب كشف المرتب ({error}).', {'error': _short(e)});
       });
     }
   }
@@ -262,7 +266,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                     children: [
                       IconButton(onPressed: () => _shiftMonth(-1), icon: const Icon(Icons.chevron_right)),
                       Expanded(
-                        child: Text('شهر $_period',
+                        child: Text(trf('شهر {period}', {'period': _period}),
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                       ),
@@ -326,7 +330,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                                     Text(
                                       '${e.jobTitle.isNotEmpty ? e.jobTitle : e.role}'
                                       '${e.branchName.isEmpty ? '' : ' · ${e.branchName}'}'
-                                      ' · مبيعات الشهر ${_money(e.salesMonth)}',
+                                      '${trf(' · مبيعات الشهر {amount}', {'amount': _money(e.salesMonth)})}',
                                       style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
                                     ),
                                   ],
@@ -391,16 +395,20 @@ class _PayrollScreenState extends State<PayrollScreen> {
               spacing: 12,
               runSpacing: 2,
               children: [
-                Text('أساسي ${_money(r.baseSalary)}', style: const TextStyle(fontSize: 12)),
-                Text('عمولة ${_money(r.commission)}', style: const TextStyle(fontSize: 12)),
-                Text('مكافأة ${_money(r.bonus)}', style: const TextStyle(fontSize: 12)),
-                Text('خصم ${_money(r.deductions)}', style: const TextStyle(fontSize: 12)),
+                Text(trf('أساسي {amount}', {'amount': _money(r.baseSalary)}),
+                    style: const TextStyle(fontSize: 12)),
+                Text(trf('عمولة {amount}', {'amount': _money(r.commission)}),
+                    style: const TextStyle(fontSize: 12)),
+                Text(trf('مكافأة {amount}', {'amount': _money(r.bonus)}),
+                    style: const TextStyle(fontSize: 12)),
+                Text(trf('خصم {amount}', {'amount': _money(r.deductions)}),
+                    style: const TextStyle(fontSize: 12)),
                 if (!r.absenceKnown)
                   Text(tr('خصم غياب غير متاح'), style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))
                 else if (r.absenceDeduction > 0)
-                  Text('خصم غياب ${_money(r.absenceDeduction)}',
+                  Text(trf('خصم غياب {amount}', {'amount': _money(r.absenceDeduction)}),
                       style: const TextStyle(fontSize: 12, color: Colors.red)),
-                Text('الصافي ${_money(r.net)}',
+                Text(trf('الصافي {amount}', {'amount': _money(r.net)}),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               ],
             ),
