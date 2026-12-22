@@ -125,17 +125,9 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   /// سطور السلة بشكل يصلح لحساب التسعير.
-  List<PricingLine> get _pricingLines => [
-        for (final line in _cart.lines)
-          PricingLine(
-            productId: line.productId,
-            category: line.category,
-            // السعر هنا لكل شريط والكمية بالشرائط — عشان الإجمالي يطلع صح
-            // مهما كانت الوحدة المختارة (علبة/شريط/قرص).
-            unitPrice: line.stripUnitPrice,
-            qty: line.strips,
-          ),
-      ];
+  // سطور التسعير من cart_math: كل سطر بقيمته الحقيقية (إجمالي السطر ÷ الشرائط)،
+  // فخصم العرض = قيمة البند × النسبة — مش شرائط × سعر الوحدة.
+  List<PricingLine> get _pricingLines => pricingLinesOf(_cart);
 
   /// العروض وإعدادات الضريبة/التقريب — السيرفر بيحسب الإجمالي بيها.
   Future<void> _loadPricing() async {
@@ -742,10 +734,11 @@ class _PosScreenState extends State<PosScreen> {
       final label = offer != null && offer.percent > 0
           ? trf('خصم عرض {percent}%', {'percent': _pct(offer.percent)})
           : (l.discount > 0 ? tr('خصم صنف') : '');
+      // الكمية والوحدة زي ما اتباعوا: «١ علبة × …» مش «٣ شرائط» باسم علبة.
       lines.add(ReceiptLine(
         name: l.name,
-        qty: l.strips,
-        unitPrice: l.stripUnitPrice,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
         total: round2(l.gross),
         discount: discount,
         discountLabel: label,

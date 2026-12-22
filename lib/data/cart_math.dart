@@ -1,5 +1,6 @@
 import 'stock_math.dart';
 import '../app/i18n.dart';
+import 'pricing_math.dart';
 
 /// وحدة البيع: علبة، شريط، أو وحدة مفردة (قرص/كبسولة/فيال/أمبول/زجاجة…).
 enum SellUnit { strip, box, unit }
@@ -25,6 +26,22 @@ double unitPriceFor(
     };
 
 /// سطر في سلة الكاشير.
+/// سطور التسعير اللي بتتحسب بيها العروض والضريبة والتقريب.
+///
+/// القاعدة (زي السيرفر بعد إصلاحه): خصم العرض = عدد الوحدات المباعة × سعر
+/// الوحدة المباعة = قيمة البند الفعلية — **مش** عدد الشرائط × سعر الوحدة.
+/// عشان كده بنحوّل كل سطر لقيمته الحقيقية: الكمية بالشرائط وسعر الشريط
+/// = إجمالي السطر ÷ عدد الشرائط (بالظبط، من غير تقريب).
+List<PricingLine> pricingLinesOf(Cart cart) => [
+      for (final line in cart.lines)
+        PricingLine(
+          productId: line.productId,
+          category: line.category,
+          unitPrice: line.strips <= 0 ? line.unitPrice : line.gross / line.strips,
+          qty: line.strips,
+        ),
+    ];
+
 class CartLine {
   const CartLine({
     required this.productId,
