@@ -14,7 +14,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:pharmacy_native/data/update_service.dart';
 import 'package:pharmacy_native/features/accounting/accounting_screen.dart';
+import 'package:pharmacy_native/widgets/update_bar.dart';
 import 'package:pharmacy_native/features/settings/audit_log_screen.dart';
 import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/i18n.dart';
@@ -99,6 +101,32 @@ void main() {
       });
     }
   }
+
+  testWidgets('شريط التحديث — فاتح وغامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 220);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget page(bool dark) => _wrap(
+          Scaffold(
+            backgroundColor: dark ? const Color(0xFF0F1614) : PharmColors.bg,
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: UpdateBar(service: _FakeUpdate(const UpdateInfo(version: '1.9.0', build: 14, url: 'https://example.com/app.zip'))),
+            ),
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pump();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/update_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/update_dark.png'));
+  });
 
   testWidgets('شريط المزامنة والتحديث — فاتح/غامق', (tester) async {
     tester.view.physicalSize = const Size(412, 360);
@@ -291,3 +319,12 @@ Map<String, dynamic> _accountingPayload(String path) => {
       ],
     
 };
+
+
+class _FakeUpdate extends UpdateService {
+  _FakeUpdate(this.info);
+  final UpdateInfo info;
+
+  @override
+  Future<UpdateInfo?> check({bool respectDismissed = true}) async => info;
+}

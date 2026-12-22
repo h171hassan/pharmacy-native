@@ -132,6 +132,9 @@ class UpdateService {
 class AppUpdater {
   static const _channel = MethodChannel('pharmacy_native/updater');
 
+  /// على ويندوز مفيش تثبيت داخل التطبيق — بنفتح لينك التنزيل في المتصفح.
+  static bool get isWindows => Platform.isWindows;
+
   /// بيرجّع رسالة للمستخدم.
   static Future<String> startDownload(String url) async {
     try {

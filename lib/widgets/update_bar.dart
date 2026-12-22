@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/i18n.dart';
@@ -20,14 +22,26 @@ class _UpdateBarState extends State<UpdateBar> {
   UpdateInfo? _info;
   bool _busy = false;
   String? _notice;
+  Timer? _timer;
+
+  /// الفحص مش كل ثانية — أول ما التطبيق يفتح وكل ٦ ساعات.
+  static const _every = Duration(hours: 6);
 
   @override
   void initState() {
     super.initState();
     _check();
+    _timer = Timer.periodic(_every, (_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   Future<void> _check() async {
+    // لو مفيش نت أو الطلب فشل، check بترجّع null — مفيش شريط ومفيش رسالة خطأ.
     final info = await _service.check();
     if (!mounted) return;
     setState(() => _info = info);
@@ -87,7 +101,7 @@ class _UpdateBarState extends State<UpdateBar> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${tr('يتوفر تحديث جديد')} ${info.label}',
+                  '${tr('نسخة جديدة')} ${info.label} ${tr('متاحة')}',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primary),
                 ),
               ),
@@ -108,7 +122,12 @@ class _UpdateBarState extends State<UpdateBar> {
               FilledButton(
                 onPressed: _busy ? null : _download,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
-                child: Text(_busy ? tr('بيتنزل…') : tr('تنزيل التحديث'), style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  _busy
+                      ? tr('بيتنزل…')
+                      : (AppUpdater.isWindows ? tr('تنزيل') : tr('تنزيل التحديث')),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
               const SizedBox(width: 8),
               if (!info.mandatory)

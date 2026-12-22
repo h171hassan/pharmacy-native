@@ -716,4 +716,7 @@ const Map<String, String> kEnglishStrings = {
   'اتبعثت للطباعة — {printer}': "Sent to printer — {printer}",
   'المزامنة فشلت: {error}': "Sync failed: {error}",
   '{module} — الشاشة دي مش متاحة على الجهاز ده': "{module} — this screen is not available on this device",
+  'نسخة جديدة': 'New version',
+  'متاحة': 'is available',
+  'تنزيل': 'Download',
 };
