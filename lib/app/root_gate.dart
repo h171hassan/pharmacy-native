@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/api_client.dart';
+import '../data/pharmacy_code.dart';
 import 'dart:io';
 
 import '../data/auto_sync.dart';
@@ -93,6 +95,16 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     )..sessionCookie = _settings.sessionCookie;
   }
 
+  /// بيقرا كود الصيدلية وبادئة الباركود من السيرفر ويخزنهم محليًا.
+  Future<void> _captureContext() async {
+    try {
+      final ctx = await _api.raw('GET', '/api/context');
+      await PharmacyCode.saveContext(ctx);
+    } catch (_) {
+      // السيرفر مش راجع context — بنكمل بالكود المحفوظ أو الاحتياطي.
+    }
+  }
+
   Future<void> _checkLicense() async {
     setState(() {
       _stage = _Stage.boot;
@@ -104,6 +116,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     try {
       final lic = await _api.licenseStatus();
       _license = lic;
+      // كود الصيدلية وبادئة الباركود من /api/context (لو متاح).
+      unawaited(_captureContext());
       final decision = StartupRouter.decide(
         hasLocalActivation: hasLocalActivation,
         hasSession: _settings.sessionCookie?.isNotEmpty == true,

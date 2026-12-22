@@ -766,6 +766,8 @@ class LocalDb {
       // كود الصيدلية القصير — بيبدأ بيه رقم الفاتورة والباركود.
       final code = status.code.trim().toUpperCase();
       if (code.isNotEmpty) await _put(db, 'pharmacy_code', code);
+      final prefix = status.barcodePrefix.trim();
+      if (prefix.isNotEmpty) await _put(db, 'barcode_prefix', prefix);
       await _put(db, 'last_license_check', DateTime.now().toIso8601String());
     } catch (_) {}
   }

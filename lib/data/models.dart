@@ -17,6 +17,7 @@ class LicenseStatus {
     this.effectiveStatus = '',
     this.slug = '',
     this.code = '',
+    this.barcodePrefix = '',
     this.message = '',
     this.daysLeft,
     this.maxDevices,
@@ -42,6 +43,9 @@ class LicenseStatus {
 
   /// كود الصيدلية القصير (TEST) — أرقام الفواتير والباركود بيبدأوا بيه.
   final String code;
+
+  /// بادئة باركود الأصناف (أول ٤ أرقام) — بتيجي من السيرفر جاهزة.
+  final String barcodePrefix;
   final String message;
   final int? daysLeft;
   final int? maxDevices;
@@ -75,6 +79,9 @@ class LicenseStatus {
                   : _s(j['tenant_code']).isNotEmpty
                       ? _s(j['tenant_code'])
                       : _s(j['slug']),
+      barcodePrefix: _s(j['barcode_prefix']).isNotEmpty
+          ? _s(j['barcode_prefix'])
+          : _s(j['barcodePrefix']),
       message: _s(j['message']),
       daysLeft: _i(j['days_left']),
       maxDevices: _i(j['max_devices']),

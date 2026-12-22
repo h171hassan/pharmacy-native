@@ -402,6 +402,43 @@ void main() {
     });
   });
 
+  group('كود الصيدلية والباركود', () {
+    test('بادئة الباركود من السيرفر + تسلسل محلي ٦ أرقام', () async {
+      await db.insert('app_meta', {'key': 'pharmacy_code', 'value': 'TT03'});
+      await db.insert('app_meta', {'key': 'barcode_prefix', 'value': '7201'});
+      PharmacyCode.resetForTests();
+      final repo = ProductRepository(db: db);
+      final a = await repo.saveProduct(const Product(name: 'صنف أ'));
+      final b = await repo.saveProduct(const Product(name: 'صنف ب'));
+      final rows = await db.query('products', orderBy: 'id');
+      expect(rows[0]['barcode'], '7201000001');
+      expect(rows[1]['barcode'], '7201000002');
+      expect(a, greaterThan(0));
+      expect(b, greaterThan(a));
+    });
+
+    test('من غير بادئة الباركود بياخد كود الصيدلية', () async {
+      await db.insert('app_meta', {'key': 'pharmacy_code', 'value': 'TT03'});
+      PharmacyCode.resetForTests();
+      final repo = ProductRepository(db: db);
+      await repo.saveProduct(const Product(name: 'صنف'));
+      final rows = await db.query('products');
+      expect(rows.first['barcode'], 'TT03-000001');
+    });
+
+    test('بيقرا الكود والبادئة من /api/context', () async {
+      PharmacyCode.resetForTests();
+      await PharmacyCode.saveContext({
+        'tenant': {'code': 'TT03', 'pharmacy_code': 'TT03', 'barcode_prefix': '7201'},
+      });
+      expect(await PharmacyCode.current(), 'TT03');
+      expect(await PharmacyCode.barcodePrefix(db), '7201');
+      expect(sellUnitCode(SellUnit.strip), 'strip');
+      expect(sellUnitCode(SellUnit.box), 'box');
+      expect(sellUnitCode(SellUnit.unit), 'unit');
+    });
+  });
+
   group('وحدات العد', () {
     test('صنف بوحدة واحدة (علبة) بيشتغل من غير كسر', () {
       const p = Product(name: 'شاش', priceStrip: 50, unitsPerBox: 1, unitKind: 'piece');

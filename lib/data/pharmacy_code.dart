@@ -10,6 +10,7 @@ class PharmacyCode {
   PharmacyCode._();
 
   static const _metaKey = 'pharmacy_code';
+  static const _prefixKey = 'barcode_prefix';
 
   /// الكود الاحتياطي لو السيرفر مش راجع كود (نسخة قديمة/سيرفر قديم).
   static const fallback = 'PH';
@@ -37,11 +38,18 @@ class PharmacyCode {
     final code = normalize(raw);
     if (code.isEmpty) return;
     _cached = code;
-    await LocalDb.set(_metaKey, code);
+    try {
+      await LocalDb.set(_metaKey, code);
+    } catch (_) {
+      // التخزين مش متاح (اختبارات) — الكاش كفاية.
+    }
   }
 
   /// للاختبارات: تفريغ الكاش بين قاعدة وقاعدة.
-  static void resetForTests() => _cached = null;
+  static void resetForTests() {
+    _cached = null;
+    _prefixCached = null;
+  }
 
   /// تنضيف الكود: حروف وأرقام إنجليزي كبير، بحد أقصى ١٢ حرف.
   static String normalize(String? raw) {
@@ -55,9 +63,75 @@ class PharmacyCode {
   static Future<String> nextInvoiceNo(DatabaseExecutor txn, {String? code}) =>
       _next(txn, code: code, kind: 'invoice');
 
-  /// باركود صنف جديد بنفس البادئة.
-  static Future<String> nextBarcode(DatabaseExecutor txn, {String? code}) =>
-      _next(txn, code: code, kind: 'barcode');
+  /// بادئة الباركود من السيرفر (أول ٤ أرقام) — بنستخدمها زي ما هي.
+  static Future<String> barcodePrefix(DatabaseExecutor txn) async {
+    if (_prefixCached != null && _prefixCached!.isNotEmpty) return _prefixCached!;
+    try {
+      final rows = await txn.query('app_meta',
+          columns: ['value'], where: 'key = ?', whereArgs: [_prefixKey], limit: 1);
+      final stored = rows.isEmpty ? '' : (rows.first['value'] ?? '').toString().trim();
+      if (stored.isNotEmpty) {
+        _prefixCached = stored;
+        return stored;
+      }
+    } catch (_) {
+      // بنكمل.
+    }
+    return '';
+  }
+
+  static String? _prefixCached;
+
+  /// باركود صنف جديد: بادئة السيرفر + ٦ أرقام محلية، أو `<CODE>-000123` لو
+  /// السيرفر مش راجع بادئة.
+  static Future<String> nextBarcode(DatabaseExecutor txn, {String? code}) async {
+    final prefix = await barcodePrefix(txn);
+    if (prefix.isEmpty) return _next(txn, code: code, kind: 'barcode');
+    final seqKey = 'barcode_seq_$prefix';
+    var seq = int.tryParse(await _metaValue(txn, seqKey) ?? '') ?? 0;
+    for (var attempt = 0; attempt < 200; attempt++) {
+      seq++;
+      final candidate = '$prefix${seq.toString().padLeft(6, '0')}';
+      final used = (await txn.query('products',
+              columns: ['id'], where: 'barcode = ?', whereArgs: [candidate], limit: 1))
+          .isNotEmpty;
+      if (used) continue;
+      await _metaWrite(txn, seqKey, seq.toString());
+      return candidate;
+    }
+    return '$prefix${DateTime.now().microsecondsSinceEpoch.toString().substring(7)}';
+  }
+
+  /// حفظ كود الصيدلية وبادئة الباركود من `/api/context` أو حالة الترخيص.
+  static Future<void> saveContext(Map<String, dynamic> json) async {
+    final tenant = (json['tenant'] as Map?)?.cast<String, dynamic>() ??
+        (json['license'] as Map?)?.cast<String, dynamic>() ??
+        json;
+    final rawCode = (tenant['code'] ?? tenant['pharmacy_code'] ?? '').toString();
+    final prefix = (tenant['barcode_prefix'] ?? tenant['barcodePrefix'] ?? '').toString().trim();
+    if (rawCode.trim().isNotEmpty) await save(rawCode);
+    if (prefix.isNotEmpty) {
+      _prefixCached = prefix;
+      try {
+        await LocalDb.set(_prefixKey, prefix);
+      } catch (_) {
+        // التخزين مش متاح (اختبارات).
+      }
+    }
+  }
+
+  static Future<String?> _metaValue(DatabaseExecutor txn, String key) async {
+    final rows = await txn.query('app_meta',
+        columns: ['value'], where: 'key = ?', whereArgs: [key], limit: 1);
+    return rows.isEmpty ? null : (rows.first['value'] ?? '').toString();
+  }
+
+  static Future<void> _metaWrite(DatabaseExecutor txn, String key, String value) =>
+      txn.insert(
+        'app_meta',
+        {'key': key, 'value': value, 'updated_at': DateTime.now().toIso8601String()},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
 
   /// الكود الفعّال: الذاكرة، ثم اللي متخزن في نفس القاعدة، ثم الاحتياطي.
   static Future<String> _prefixOf(DatabaseExecutor txn, String? code) async {
