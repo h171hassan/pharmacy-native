@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../data/inventory_math.dart';
 import '../../data/inventory_repository.dart';
+import '../../data/settings_repository.dart';
 import 'purchase_orders_screen.dart';
 import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
@@ -440,7 +441,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                 child: Text(trf('{count} صنف تحت حد التنبيه', {'count': _shortages.length}),
                     style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
-              if (_shortages.isNotEmpty)
+              if (_shortages.isNotEmpty && roleAtLeast(widget.userRole, 'manager'))
                 FilledButton.icon(
                   onPressed: _createPurchaseOrder,
                   icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),

@@ -953,8 +953,20 @@ class _PosScreenState extends State<PosScreen> {
     _loadHeld();
   }
 
+  /// أقصى عدد فواتير معلّقة على الجهاز.
+  static const _maxHeld = 5;
+
   Future<void> _hold() async {
     if (_cart.isEmpty) return;
+    final held = await widget.sales.heldSales();
+    if (held.length >= _maxHeld) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('وصلت للحد الأقصى ({max}) من الفواتير المعلّقة — اقفل واحدة الأول.',
+            {'max': '$_maxHeld'})),
+      ));
+      return;
+    }
     await widget.sales.holdSale(_cart, userName: widget.userName);
     setState(() => _cart = const Cart());
     _loadHeld();

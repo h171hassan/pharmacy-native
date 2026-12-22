@@ -494,6 +494,7 @@ class HomeScreen extends StatelessWidget {
         if (m.phase == 9) {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ReportsScreen(
+              role: user.role,
               branchId: user.branchId,
               branchName: user.branchList
                   .where((b) => b.id == user.branchId)
@@ -515,7 +516,7 @@ class HomeScreen extends StatelessWidget {
         }
         if (m.phase == 7) {
           Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InsuranceScreen(repository: InsuranceRepository(api: api)),
+            builder: (_) => InsuranceScreen(repository: InsuranceRepository(api: api), role: user.role),
           ));
           return;
         }

@@ -119,6 +119,8 @@ const Map<String, String> kEnglishStrings = {
   'اتحفظت على السيرفر واتأكدت.': 'Saved on the server and confirmed.',
   'السيرفر رفض الفاتورة: {reason}': 'The server rejected the invoice: {reason}',
   'سبب غير معروف': 'unknown reason',
+  'وصلت للحد الأقصى ({max}) من الفواتير المعلّقة — اقفل واحدة الأول.':
+      'You reached the limit of {max} held invoices — close one first.',
   'تنفيذ المرتجع؟': 'Process this return?',
   'هيترجع بمبلغ {amount} ج.م والمخزون هيزيد بالكميات دي.':
       '{amount} EGP will be refunded and stock will increase by these quantities.',

@@ -102,6 +102,7 @@ void main() {
         headers: {'content-type': 'application/json'}));
     await tester.pumpWidget(MaterialApp(
       home: ReportsScreen(
+        role: 'manager',
         reports: ReportRepository(db: db, api: _client(mock)),
         stocktake: StocktakeRepository(db: db, api: _client(mock)),
       ),
@@ -146,6 +147,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(
       home: ReportsScreen(
+        role: 'manager',
         reports: ReportRepository(db: db, api: _client(mock)),
         stocktake: StocktakeRepository(db: db, api: _client(mock)),
       ),

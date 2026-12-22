@@ -4,15 +4,19 @@ import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/insurance_models.dart';
 import '../../data/insurance_repository.dart';
+import '../../data/settings_repository.dart';
 import '../../data/party_repository.dart';
 import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
 
 /// التأمين والمطالبات + الأدوية المزمنة + سجل المراقبة.
 class InsuranceScreen extends StatefulWidget {
-  const InsuranceScreen({super.key, required this.repository});
+  const InsuranceScreen({super.key, required this.repository, this.role = ''});
 
   final InsuranceRepository repository;
+
+  /// دور المستخدم — الإضافة/التعديل من «صيدلي» وطالع.
+  final String role;
 
   @override
   State<InsuranceScreen> createState() => _InsuranceScreenState();
@@ -80,11 +84,14 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         ),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _loading ? null : _addForTab,
-        icon: Icon(_addIcon),
-        label: Text(_addLabel),
-      ),
+      // الإضافة من دور «صيدلي» وطالع.
+      floatingActionButton: roleAtLeast(widget.role, 'pharmacist')
+          ? FloatingActionButton.extended(
+              onPressed: _loading ? null : _addForTab,
+              icon: Icon(_addIcon),
+              label: Text(_addLabel),
+            )
+          : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
           : Column(
@@ -422,16 +429,18 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
           ),
           InfoPill(text: claim.statusLabel, color: color),
           if (claim.status == 'pending') ...[
-            IconButton(
-              tooltip: tr('تسوية'),
-              icon: const Icon(Icons.check_circle_outline, color: PharmColors.primary),
-              onPressed: () => _settle(claim, 'settled'),
-            ),
-            IconButton(
-              tooltip: tr('رفض'),
-              icon: const Icon(Icons.cancel_outlined, color: PharmColors.danger),
-              onPressed: () => _settle(claim, 'rejected'),
-            ),
+            if (roleAtLeast(widget.role, 'pharmacist')) ...[
+              IconButton(
+                tooltip: tr('تسوية'),
+                icon: const Icon(Icons.check_circle_outline, color: PharmColors.primary),
+                onPressed: () => _settle(claim, 'settled'),
+              ),
+              IconButton(
+                tooltip: tr('رفض'),
+                icon: const Icon(Icons.cancel_outlined, color: PharmColors.danger),
+                onPressed: () => _settle(claim, 'rejected'),
+              ),
+            ],
           ],
         ],
       ),

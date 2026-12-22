@@ -10,7 +10,14 @@ import 'stocktake_view.dart';
 
 /// المرحلة ٩: التقارير والجرد.
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key, this.reports, this.stocktake, this.branchId, this.branchName = ''});
+  const ReportsScreen({
+    super.key,
+    this.reports,
+    this.stocktake,
+    this.branchId,
+    this.branchName = '',
+    this.role = '',
+  });
 
   final ReportRepository? reports;
   final StocktakeRepository? stocktake;
@@ -18,6 +25,9 @@ class ReportsScreen extends StatefulWidget {
   /// فرع الموظف الحالي — التقرير بيتفلتر بيه افتراضيًا.
   final int? branchId;
   final String branchName;
+
+  /// دور المستخدم — بيحدد مين يعتمد الجرد.
+  final String role;
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -101,7 +111,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           controller: _tabs,
           children: [
             _reportsTab(),
-            StocktakeView(repository: _stockRepo),
+            StocktakeView(repository: _stockRepo, role: widget.role),
           ],
         ),
       ),

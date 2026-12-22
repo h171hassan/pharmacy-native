@@ -4,13 +4,17 @@ import '../../app/qty_format.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/stocktake_repository.dart';
+import '../../data/settings_repository.dart';
 import '../../widgets/common.dart';
 
 /// الجرد: بدء جلسة، عدّ البنود (بيتحفظ محليًا)، اعتماد وتسوية المخزون.
 class StocktakeView extends StatefulWidget {
-  const StocktakeView({super.key, required this.repository});
+  const StocktakeView({super.key, required this.repository, this.role = ''});
 
   final StocktakeRepository repository;
+
+  /// دور المستخدم — اعتماد الجرد للمالك والمدير بس.
+  final String role;
 
   @override
   State<StocktakeView> createState() => _StocktakeViewState();
@@ -231,11 +235,12 @@ class _StocktakeViewState extends State<StocktakeView> {
                       icon: const Icon(Icons.save_outlined, size: 18),
                       label: Text(trf('حفظ العد ({count})', {'count': _savedDrafts})),
                     ),
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _apply,
-                      icon: const Icon(Icons.done_all, size: 18),
-                      label: Text(tr('اعتماد الجرد')),
-                    ),
+                    if (roleAtLeast(widget.role, 'manager'))
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _apply,
+                        icon: const Icon(Icons.done_all, size: 18),
+                        label: Text(tr('اعتماد الجرد')),
+                      ),
                   ],
                 ],
               ),
