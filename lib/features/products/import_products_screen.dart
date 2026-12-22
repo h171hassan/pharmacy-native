@@ -138,7 +138,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                     tr('الملف يقبل xlsx أو csv — أول سطر عناوين بنفس الأعمدة: '
                         'name, barcode, active_ingredient, category, form, manufacturer, '
                         'price_box, price_strip, strips_per_box, min_stock, requires_rx, controlled'),
-                    style: const TextStyle(fontSize: 12, color: PharmColors.muted, height: 1.6),
+                    style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context), height: 1.6),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -184,7 +184,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text('${tr('وباقي')} ${_rows.length - 50} ${tr('صف')}…',
-                      style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                 ),
               const SizedBox(height: 12),
               if (_busy)
@@ -192,9 +192,9 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Text('${tr('بيترفع')} $_done / $_total',
-                        style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                        style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                   ],
                 )
               else
@@ -259,7 +259,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                   '${tr('سطر')} ${row.line}'
                   '${row.barcode.isEmpty ? '' : ' · ${row.barcode}'}'
                   '${ok ? '' : ' · ${row.error}'}',
-                  style: TextStyle(fontSize: 11, color: ok ? PharmColors.muted : PharmColors.danger),
+                  style: TextStyle(fontSize: 11, color: ok ? PharmColors.mutedOf(context) : PharmColors.danger),
                 ),
               ],
             ),

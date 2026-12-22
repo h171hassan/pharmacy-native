@@ -119,10 +119,10 @@ class FieldLabel extends StatelessWidget {
         children: [
           Text(text, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           if (hint != null) ...[
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Flexible(
               child: Text(hint!,
-                  style: const TextStyle(color: PharmColors.muted, fontSize: 12.5),
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5),
                   overflow: TextOverflow.ellipsis),
             ),
           ],

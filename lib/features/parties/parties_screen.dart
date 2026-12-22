@@ -74,7 +74,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
               onChanged: (_) => _load(),
               decoration: InputDecoration(
                 hintText: tr('ابحث بالاسم أو التليفون'),
-                prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
+                prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
               ),
             ),
           ),
@@ -143,7 +143,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
 
   Widget _customersTab() {
     if (_customers.isEmpty) {
-      return Center(child: Text(tr('مفيش عملاء'), style: TextStyle(color: PharmColors.muted)));
+      return Center(child: Text(tr('مفيش عملاء'), style: TextStyle(color: PharmColors.mutedOf(context))));
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
@@ -171,7 +171,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
 
   Widget _suppliersTab() {
     if (_suppliers.isEmpty) {
-      return Center(child: Text(tr('مفيش موردين'), style: TextStyle(color: PharmColors.muted)));
+      return Center(child: Text(tr('مفيش موردين'), style: TextStyle(color: PharmColors.mutedOf(context))));
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
@@ -229,9 +229,9 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                Text(subtitle, style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                Text(subtitle, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                 if (extra.isNotEmpty)
-                  Text(extra, style: const TextStyle(color: PharmColors.muted, fontSize: 11)),
+                  Text(extra, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
               ],
             ),
           ),
@@ -247,7 +247,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
                 children: [
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.edit_outlined, size: 18, color: PharmColors.muted),
+                    icon: Icon(Icons.edit_outlined, size: 18, color: PharmColors.mutedOf(context)),
                     onPressed: onEdit,
                   ),
                   IconButton(
@@ -279,7 +279,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('الرصيد الحالي: ${balance.toStringAsFixed(2)} ج.م',
-                style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 12),
             TextField(
               controller: controller,

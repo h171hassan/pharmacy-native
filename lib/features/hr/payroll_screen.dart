@@ -105,7 +105,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('مكافأة/خصم — ${row.userName}'),
+        title: Text(trf('مكافأة/خصم — {name}', {'name': row.userName})),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -119,9 +119,9 @@ class _PayrollScreenState extends State<PayrollScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: tr('خصومات')),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text('الأساسي ${_money(row.baseSalary)} + عمولة ${_money(row.commission)}',
-                style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
           ],
         ),
         actions: [
@@ -157,8 +157,8 @@ class _PayrollScreenState extends State<PayrollScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('صرف مرتب ${row.userName}؟'),
-        content: Text('الصافي ${_money(row.net)} — الحالة هتتحول لمدفوع والسيرفر هيسجل قيد الصرف.'),
+        title: Text(trf('صرف مرتب {name}؟', {'name': row.userName})),
+        content: Text(trf('الصافي {net} — الحالة هتتحول لمدفوع والسيرفر هيسجل قيد الصرف.', {'net': _money(row.net)})),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('صرف'))),
@@ -193,7 +193,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('كشف مرتب ${slip.employeeName}'),
+          title: Text(trf('كشف مرتب {name}', {'name': slip.employeeName})),
           content: SingleChildScrollView(
             child: Text(slip.toText(), style: const TextStyle(fontSize: 12.5, height: 1.7)),
           ),
@@ -327,7 +327,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                                       '${e.jobTitle.isNotEmpty ? e.jobTitle : e.role}'
                                       '${e.branchName.isEmpty ? '' : ' · ${e.branchName}'}'
                                       ' · مبيعات الشهر ${_money(e.salesMonth)}',
-                                      style: const TextStyle(fontSize: 11, color: PharmColors.muted),
+                                      style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
                                     ),
                                   ],
                                 ),
@@ -382,7 +382,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(r.paid ? tr('مدفوع') : tr('مسودة'),
-                      style: TextStyle(color: r.paid ? Colors.white : PharmColors.muted, fontSize: 10.5)),
+                      style: TextStyle(color: r.paid ? Colors.white : PharmColors.mutedOf(context), fontSize: 10.5)),
                 ),
               ],
             ),
@@ -396,7 +396,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                 Text('مكافأة ${_money(r.bonus)}', style: const TextStyle(fontSize: 12)),
                 Text('خصم ${_money(r.deductions)}', style: const TextStyle(fontSize: 12)),
                 if (!r.absenceKnown)
-                  Text(tr('خصم غياب غير متاح'), style: TextStyle(fontSize: 12, color: PharmColors.muted))
+                  Text(tr('خصم غياب غير متاح'), style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))
                 else if (r.absenceDeduction > 0)
                   Text('خصم غياب ${_money(r.absenceDeduction)}',
                       style: const TextStyle(fontSize: 12, color: Colors.red)),

@@ -35,6 +35,16 @@ String tr(String arabic) {
   return arabic;
 }
 
+/// ترجمة جملة فيها متغيرات: القاموس فيه `{name}` و`{count}` …
+/// وبنستبدلها بالقيم بعد الترجمة، فالترتيب والصياغة بيختلفوا حسب اللغة.
+String trf(String template, Map<String, Object?> values) {
+  var out = tr(template);
+  values.forEach((key, value) {
+    out = out.replaceAll('{$key}', value == null ? '' : '$value');
+  });
+  return out;
+}
+
 /// نسخة آمنة للـnull.
 String? trOrNull(String? arabic) => arabic == null ? null : tr(arabic);
 

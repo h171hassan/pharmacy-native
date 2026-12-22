@@ -335,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text('نسخة محفوظة: ${_bundle!.fetchedAt ?? ""}',
-                style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
           ),
         for (final group in _schema) _groupCard(group),
         _telegramCard(),
@@ -416,7 +416,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             Text(tr('ربط تليجرام'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
             Text(tr('حط التوكن ورقم الموبايل، وبعدين اكتشف الـChat ID. التوكن بيتخزن على السيرفر ومش بيرجع للقراءة أبدًا.'),
-                style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -492,7 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             Text(tr('تنبيهات الفروع'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
             Text(tr('التنبيهات بتتجمع باسم الفرع في رسالة واحدة للمالك. حدد الفروع فوق أو سيبها فاضية لكل الفروع النشطة.'),
-                style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: _alertsBusy ? null : _alertsTest,
@@ -633,7 +633,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(
                   children: [
-                    Expanded(child: Text(r[0], style: const TextStyle(fontSize: 12, color: PharmColors.muted))),
+                    Expanded(child: Text(r[0], style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))),
                     Text(r[1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   ],
                 ),
@@ -656,7 +656,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             Text(tr('المخازن'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
             if (wh.isEmpty)
-              Text(tr('مفيش مخازن مسجلة'), style: TextStyle(fontSize: 12, color: PharmColors.muted))
+              Text(tr('مفيش مخازن مسجلة'), style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))
             else
               for (final w in wh)
                 Padding(
@@ -665,7 +665,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     children: [
                       Expanded(child: Text(w.name, style: const TextStyle(fontSize: 13))),
                       Text('${w.branchName} · ${w.active ? "نشط" : "معطّل"}',
-                          style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                          style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                     ],
                   ),
                 ),
@@ -741,8 +741,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ),
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(u.email, style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                  SizedBox(height: 3),
+                  Text(u.email, style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
                   Text(
                     [
                       if (u.branchName.isNotEmpty) u.branchName,
@@ -751,7 +751,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       if (u.salary > 0) 'راتب ${u.salary.toStringAsFixed(0)}',
                       if (u.commissionPercent > 0) 'عمولة ${u.commissionPercent.toStringAsFixed(0)}%',
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 11, color: PharmColors.muted),
+                    style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
                   ),
                 ],
               ),

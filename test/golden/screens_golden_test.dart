@@ -1,0 +1,290 @@
+// لقطات الشاشات (golden tests): بترسم الشاشات كصور PNG من غير جهاز،
+// عشان نراجع التباين والقص والتداخل بالعين.
+//
+// التشغيل: flutter test test/golden/screens_golden_test.dart --update-goldens
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pharmacy_native/features/accounting/accounting_screen.dart';
+import 'package:pharmacy_native/features/settings/audit_log_screen.dart';
+import 'package:pharmacy_native/app/app_prefs.dart';
+import 'package:pharmacy_native/app/i18n.dart';
+import 'package:pharmacy_native/app/theme.dart';
+import 'package:pharmacy_native/data/api_client.dart';
+
+Future<void> _loadFonts() async {
+  final home = Platform.environment['HOME'] ?? '';
+  final icons = '$home/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  for (final entry in {
+    'Tajawal': ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf'],
+    if (File(icons).existsSync()) 'MaterialIcons': [icons],
+  }.entries) {
+    final loader = FontLoader(entry.key);
+    for (final path in entry.value) {
+      final bytes = File(path).readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    }
+    await loader.load();
+  }
+}
+
+Widget _wrap(Widget child, {required bool dark, required PharmPalette palette}) {
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: buildPharmacyTheme(palette: palette, brightness: dark ? Brightness.dark : Brightness.light),
+    builder: (context, widget) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: MediaQuery(
+        data: const MediaQueryData(size: Size(412, 915)),
+        child: widget ?? const SizedBox.shrink(),
+      ),
+    ),
+    home: child,
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadFonts();
+    I18n.setFromCode('ar');
+  });
+
+  // الثيمات الأربعة × الفاتح والغامق — سجل التدقيق (شاشة فيها نصوص وفلاتر كتير).
+  for (final palette in PharmPalette.all) {
+    for (final dark in [false, true]) {
+      testWidgets('سجل التدقيق — ${palette.nameEn} ${dark ? 'غامق' : 'فاتح'}', (tester) async {
+        tester.view.physicalSize = const Size(412, 720);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_wrap(
+          AuditLogScreen(api: _client(_mock(_auditPayload)), role: 'owner'),
+          dark: dark,
+          palette: palette,
+        ));
+        await tester.pump(const Duration(milliseconds: 300));
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/audit_${palette.id}_${dark ? 'dark' : 'light'}.png'),
+        );
+      });
+    }
+  }
+
+  // الحسابات × الثيمات الأربعة (فاتح/غامق)
+  for (final palette in PharmPalette.all) {
+    for (final dark in [false, true]) {
+      testWidgets('الحسابات — ${palette.nameEn} ${dark ? 'غامق' : 'فاتح'}', (tester) async {
+        tester.view.physicalSize = const Size(412, 720);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_wrap(
+          AccountingScreen(api: _client(_mock(_accountingPayload)), role: 'owner'),
+          dark: dark,
+          palette: palette,
+        ));
+        await tester.pump(const Duration(milliseconds: 300));
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/accounting_${palette.id}_${dark ? 'dark' : 'light'}.png'),
+        );
+      });
+    }
+  }
+
+  testWidgets('شريط المزامنة والتحديث — فاتح/غامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget page(bool dark) => _wrap(
+          Scaffold(
+            backgroundColor: dark ? const Color(0xFF0F1614) : PharmColors.bg,
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: const [
+                  SyncBarPreview(),
+                ],
+              ),
+            ),
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bars_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bars_dark.png'));
+  });
+
+  testWidgets('سجل التدقيق — فاتح', (tester) async {
+    tester.view.physicalSize = const Size(412, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(
+      AuditLogScreen(api: _client(_mock(_auditPayload)), role: 'owner'),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/audit_light.png'));
+  });
+
+  testWidgets('سجل التدقيق — غامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(
+      AuditLogScreen(api: _client(_mock(_auditPayload)), role: 'owner'),
+      dark: true,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/audit_dark.png'));
+  });
+
+  testWidgets('الحسابات العامة — فاتح', (tester) async {
+    tester.view.physicalSize = const Size(412, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(
+      AccountingScreen(api: _client(_mock(_accountingPayload)), role: 'owner'),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/accounting_light.png'));
+  });
+
+}
+
+/// معاينة شريط المزامنة بحالة «فيه عمليات مستنية» بدون أي شبكة.
+class SyncBarPreview extends StatelessWidget {
+  const SyncBarPreview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: PharmColors.warn.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: PharmColors.warn.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_upload_outlined, size: 18, color: PharmColors.warn),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text('3 عملية مستنية المزامنة',
+                    style: TextStyle(fontSize: 12, color: PharmColors.warn, fontWeight: FontWeight.w600)),
+                Text('آخر مزامنة 4:48 م', style: TextStyle(fontSize: 12, color: PharmColors.warn)),
+              ],
+            ),
+          ),
+          TextButton(onPressed: () {}, child: const Text('زامن دلوقتي', style: TextStyle(fontSize: 12))),
+        ],
+      ),
+    );
+  }
+}
+
+// ===== شاشات بتقرا من السيرفر — بنعملها mock عشان تثبت وناخد لقطة =====
+
+MockClient _mock(Map<String, dynamic> Function(String path) handler) {
+  return MockClient((request) async {
+    final body = handler(request.url.path);
+    return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+  });
+}
+
+ApiClient _client(MockClient client) =>
+    ApiClient(baseUrl: 'https://example.test', deviceId: 'golden-device', httpClient: client);
+
+Map<String, dynamic> _auditPayload(String path) => {
+      'ok': true,
+      'total': 3,
+      'limit': 50,
+      'offset': 0,
+      'users': [
+        {'id': 1007, 'name': 'مستخدم تطوير'},
+        {'id': 1008, 'name': 'أحمد كاشير'},
+      ],
+      'branches': [
+        {'id': 1003, 'name': 'الفرع الرئيسي'},
+        {'id': 1004, 'name': 'فرع اختبار التطبيق'},
+      ],
+      'actions': ['login', 'sale', 'transfer_reject'],
+      'rows': [
+        {
+          'id': 1,
+          'created_at': '2026-12-22 15:18:37',
+          'user_name': 'أحمد كاشير',
+          'role': 'cashier',
+          'branch_name': 'فرع اختبار التطبيق',
+          'branch_id': 1004,
+          'action': 'transfer_reject',
+          'entity': 'transfers',
+          'details': 'الكمية مش متاحة',
+        },
+        {
+          'id': 2,
+          'created_at': '2026-12-22 15:10:02',
+          'user_name': 'مستخدم تطوير',
+          'role': 'manager',
+          'branch_name': 'الفرع الرئيسي',
+          'branch_id': 1003,
+          'action': 'sale',
+          'entity': 'sales',
+          'details': 'TESTPHARMA-000070 · 84.00',
+        },
+        {
+          'id': 3,
+          'created_at': '2026-12-22 15:07:58',
+          'user_name': 'مستخدم تطوير',
+          'role': 'manager',
+          'branch_name': 'الفرع الرئيسي',
+          'branch_id': 1003,
+          'action': 'login',
+          'entity': 'users',
+          'details': 'manager',
+        },
+      ],
+    };
+
+Map<String, dynamic> _accountingPayload(String path) => {
+      'ok': true,
+      'accounts': [
+        {'code': '1000', 'name': 'الأصول', 'type': 'asset'},
+        {'code': '2000', 'name': 'الخصوم', 'type': 'liability'},
+        {'code': '4000', 'name': 'الإيرادات', 'type': 'revenue'},
+      ],
+      'trial': [
+        {'code': '1000', 'name': 'الأصول', 'type': 'asset', 'debit': 2538.70, 'credit': 0, 'balance': 2538.70},
+        {'code': '4000', 'name': 'الإيرادات', 'type': 'revenue', 'debit': 0, 'credit': 2538.70, 'balance': 2538.70},
+      ],
+      'entries': [
+        {
+          'id': 1,
+          'code': 'JE-6-MXYTVPP9-709',
+          'entry_date': '2026-12-22',
+          'description': 'فاتورة بيع TESTPHARMA-000070',
+          'ref': 'TESTPHARMA-000070',
+        },
+      ],
+    
+};

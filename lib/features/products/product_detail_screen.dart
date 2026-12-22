@@ -145,7 +145,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                     if (p.activeIngredient.isNotEmpty)
                       Text(p.activeIngredient,
-                          style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                   ],
                 ),
               ),
@@ -178,9 +178,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       children: [
         _stat(tr('صالح للصرف'), '$sellable', PharmColors.primary),
         const SizedBox(width: 10),
-        _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.danger : PharmColors.muted),
+        _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.danger : PharmColors.mutedOf(context)),
         const SizedBox(width: 10),
-        _stat(tr('متوسط التكلفة'), avgCost.toStringAsFixed(2), PharmColors.muted),
+        _stat(tr('متوسط التكلفة'), avgCost.toStringAsFixed(2), PharmColors.mutedOf(context)),
       ],
     );
   }
@@ -198,10 +198,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           children: [
             Text(value,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color)),
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             Text(label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: PharmColors.muted, fontSize: 11)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
           ],
         ),
       ),
@@ -265,7 +265,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                 Text(
                   '${b.expiryDate.isEmpty ? 'بدون صلاحية' : b.expiryDate} · ${b.qtyStrips} شريط · ${b.costStrip.toStringAsFixed(2)} ج.م',
-                  style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                 ),
               ],
             ),
@@ -275,7 +275,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           else if (near)
             InfoPill(text: tr('قرب ينتهي'), color: PharmColors.warn),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded, color: PharmColors.muted, size: 20),
+            icon: Icon(Icons.more_vert_rounded, color: PharmColors.mutedOf(context), size: 20),
             onSelected: (value) async {
               if (value == 'edit') {
                 final saved = await showBatchForm(context,
@@ -362,7 +362,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 children: [
                   Text('${row.product.stripPrice.toStringAsFixed(2)} ج.م',
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
-                  Text(_priceDiff(row.product), style: const TextStyle(fontSize: 10.5, color: PharmColors.muted)),
+                  Text(_priceDiff(row.product), style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context))),
                 ],
               ),
               const SizedBox(width: 8),
@@ -384,7 +384,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+            child: Text(label, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
           ),
           Expanded(
             child: Text(
@@ -408,6 +408,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           color: PharmColors.mintSoft,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Text(text, style: const TextStyle(color: PharmColors.muted, fontSize: 12.5, height: 1.6)),
+        child: Text(text, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5, height: 1.6)),
       );
 }

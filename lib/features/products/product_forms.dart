@@ -1,3 +1,4 @@
+import '../../app/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -151,7 +152,7 @@ class _ProductSheetState extends State<_ProductSheet> {
             const FieldLabel('اسم الصنف'),
             TextFormField(
               controller: _name,
-              decoration: const InputDecoration(hintText: 'مثال: أوجمنتين ١ جم'),
+              decoration: InputDecoration(hintText: tr('مثال: أوجمنتين ١ جم')),
               validator: (v) => (v == null || v.trim().isEmpty) ? 'اسم الصنف مطلوب' : null,
             ),
             const SizedBox(height: 12),
@@ -166,7 +167,7 @@ class _ProductSheetState extends State<_ProductSheet> {
             const FieldLabel('المادة الفعالة', hint: 'بتستخدم في البدائل'),
             TextFormField(
               controller: _ingredient,
-              decoration: const InputDecoration(hintText: 'أموكسيسيلين + كلافولانيك'),
+              decoration: InputDecoration(hintText: tr('أموكسيسيلين + كلافولانيك')),
             ),
             const SizedBox(height: 12),
             Row(
@@ -237,9 +238,9 @@ class _ProductSheetState extends State<_ProductSheet> {
             const SizedBox(height: 18),
             PrimaryButton(label: 'حفظ الصنف', busy: _busy, onPressed: _save, icon: Icons.save_outlined),
             const SizedBox(height: 8),
-            const Text('الحفظ بيتم على الجهاز الأول، والمزامنة بتحصل لما النت يرجع.',
+            Text('الحفظ بيتم على الجهاز الأول، والمزامنة بتحصل لما النت يرجع.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
         ),
       ),
@@ -309,7 +310,7 @@ class _BatchSheetState extends State<_BatchSheet> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     if (_expiry == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تاريخ الصلاحية مطلوب')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تاريخ الصلاحية مطلوب'))));
       return;
     }
     setState(() => _busy = true);
@@ -358,11 +359,11 @@ class _BatchSheetState extends State<_BatchSheet> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.event_outlined, color: PharmColors.muted, size: 20),
+                    Icon(Icons.event_outlined, color: PharmColors.mutedOf(context), size: 20),
                     const SizedBox(width: 10),
                     Text(_expiryText,
                         style: TextStyle(
-                            color: _expiry == null ? PharmColors.muted : PharmColors.ink,
+                            color: _expiry == null ? PharmColors.mutedOf(context) : PharmColors.ink,
                             fontWeight: _expiry == null ? FontWeight.w400 : FontWeight.w600)),
                   ],
                 ),

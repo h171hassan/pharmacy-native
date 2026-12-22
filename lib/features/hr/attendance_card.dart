@@ -108,8 +108,8 @@ class _AttendanceCardState extends State<AttendanceCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(tr('الحضور والانصراف'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                    const SizedBox(height: 2),
-                    Text(status, style: const TextStyle(fontSize: 12.5, color: PharmColors.muted)),
+                    SizedBox(height: 2),
+                    Text(status, style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context))),
                   ],
                 ),
               ),

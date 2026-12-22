@@ -118,7 +118,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                 const SizedBox(height: 4),
                 Text(tr('افتح وردية بعهدة الخزنة عشان تبدأ البيع والمصروفات.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                 const SizedBox(height: 16),
                 PrimaryButton(label: tr('فتح وردية'), icon: Icons.lock_open_rounded, onPressed: _openShift),
               ],
@@ -152,7 +152,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         Text(tr('آخر الورديات'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 8),
         if (_history.isEmpty)
-          Text(tr('مفيش ورديات سابقة'), style: TextStyle(color: PharmColors.muted)),
+          Text(tr('مفيش ورديات سابقة'), style: TextStyle(color: PharmColors.mutedOf(context))),
         for (final shift in _history)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -176,15 +176,15 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text('فتح ${_fmt(shift.openedAt)}${shift.closedAt.isEmpty ? '' : ' · غلق ${_fmt(shift.closedAt)}'}',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                 if (shift.expectedCash != null)
                   Text(
                     'متوقع ${shift.expectedCash!.toStringAsFixed(2)} · فعلي '
                     '${shift.countedCash?.toStringAsFixed(2) ?? '—'} · '
                     '${CashMath.differenceLabel(shift.difference ?? 0)}',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                   ),
               ],
             ),
@@ -200,7 +200,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Text(label, style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+          Text(label, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
           const Spacer(),
           Text('${value.toStringAsFixed(2)} ج.م',
               style: TextStyle(
@@ -233,7 +233,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         ),
         Expanded(
           child: _expenses.isEmpty
-              ? Center(child: Text(tr('مفيش مصروفات'), style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش مصروفات'), style: TextStyle(color: PharmColors.mutedOf(context))))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _expenses.length,
@@ -266,7 +266,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                                 Text('${e.methodLabel} · ${_fmt(e.createdAt)}${e.note.isEmpty ? '' : ' · ${e.note}'}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                               ],
                             ),
                           ),
@@ -328,7 +328,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('المتوقع: ${_expected.toStringAsFixed(2)} ج.م',
-                style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 10),
             TextField(
               controller: controller,
@@ -406,7 +406,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                           onSelected: (_) => setSheetState(() => method = m.$1),
                           selectedColor: PharmColors.primary,
                           labelStyle: TextStyle(
-                              color: method == m.$1 ? Colors.white : PharmColors.muted, fontSize: 12.5),
+                              color: method == m.$1 ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                           showCheckmark: false,
                         ),
                       ),

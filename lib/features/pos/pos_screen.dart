@@ -239,7 +239,7 @@ class _PosScreenState extends State<PosScreen> {
           ? Center(
               child: Text(
                 _search.text.trim().isEmpty ? 'مفيش أصناف متسحبة — اسحب من السيرفر' : 'مفيش نتائج للبحث',
-                style: const TextStyle(fontSize: 12.5, color: PharmColors.muted),
+                style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context)),
               ),
             )
           : ListView.builder(
@@ -292,7 +292,7 @@ class _PosScreenState extends State<PosScreen> {
                                     fontSize: 11,
                                     color: elsewhere
                                         ? PharmColors.warn
-                                        : (out ? PharmColors.danger : PharmColors.muted),
+                                        : (out ? PharmColors.danger : PharmColors.mutedOf(context)),
                                   ),
                                 ),
                                 if (elsewhere)
@@ -334,12 +334,12 @@ class _PosScreenState extends State<PosScreen> {
                           ),
                           TextButton(
                             onPressed: out ? null : () => _add(row),
-                            child: const Text('شريط', style: TextStyle(fontSize: 11.5)),
+                            child: Text('شريط', style: TextStyle(fontSize: 11.5)),
                           ),
                           if (box > 0)
                             TextButton(
                               onPressed: out ? null : () => _add(row, unit: SellUnit.box),
-                              child: const Text('علبة', style: TextStyle(fontSize: 11.5)),
+                              child: Text('علبة', style: TextStyle(fontSize: 11.5)),
                             ),
                           if (p.canSellUnit)
                             TextButton(
@@ -517,7 +517,7 @@ class _PosScreenState extends State<PosScreen> {
                   ),
                 const Divider(),
                 Text(tr('اتحفظت على الجهاز وهتتزامن لما النت يرجع.'),
-                    style: TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               ],
             ),
           ),
@@ -538,13 +538,13 @@ class _PosScreenState extends State<PosScreen> {
                   await widget.printService!.print(_receiptFor(sale, payment, items));
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text('اتبعتت للطباعة — ${widget.printService!.label}')),
+                      SnackBar(content: Text(trf('اتبعتت للطباعة — {printer}', {'printer': widget.printService!.label}))),
                     );
                   }
                 } catch (e) {
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text('تعذرت الطباعة: $e')),
+                      SnackBar(content: Text(trf('تعذرت الطباعة: {error}', {'error': '\$e'}))),
                     );
                   }
                 }
@@ -582,7 +582,7 @@ class _PosScreenState extends State<PosScreen> {
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, color: PharmColors.muted))),
+            Expanded(child: Text(label, style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context)))),
             Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
           ],
         ),
@@ -709,7 +709,7 @@ class _PosScreenState extends State<PosScreen> {
                         const Icon(Icons.point_of_sale_outlined, size: 54, color: PharmColors.line),
                         const SizedBox(height: 12),
                         Text(tr('السلة فاضية — ابدأ بمسح صنف'),
-                            style: TextStyle(color: PharmColors.muted)),
+                            style: TextStyle(color: PharmColors.mutedOf(context))),
                       ],
                     ),
                   )
@@ -738,7 +738,7 @@ class _PosScreenState extends State<PosScreen> {
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                                   Text(
                                     '${line.unitPrice.toStringAsFixed(2)} ج.م × ${line.qty} ${line.unitName}',
-                                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                                   ),
                                 ],
                               ),
@@ -746,7 +746,7 @@ class _PosScreenState extends State<PosScreen> {
                             IconButton(
                               onPressed: () => setState(() =>
                                   _cart = _cart.updateQty(line.productId, line.unit, line.qty - 1)),
-                              icon: const Icon(Icons.remove_circle_outline, color: PharmColors.muted),
+                              icon: Icon(Icons.remove_circle_outline, color: PharmColors.mutedOf(context)),
                             ),
                             Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
                             IconButton(
@@ -786,7 +786,7 @@ class _PosScreenState extends State<PosScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('${_cart.itemCount} صنف · ${_cart.stripsCount} شريط',
-                  style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               Text('${_totals.total.toStringAsFixed(2)} ج.م',
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
@@ -940,7 +940,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     _customerSearch.clear();
                     _points.clear();
                   }),
-                  child: const Text('تغيير', style: TextStyle(fontSize: 11.5)),
+                  child: Text('تغيير', style: TextStyle(fontSize: 11.5)),
                 ),
               ],
             ),
@@ -950,7 +950,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             controller: _customerSearch,
             decoration: InputDecoration(
               labelText: tr('العميل (للآجل ونقاط الولاء)'),
-              hintText: 'ابحث بالاسم أو رقم الموبايل',
+              hintText: tr('ابحث بالاسم أو رقم الموبايل'),
               isDense: true,
               prefixIcon: const Icon(Icons.search, size: 18),
             ),
@@ -1023,34 +1023,34 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('عميل جديد'),
+          title: Text(tr('عميل جديد')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'الاسم'),
+                  decoration: InputDecoration(labelText: tr('الاسم')),
                 ),
                 TextField(
                   controller: phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'رقم الموبايل'),
+                  decoration: InputDecoration(labelText: tr('رقم الموبايل')),
                 ),
                 TextField(
                   controller: address,
-                  decoration: const InputDecoration(labelText: 'العنوان (اختياري)'),
+                  decoration: InputDecoration(labelText: tr('العنوان (اختياري)')),
                 ),
                 TextField(
                   controller: notes,
-                  decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)'),
+                  decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)')),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حفظ'))),
           ],
         ),
       ),
@@ -1200,7 +1200,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   if (totals.roundingAmount != 0)
                     'تقريب ${totals.roundingAmount > 0 ? '+' : ''}${totals.roundingAmount.toStringAsFixed(2)}',
                 ].join(' · '),
-                style: const TextStyle(fontSize: 12, color: PharmColors.muted),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)),
               ),
             ],
             const SizedBox(height: 14),
@@ -1236,7 +1236,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         controller: _points,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: 'نقاط (${_customer!.loyaltyPoints})',
+                          labelText: trf('نقاط ({points})', {'points': _customer!.loyaltyPoints}),
                           isDense: true,
                         ),
                         onChanged: (_) {
@@ -1274,7 +1274,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                             children: [
                               Icon(m.$3,
                                   size: 20,
-                                  color: _method == m.$1 ? PharmColors.primary : PharmColors.muted),
+                                  color: _method == m.$1 ? PharmColors.primary : PharmColors.mutedOf(context)),
                               const SizedBox(height: 4),
                               Text(m.$2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                             ],
@@ -1303,9 +1303,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                       : 'الباقي ${payment.change.toStringAsFixed(2)}',
                   color: payment.due > 0 ? PharmColors.danger : PharmColors.primary,
                 ),
-                const Spacer(),
+                Spacer(),
                 Text('${widget.cart.stripsCount} شريط',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ],
             ),
             const SizedBox(height: 16),

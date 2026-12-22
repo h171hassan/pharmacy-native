@@ -186,7 +186,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   Text(
                     t('اللغة بتتغير فورًا والاتجاه بيتظبط معاها.',
                         'Language switches instantly and the layout direction follows it.'),
-                    style: const TextStyle(fontSize: 12, color: PharmColors.muted),
+                    style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)),
                   ),
                 ],
               ),
@@ -255,7 +255,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     subtitle: Text(
                       t('تنبيهات النواقص وقرب انتهاء الصلاحية وفرق العهدة وفشل المزامنة.',
                           'Alerts for low stock, near expiry, shift cash differences and sync failures.'),
-                      style: const TextStyle(fontSize: 11.5, color: PharmColors.muted, height: 1.5),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context), height: 1.5),
                     ),
                   ),
                 ],
@@ -279,7 +279,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   'آخر نسخة: ${_dateLabel(latest.createdAt)} · ${latest.sizeLabel}',
                   'Last backup: ${_dateLabel(latest.createdAt)} · ${latest.sizeLabel}',
                 ),
-          style: const TextStyle(fontSize: 12.5, color: PharmColors.muted),
+          style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context)),
         ),
         if (_pendingOps > 0)
           Padding(
@@ -352,7 +352,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         Text(
           t('نسخة تلقائية يومية بتتعمل عند فتح التطبيق، وبنحتفظ بآخر ٧ نسخ.',
               'A daily automatic backup runs on app start and the last 7 are kept.'),
-          style: const TextStyle(fontSize: 11, color: PharmColors.muted),
+          style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
         ),
       ],
     );

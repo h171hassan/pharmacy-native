@@ -130,7 +130,7 @@ class _ShiftLineState extends State<ShiftLine> {
       child: Row(
         children: [
           Icon(shift == null ? Icons.schedule_outlined : Icons.point_of_sale_outlined,
-              size: 20, color: shift == null ? PharmColors.muted : PharmColors.primary),
+              size: 20, color: shift == null ? PharmColors.mutedOf(context) : PharmColors.primary),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -145,7 +145,7 @@ class _ShiftLineState extends State<ShiftLine> {
                 if (shift != null)
                   Text(
                     '${tr('من')} ${_timeLabel(shift.openedAt)} · ${tr('عهدة')} ${shift.openingCash.toStringAsFixed(2)} ${tr('ج.م')}',
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.muted),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
                   ),
               ],
             ),

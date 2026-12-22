@@ -61,7 +61,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _pullError = '$e');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر السحب: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trf('تعذر السحب: {error}', {'error': '\$e'}))));
     } finally {
       if (mounted) setState(() => _pulling = false);
     }
@@ -97,11 +97,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الأصناف والتشغيلات'),
+        title: Text(tr('الأصناف والتشغيلات')),
         actions: [
           if (widget.onPull != null)
             IconButton(
-              tooltip: 'اسحب الأصناف من السيرفر',
+              tooltip: tr('اسحب الأصناف من السيرفر'),
               onPressed: _pulling ? null : _pull,
               icon: _pulling
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -114,7 +114,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             )),
             icon: const Icon(Icons.upload_file_rounded),
           ),
-          IconButton(tooltip: 'تحديث', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: tr('تحديث'), onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -122,7 +122,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         backgroundColor: PharmColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('صنف جديد'),
+        label: Text(tr('صنف جديد')),
       ),
       body: Column(
         children: [
@@ -132,12 +132,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
               controller: _search,
               onChanged: (_) => _load(),
               decoration: InputDecoration(
-                hintText: 'ابحث بالاسم أو الباركود أو المادة الفعالة',
-                prefixIcon: const Icon(Icons.search_rounded, color: PharmColors.muted),
+                hintText: tr('ابحث بالاسم أو الباركود أو المادة الفعالة'),
+                prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.close_rounded, color: PharmColors.muted),
+                        icon: Icon(Icons.close_rounded, color: PharmColors.mutedOf(context)),
                         onPressed: () {
                           _search.clear();
                           _load();
@@ -193,7 +193,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           _load();
         },
         labelStyle: TextStyle(
-          color: active ? Colors.white : PharmColors.muted,
+          color: active ? Colors.white : PharmColors.mutedOf(context),
           fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           fontSize: 12.5,
         ),
@@ -216,10 +216,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.medication_outlined, size: 52, color: PharmColors.line),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text(
               _search.text.isEmpty ? 'مفيش أصناف لسه.' : 'مفيش نتايج للبحث ده.',
-              style: const TextStyle(color: PharmColors.muted, fontSize: 14),
+              style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 14),
               textAlign: TextAlign.center,
             ),
             if (_pullError != null) ...[
@@ -236,7 +236,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               OutlinedButton.icon(
                 onPressed: _pulling ? null : _pull,
                 icon: const Icon(Icons.cloud_download_outlined, size: 18),
-                label: const Text('اسحب الأصناف من السيرفر'),
+                label: Text(tr('اسحب الأصناف من السيرفر')),
               ),
             ],
           ],
@@ -285,21 +285,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       _stockPill(row.state, row.sellable.round()),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Text('شريط ${p.priceStrip.toStringAsFixed(2)}',
-                          style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                     ],
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_left_rounded, color: PharmColors.muted),
+            Icon(Icons.chevron_left_rounded, color: PharmColors.mutedOf(context)),
           ],
         ),
       ),

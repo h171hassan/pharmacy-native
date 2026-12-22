@@ -85,7 +85,10 @@ class _AccountingScreenState extends State<AccountingScreen> {
             actions: [
               IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded), tooltip: tr('تحديث')),
             ],
-            bottom: TabBar(tabs: [
+            bottom: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
               Tab(text: tr('ميزان المراجعة')),
               Tab(text: tr('دليل الحسابات')),
               Tab(text: tr('دفتر اليومية')),
@@ -131,7 +134,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('${row['code']} · ${row['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        Text(_typeLabel('${row['type']}'), style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                        Text(_typeLabel('${row['type']}'), style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                       ],
                     ),
                   ),
@@ -140,7 +143,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                     children: [
                       Text('${tr('مدين')} ${_n(row['debit']).toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5)),
                       Text('${tr('دائن')} ${_n(row['credit']).toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                          style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                       Text(_n(row['balance']).toStringAsFixed(2),
                           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                     ],
@@ -199,13 +202,13 @@ class _AccountingScreenState extends State<AccountingScreen> {
                   Row(
                     children: [
                       Expanded(child: Text('${e['code']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-                      Text('${e['entry_date']}', style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                      Text('${e['entry_date']}', style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text('${e['description']}', style: const TextStyle(fontSize: 11.5)),
                   if ('${e['ref'] ?? ''}'.isNotEmpty)
-                    Text('${tr('مرجع')}: ${e['ref']}', style: const TextStyle(fontSize: 10.5, color: PharmColors.muted)),
+                    Text('${tr('مرجع')}: ${e['ref']}', style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context))),
                 ],
               ),
             ),

@@ -176,9 +176,9 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Text(tr('أقسام النظام'),
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                const Spacer(),
+                Spacer(),
                 Text('${_modules.length} ${tr('أقسام')}',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ],
             ),
             const SizedBox(height: 12),
@@ -232,10 +232,10 @@ class HomeScreen extends StatelessWidget {
             ],
             const SizedBox(height: 18),
   
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Center(
               child: Text('إصدار $versionLabel',
-                  style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
             ),
           ],
         ),
@@ -280,12 +280,12 @@ class HomeScreen extends StatelessWidget {
     final sync = onSync;
     if (sync == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('بجرب المزامنة…')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('بجرب المزامنة…'))));
     try {
       final result = await sync();
       messenger.showSnackBar(SnackBar(content: Text(result)));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('المزامنة فشلت: $e')));
+      messenger.showSnackBar(SnackBar(content: Text(trf('المزامنة فشلت: {error}', {'error': '\$e'}))));
     }
   }
 
@@ -318,11 +318,11 @@ class HomeScreen extends StatelessWidget {
                   Text(tr('الفروع'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   SizedBox(height: 2),
                   Text(tr('إضافة وتعديل فروع، مخزون كل فرع، وربط المستخدمين — للمالك'),
-                      style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_left, color: PharmColors.muted),
+            Icon(Icons.chevron_left, color: PharmColors.mutedOf(context)),
           ],
         ),
       ),
@@ -360,12 +360,12 @@ class HomeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                  SizedBox(height: 2),
+                  Text(subtitle, style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_left, color: PharmColors.muted),
+            Icon(Icons.chevron_left, color: PharmColors.mutedOf(context)),
           ],
         ),
       ),
@@ -484,7 +484,7 @@ class HomeScreen extends StatelessWidget {
         children: [
           SizedBox(
             width: 96,
-            child: Text(label, style: const TextStyle(color: PharmColors.muted, fontSize: 13)),
+            child: Text(label, style: TextStyle(color: PharmColors.muted, fontSize: 13)),
           ),
           Expanded(
             child: Text(
@@ -605,7 +605,7 @@ class HomeScreen extends StatelessWidget {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${m.title} — الشاشة دي مش متاحة على الجهاز ده')),
+          SnackBar(content: Text(trf('{module} — الشاشة دي مش متاحة على الجهاز ده', {'module': m.title}))),
         );
       },
       child: Container(

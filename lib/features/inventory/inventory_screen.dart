@@ -131,7 +131,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             onChanged: (_) => _load(),
             decoration: InputDecoration(
               hintText: tr('ابحث عن صنف'),
-              prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
+              prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
             ),
           ),
         ),
@@ -150,7 +150,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _filtered.isEmpty
-              ? Center(child: Text(tr('مفيش أصناف'), style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش أصناف'), style: TextStyle(color: PharmColors.mutedOf(context))))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: _filtered.length,
@@ -173,7 +173,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
           setState(() => _filter = value);
         },
         selectedColor: PharmColors.primary,
-        labelStyle: TextStyle(color: active ? Colors.white : PharmColors.muted, fontSize: 12.5),
+        labelStyle: TextStyle(color: active ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
         showCheckmark: false,
       ),
     );
@@ -199,7 +199,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                 Text('حد التنبيه ${p.minStrips} شريط · ${line.batches.length} تشغيلة',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               ],
             ),
           ),
@@ -275,7 +275,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _transfers.isEmpty
-              ? Center(child: Text(tr('مفيش تحويلات'), style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش تحويلات'), style: TextStyle(color: PharmColors.mutedOf(context))))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _transfers.length,
@@ -323,9 +323,9 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Text('${t.strips} ${tr('شريط')} · ${t.items.length} ${tr('صنف')}',
-              style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+              style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           if (t.status == 'rejected' && (t.rejectReason.isNotEmpty || t.note.isNotEmpty))
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -336,7 +336,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('${tr('تمت الموافقة')} ${t.approvedAt}',
-                  style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                  style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
             ),
           if (_canActOn(t))
             Row(
@@ -430,7 +430,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _shortages.isEmpty
-              ? Center(child: Text(tr('مفيش نواقص 👌'), style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش نواقص 👌'), style: TextStyle(color: PharmColors.mutedOf(context))))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _shortages.length,
@@ -458,7 +458,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                                     // النواقص بالعلبة زي ما النظام بيعرضها، ومعاها الشريط.
                                     'المخزون ${_boxes(s.stockBoxes)} علبة (${_qty(s.stockStrips)} شريط)'
                                     ' · الحد ${_boxes(s.minStockBoxes)} علبة',
-                                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                               ],
                             ),
                           ),
@@ -589,7 +589,7 @@ class _TransferItemsSheetState extends State<_TransferItemsSheet> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: tr('ابحث عن صنف'),
-              prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
+              prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
             ),
           ),
           const SizedBox(height: 8),

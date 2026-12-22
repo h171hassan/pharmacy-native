@@ -100,6 +100,26 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     }).toList();
   }
 
+  /// «2026-12-22 15:18:37» → «2026-12-22 · 15:18».
+  String _stamp(String raw) {
+    final parts = raw.split(' ');
+    if (parts.length < 2) return raw;
+    final time = parts[1].split(':');
+    return '${parts[0]} · ${time.take(2).join(':')}';
+  }
+
+  String _entityLabel(String entity) => switch (entity) {
+        'transfers' => tr('تحويلات'),
+        'sales' => tr('مبيعات'),
+        'users' => tr('مستخدمون'),
+        'products' => tr('أصناف'),
+        'returns' => tr('مرتجعات'),
+        'expenses' => tr('مصروفات'),
+        'stocktake' => tr('جرد'),
+        'settings' => tr('إعدادات'),
+        _ => entity,
+      };
+
   String _actionLabel(String action) => switch (action) {
         'login' => tr('دخول'),
         'logout' => tr('خروج'),
@@ -154,7 +174,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                 children: [
                   TextButton(
                     onPressed: () async {
@@ -186,11 +208,11 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                     },
                     child: Text(_to == null ? tr('إلى تاريخ') : _date(_to!), style: const TextStyle(fontSize: 11.5)),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   DropdownButton<String>(
                     value: _action.isEmpty ? '' : _action,
                     underline: const SizedBox.shrink(),
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.ink),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.inkOf(context), fontFamily: kFontFamily),
                     items: [
                       DropdownMenuItem(value: '', child: Text(tr('كل الأنواع'))),
                       for (final a in _actions) DropdownMenuItem(value: a, child: Text(_actionLabel(a))),
@@ -203,15 +225,18 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   ),
                 ],
               ),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                 children: [
                   DropdownButton<String>(
                     value: _userId.isEmpty ? '' : _userId,
                     underline: const SizedBox.shrink(),
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.ink),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.inkOf(context), fontFamily: kFontFamily),
                     items: [
                       DropdownMenuItem(value: '', child: Text(tr('كل المستخدمين'))),
                       for (final u in _users)
@@ -227,7 +252,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   DropdownButton<String>(
                     value: _branchId.isEmpty ? '' : _branchId,
                     underline: const SizedBox.shrink(),
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.ink),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.inkOf(context), fontFamily: kFontFamily),
                     items: [
                       DropdownMenuItem(value: '', child: Text(tr('كل الفروع'))),
                       for (final b in _branches)
@@ -239,9 +264,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                       _load();
                     },
                   ),
-                  const Spacer(),
-                  Text('$_total ${tr('حركة')}', style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                  SizedBox(width: 12),
+                  Text('$_total ${tr('حركة')}', style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                 ],
+              ),
               ),
             ),
             Expanded(
@@ -263,12 +289,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          '${_actionLabel('${row['action']}')} · ${row['entity'] ?? ''}',
+                                          '${_actionLabel('${row['action']}')} · ${_entityLabel('${row['entity'] ?? ''}')}',
                                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                                         ),
                                       ),
-                                      Text('${row['created_at'] ?? ''}',
-                                          style: const TextStyle(fontSize: 10.5, color: PharmColors.muted)),
+                                      Text(_stamp('${row['created_at'] ?? ''}'),
+                                          style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context))),
                                     ],
                                   ),
                                   const SizedBox(height: 2),
@@ -276,7 +302,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                                     '${row['user_name'] ?? ''}'
                                     '${'${row['role'] ?? ''}'.isEmpty ? '' : ' · ${row['role']}'}'
                                     '${'${row['branch_name'] ?? ''}'.isEmpty ? '' : ' · ${row['branch_name']}'}',
-                                    style: const TextStyle(fontSize: 11.5, color: PharmColors.muted),
+                                    style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
                                   ),
                                   if ('${row['details'] ?? ''}'.isNotEmpty)
                                     Text('${row['details']}',
@@ -299,8 +325,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                         },
                   child: Text(tr('السابق')),
                 ),
-                Text('${_offset + 1}–${_offset + _rows.length} / $_total',
-                    style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                Text('$_total / ${_offset + _rows.length}–${_offset + 1}',
+                    style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                 TextButton(
                   onPressed: _loading || _offset + _rows.length >= _total
                       ? null

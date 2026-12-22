@@ -87,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 4),
             Text(tr('دخول فريق الصيدلية'),
-                style: TextStyle(color: PharmColors.muted, fontSize: 13.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13.5)),
             if (lic != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -157,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         hintText: '••••••••',
                         suffixIcon: IconButton(
                           icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                              color: PharmColors.muted),
+                              color: PharmColors.mutedOf(context)),
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
@@ -192,9 +192,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Text('الجهاز مفعّل · ${lic?.clientName ?? ''}',
-                style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
         ),
       ),

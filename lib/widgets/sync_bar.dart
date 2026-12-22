@@ -51,7 +51,7 @@ class _SyncBarState extends State<SyncBar> {
                 s.lastSuccessAt == null
                     ? tr('متزامن مع السيرفر')
                     : '${tr('متزامن')} · ${tr('آخر مزامنة')} ${s.lastSuccessLabel}',
-                style: const TextStyle(fontSize: 11.5, color: PharmColors.muted),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
               ),
             ),
           ],
@@ -60,7 +60,7 @@ class _SyncBarState extends State<SyncBar> {
     }
 
     final offline = !s.online;
-    final color = offline ? PharmColors.danger : (s.pending > 0 ? PharmColors.warn : PharmColors.muted);
+    final color = offline ? PharmColors.danger : (s.pending > 0 ? PharmColors.warn : PharmColors.mutedOf(context));
     final icon = offline
         ? Icons.cloud_off_rounded
         : s.pending > 0

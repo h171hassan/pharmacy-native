@@ -382,7 +382,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         if (_claims.isEmpty)
           Padding(
             padding: EdgeInsets.all(20),
-            child: Text(tr('مفيش مطالبات'), style: TextStyle(color: PharmColors.muted)),
+            child: Text(tr('مفيش مطالبات'), style: TextStyle(color: PharmColors.mutedOf(context))),
           ),
         for (final claim in _claims) _claimTile(claim),
       ],
@@ -410,7 +410,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                 Text(claim.saleCode.isEmpty ? tr('فاتورة') : claim.saleCode,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 Text('${claim.companyName} · ${claim.amount.toStringAsFixed(2)} ج.م',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               ],
             ),
           ),
@@ -446,7 +446,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         if (_chronic.isEmpty)
-          Text(tr('مفيش أدوية مزمنة مسجلة'), style: TextStyle(color: PharmColors.muted)),
+          Text(tr('مفيش أدوية مزمنة مسجلة'), style: TextStyle(color: PharmColors.mutedOf(context))),
         for (final med in _chronic)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -467,9 +467,9 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       Text('${med.customerName} · ${med.dose} · كل ${med.refillDays} يوم',
-                          style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                       Text('الصرف القادم: ${med.nextRefill.isEmpty ? '—' : med.nextRefill}',
-                          style: const TextStyle(color: PharmColors.muted, fontSize: 11)),
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
                     ],
                   ),
                 ),
@@ -497,10 +497,10 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 4),
         Text(tr('الصرف من الكاشير بيتسجل تلقائيًا، والقيد اليدوي للاستلام والجرد والإتلاف.'),
-            style: TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+            style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
         const SizedBox(height: 12),
         if (_controlled.isEmpty)
-          Text(tr('مفيش قيود'), style: TextStyle(color: PharmColors.muted)),
+          Text(tr('مفيش قيود'), style: TextStyle(color: PharmColors.mutedOf(context))),
         for (final entry in _controlled)
           Container(
             margin: const EdgeInsets.only(bottom: 8),

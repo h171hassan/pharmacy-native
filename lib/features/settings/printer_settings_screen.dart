@@ -1,3 +1,4 @@
+import '../../app/i18n.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -89,7 +90,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
       raster: _raster,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتحفظت إعدادات الطباعة')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('اتحفظت إعدادات الطباعة'))));
     setState(() {});
   }
 
@@ -102,7 +103,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
       final service = PrintService(widget.settings, onSystemText: widget.onSystemText);
       await service.print(service.sampleReceipt());
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('اتبعثت للطباعة — ${service.label}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trf('اتبعثت للطباعة — {printer}', {'printer': service.label}))));
       }
     } catch (e) {
       if (mounted) setState(() => _error = 'تعذرت الطباعة: $e');
@@ -114,7 +115,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('إعدادات الطباعة')),
+      appBar: AppBar(title: Text(tr('إعدادات الطباعة'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -122,7 +123,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('نوع الطباعة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text('نوع الطباعة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 10),
                 for (final option in [
                   ('system', 'طباعة عادية (PDF/نظام)', Icons.print_outlined),
@@ -181,18 +182,18 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      const Text('طابعة ويندوز', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text('طابعة ويندوز', style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
-                      TextButton(onPressed: () => _loadDevices('windows'), child: const Text('تحديث القائمة')),
+                      TextButton(onPressed: () => _loadDevices('windows'), child: Text(tr('تحديث القائمة'))),
                     ],
                   ),
                   if (_winPrinters.isEmpty)
-                    const Text('مفيش طابعات — ثبّت الطابعة من إعدادات ويندوز الأول.',
-                        style: TextStyle(color: PharmColors.muted, fontSize: 12.5))
+                    Text('مفيش طابعات — ثبّت الطابعة من إعدادات ويندوز الأول.',
+                        style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5))
                   else
                     DropdownButtonFormField<String>(
                       initialValue: _winPrinters.contains(_printerName) ? _printerName : _winPrinters.first,
-                      decoration: const InputDecoration(labelText: 'اسم الطابعة', isDense: true),
+                      decoration: InputDecoration(labelText: tr('اسم الطابعة'), isDense: true),
                       items: [
                         for (final name in _winPrinters)
                           DropdownMenuItem(value: name, child: Text(name, style: const TextStyle(fontSize: 13))),
@@ -200,9 +201,9 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                       onChanged: (v) => setState(() => _printerName = v ?? ''),
                     ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'الطباعة بتتبعت خام (RAW) للطابعة، زي برامج الكاشير على ويندوز — مناسبة للطابعات الحرارية الموصولة USB أو المشتركة على الجهاز.',
-                    style: TextStyle(color: PharmColors.muted, fontSize: 11.5, height: 1.5),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5, height: 1.5),
                   ),
                 ],
               ),
@@ -214,14 +215,14 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      const Text('الأجهزة المقترنة', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text('الأجهزة المقترنة', style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
-                      TextButton(onPressed: () => _loadDevices('bluetooth'), child: const Text('تحديث')),
+                      TextButton(onPressed: () => _loadDevices('bluetooth'), child: Text(tr('تحديث'))),
                     ],
                   ),
                   if (_bluetooth.isEmpty)
-                    const Text('مفيش أجهزة — اقترن بالطابعة من إعدادات البلوتوث الأول.',
-                        style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                    Text('مفيش أجهزة — اقترن بالطابعة من إعدادات البلوتوث الأول.',
+                        style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                   for (final d in _bluetooth)
                     ListTile(
                       dense: true,
@@ -244,13 +245,13 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      const Text('أجهزة USB', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text('أجهزة USB', style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
-                      TextButton(onPressed: () => _loadDevices('usb'), child: const Text('تحديث')),
+                      TextButton(onPressed: () => _loadDevices('usb'), child: Text(tr('تحديث'))),
                     ],
                   ),
                   if (_usb.isEmpty)
-                    const Text('مفيش أجهزة USB موصولة.', style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                    Text('مفيش أجهزة USB موصولة.', style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                   for (final d in _usb)
                     ListTile(
                       dense: true,
@@ -274,10 +275,10 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _raster,
                   onChanged: (v) => setState(() => _raster = v),
-                  title: const Text('طباعة الإيصال كصورة', style: TextStyle(fontSize: 13.5)),
-                  subtitle: const Text(
+                  title: Text('طباعة الإيصال كصورة', style: TextStyle(fontSize: 13.5)),
+                  subtitle: Text(
                     'فعّلها لو الحروف العربية طلعت رموز على الطابعة الحرارية — الإيصال بيتطبع كصورة، أبطأ شوية بس مضمون.',
-                    style: TextStyle(fontSize: 11.5, color: PharmColors.muted, height: 1.5),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context), height: 1.5),
                   ),
                 ),
               ],
@@ -290,12 +291,12 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           OutlinedButton.icon(
             onPressed: _busy ? null : _test,
             icon: const Icon(Icons.print_rounded),
-            label: const Text('تجربة طباعة'),
+            label: Text(tr('تجربة طباعة')),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'الأذونات (بلوتوث/USB) بتتطلب وقت أول طباعة بس، ومش إلزامية لو مش بتطبع.',
-            style: TextStyle(color: PharmColors.muted, fontSize: 11.5),
+            style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
             textAlign: TextAlign.center,
           ),
         ],

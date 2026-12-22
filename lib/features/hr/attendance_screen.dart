@@ -186,7 +186,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
               Text(tr('سجّل حضورك أو انصرافك'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 4),
               Text(tr('ببياناتك إنت — التحقق من السيرفر، مش من الجهاز.'),
-                  style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
               const SizedBox(height: 12),
               TextField(
                 controller: _email,
@@ -270,7 +270,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                       children: [
                         Text(r.userName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                         if (r.branchName.isNotEmpty)
-                          Text(r.branchName, style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                          Text(r.branchName, style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                       ],
                     ),
                   ),
@@ -337,7 +337,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                             });
                           }
                         },
-                        child: Text('من: ${fmt(from)}'),
+                        child: Text(trf('من: {date}', {'date': fmt(from)})),
                       ),
                     ),
                     Expanded(
@@ -351,7 +351,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                           );
                           if (picked != null) setLocal(() => to = picked);
                         },
-                        child: Text('إلى: ${fmt(to)}'),
+                        child: Text(trf('إلى: {date}', {'date': fmt(to)})),
                       ),
                     ),
                   ],
@@ -425,7 +425,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('إلغاء الغياب؟')),
-        content: Text('${row.userName} — ${row.kindLabel} ${row.rangeLabel}\nالخصم هيتشال من المرتب.'),
+        content: Text(trf('{name} — {kind} {range}\nالخصم هيتشال من المرتب.', {'name': row.userName, 'kind': row.kindLabel, 'range': row.rangeLabel})),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إلغاء الغياب'))),
@@ -494,9 +494,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                       children: [
                         Text(row.userName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                         Text('${row.kindLabel} · ${row.rangeLabel}${row.paid ? ' · مدفوع' : ' · غير مدفوع'}',
-                            style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                            style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                         if (row.note.isNotEmpty)
-                          Text(row.note, style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                          Text(row.note, style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                       ],
                     ),
                   ),

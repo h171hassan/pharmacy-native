@@ -192,7 +192,7 @@ class _AlertsBellState extends State<AlertsBell> {
                   padding: EdgeInsets.all(24),
                   child: Center(
                     child: Text(tr('مفيش تنبيهات دلوقتي — المخزون والصلاحيات تمام.'),
-                        style: TextStyle(color: PharmColors.muted, fontSize: 13)),
+                        style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13)),
                   ),
                 ),
               if (_server.isNotEmpty) ...[
@@ -230,9 +230,9 @@ class _AlertsBellState extends State<AlertsBell> {
                                               : FontWeight.w500)),
                                   if ('${n['body'] ?? ''}'.isNotEmpty)
                                     Text('${n['body']}',
-                                        style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                                        style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                                   Text('${n['created_at'] ?? ''}',
-                                      style: const TextStyle(fontSize: 10, color: PharmColors.muted)),
+                                      style: TextStyle(fontSize: 10, color: PharmColors.mutedOf(context))),
                                 ],
                               ),
                             ),
@@ -256,7 +256,7 @@ class _AlertsBellState extends State<AlertsBell> {
                           Icon(_icon(alert.kind),
                               size: 20,
                               color: _read.contains(alert.key)
-                                  ? PharmColors.muted
+                                  ? PharmColors.mutedOf(context)
                                   : (alert.severity >= 2 ? PharmColors.danger : PharmColors.warn)),
                           const SizedBox(width: 10),
                           Expanded(
@@ -274,16 +274,16 @@ class _AlertsBellState extends State<AlertsBell> {
                                               fontSize: 13.5)),
                                     ),
                                     if (_read.contains(alert.key))
-                                      const Icon(Icons.done_all, size: 14, color: PharmColors.muted),
+                                      Icon(Icons.done_all, size: 14, color: PharmColors.mutedOf(context)),
                                   ],
                                 ),
-                                const SizedBox(height: 2),
+                                SizedBox(height: 2),
                                 Text(alert.detail,
-                                    style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                                    style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_left, size: 18, color: PharmColors.muted),
+                          Icon(Icons.chevron_left, size: 18, color: PharmColors.mutedOf(context)),
                         ],
                       ),
                     ),
@@ -294,7 +294,7 @@ class _AlertsBellState extends State<AlertsBell> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     tr('فعّل «إشعارات التطبيق» من إعدادات التطبيق عشان التنبيهات توصلك كإشعار على الموبايل.'),
-                    style: TextStyle(fontSize: 11.5, color: PharmColors.muted.withValues(alpha: 0.9)),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context).withValues(alpha: 0.9)),
                   ),
                 ),
             ],

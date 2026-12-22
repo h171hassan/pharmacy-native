@@ -141,13 +141,13 @@ class _StocktakeViewState extends State<StocktakeView> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('اعتماد الجرد'),
+        title: Text(tr('اعتماد الجرد')),
         content: Text(changed == 0
             ? 'مفيش فروق في العد. اعتماد الجرد هيسجّل الجلسة من غير تغيير مخزون.'
             : 'فيه $changed بند بفرق. الاعتماد هيسوّي المخزون على العد الفعلي.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('اعتمد')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('اعتمد'))),
         ],
       ),
     );
@@ -199,11 +199,11 @@ class _StocktakeViewState extends State<StocktakeView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('جرد المخزون', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text('جرد المخزون', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'ابدأ جرد جديد، عدّ كل تشغيلة، احفظ العد محليًا لو حبيت، وبعدين اعتمد الجرد عشان المخزون يتسوّى.',
-                style: TextStyle(fontSize: 12, color: PharmColors.muted, height: 1.6),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context), height: 1.6),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -219,17 +219,17 @@ class _StocktakeViewState extends State<StocktakeView> {
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _loadItems,
                       icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('تحديث البنود'),
+                      label: Text(tr('تحديث البنود')),
                     ),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _saveDraft,
                       icon: const Icon(Icons.save_outlined, size: 18),
-                      label: Text('حفظ العد ($_savedDrafts)'),
+                      label: Text(trf('حفظ العد ({count})', {'count': _savedDrafts})),
                     ),
                     FilledButton.icon(
                       onPressed: _busy ? null : _apply,
                       icon: const Icon(Icons.done_all, size: 18),
-                      label: const Text('اعتماد الجرد'),
+                      label: Text(tr('اعتماد الجرد')),
                     ),
                   ],
                 ],
@@ -240,11 +240,12 @@ class _StocktakeViewState extends State<StocktakeView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const LinearProgressIndicator(minHeight: 3),
-                    if (_applying) const Padding(
-                      padding: EdgeInsets.only(top: 6),
-                      child: Text('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد ٣ دقايق. سيب الشاشة مفتوحة.',
-                          style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
-                    ),
+                    if (_applying)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد ٣ دقايق. سيب الشاشة مفتوحة.',
+                            style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+                      ),
                   ],
                 ),
               ),
@@ -270,11 +271,11 @@ class _StocktakeViewState extends State<StocktakeView> {
         ],
         const SizedBox(height: 12),
         if (_lines.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 30),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 30),
             child: Center(
               child: Text('مفيش بنود جرد لسه — اضغط «بدء جرد جديد».',
-                  style: TextStyle(color: PharmColors.muted, fontSize: 13)),
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13)),
             ),
           )
         else
@@ -306,7 +307,7 @@ class _StocktakeViewState extends State<StocktakeView> {
                 Text(line.productName, maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13)),
                 Text('تشغيلة ${line.batchNo.isEmpty ? "—" : line.batchNo} · صلاحية ${line.expiryDate}',
-                    style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                    style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                 if (hasDiff)
                   Text('${tr('فرق')} ${diff > 0 ? "+" : ""}'
                       '${formatPacks(diff.abs(), stripsPerBox: line.stripsPerBox, unitsPerStrip: line.unitsPerStrip)}',
@@ -318,7 +319,7 @@ class _StocktakeViewState extends State<StocktakeView> {
             ),
           ),
           Text('${tr('النظام')} ${formatPacks(line.systemQty, stripsPerBox: line.stripsPerBox, unitsPerStrip: line.unitsPerStrip)}',
-              style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+              style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           const SizedBox(width: 10),
           SizedBox(
             width: 78,
@@ -326,9 +327,9 @@ class _StocktakeViewState extends State<StocktakeView> {
               controller: _controllers[line.id],
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.center,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                labelText: 'الفعلي',
+                labelText: tr('الفعلي'),
                 border: OutlineInputBorder(),
               ),
               onChanged: (value) {

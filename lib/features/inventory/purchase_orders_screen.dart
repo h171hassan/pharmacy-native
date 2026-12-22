@@ -90,7 +90,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
                         padding: const EdgeInsets.only(top: 60),
                         child: Center(
                           child: Text(tr('مفيش أوامر شراء لسه'),
-                              style: const TextStyle(color: PharmColors.muted)),
+                              style: TextStyle(color: PharmColors.mutedOf(context))),
                         ),
                       ),
                     for (final order in _orders) ...[
@@ -151,18 +151,18 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(order.supplierName.isEmpty ? '—' : order.supplierName,
-                  style: const TextStyle(fontSize: 12.5, color: PharmColors.muted)),
+                  style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context))),
               const SizedBox(height: 8),
               Row(
                 children: [
                   _chip(statusLabel, PharmColors.primary),
                   const SizedBox(width: 8),
-                  _chip('${order.total.toStringAsFixed(2)} ${tr('ج.م')}', PharmColors.muted),
-                  const Spacer(),
+                  _chip('${order.total.toStringAsFixed(2)} ${tr('ج.م')}', PharmColors.mutedOf(context)),
+                  Spacer(),
                   Text(_dateLabel(order.createdAt),
-                      style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                      style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                 ],
               ),
             ],
@@ -201,8 +201,8 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
           children: [
             Text(order.code.isEmpty ? tr('أمر شراء (لسه ما اتزامنش)') : order.code,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(order.supplierName, style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+            SizedBox(height: 4),
+            Text(order.supplierName, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 12),
             for (final line in lines)
               Padding(
@@ -218,7 +218,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
                             '${line.qtyBoxes.toStringAsFixed(0)} ${tr('علبة')}'
                             '${line.bonusBoxes > 0 ? ' + ${line.bonusBoxes.toStringAsFixed(0)} ${tr('بونص')}' : ''}'
                             ' × ${line.costBox.toStringAsFixed(2)}',
-                            style: const TextStyle(fontSize: 11, color: PharmColors.muted),
+                            style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
                           ),
                         ],
                       ),
@@ -369,7 +369,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(tr('ضيف أصناف للأمر من البحث فوق'),
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ),
             for (var i = 0; i < _lines.length; i++) _lineTile(i),
             const SizedBox(height: 12),

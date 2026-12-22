@@ -170,7 +170,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                       children: [
                         Text(tr('الأرقام من الدفاتر المحاسبية مباشرة'),
-                            style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                            style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                         const SizedBox(height: 8),
                         ..._buildRows(),
                       ],
@@ -228,7 +228,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                         Text('${row['entry_date'] ?? ''} · ${row['description'] ?? row['name'] ?? ''}',
                             style: const TextStyle(fontSize: 12)),
                         if ('${row['ref'] ?? ''}'.isNotEmpty)
-                          Text('${tr('مرجع')}: ${row['ref']}', style: const TextStyle(fontSize: 10.5, color: PharmColors.muted)),
+                          Text('${tr('مرجع')}: ${row['ref']}', style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context))),
                       ],
                     ),
                   ),

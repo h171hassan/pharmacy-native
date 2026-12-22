@@ -42,7 +42,8 @@ void main() {
       expect(light.brightness, Brightness.light);
       expect(dark.brightness, Brightness.dark);
       expect(light.colorScheme.primary, PharmPalette.byId('purple').primary);
-      expect(dark.colorScheme.primary, PharmPalette.byId('purple').primary);
+      // في الغامق بنفتّح لون الثيم عشان النص عليه يبان.
+      expect(dark.colorScheme.primary, Color.lerp(PharmPalette.byId('purple').primary, Colors.white, 0.45));
       // التبويب المفتوح ليه خلفية مختلفة عن غير المفتوح
       expect(light.tabBarTheme.indicator, isNotNull);
       expect(light.tabBarTheme.labelColor, isNot(light.tabBarTheme.unselectedLabelColor));

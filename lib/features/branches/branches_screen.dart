@@ -215,7 +215,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
                 Text(tr('ربط المستخدمين بالفروع'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 4),
                 Text(tr('اختار الفرع لكل مستخدم. «بدون فرع» بيفصل المستخدم.'),
-                    style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                 const SizedBox(height: 10),
                 for (final u in _users)
                   Padding(
@@ -227,7 +227,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(u.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                              Text('${u.email} · ${u.role}', style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                              Text('${u.email} · ${u.role}', style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                             ],
                           ),
                         ),
@@ -346,12 +346,12 @@ class _BranchesScreenState extends State<BranchesScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(b.active ? tr('نشط') : tr('معطّل'),
-                      style: TextStyle(color: b.active ? Colors.white : PharmColors.muted, fontSize: 10.5)),
+                      style: TextStyle(color: b.active ? Colors.white : PharmColors.mutedOf(context), fontSize: 10.5)),
                 ),
               ],
             ),
             if (b.code.isNotEmpty)
-              Text('كود: ${b.code}', style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+              Text('كود: ${b.code}', style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             const SizedBox(height: 6),
             Wrap(
               spacing: 14,
@@ -363,9 +363,9 @@ class _BranchesScreenState extends State<BranchesScreen> {
               ],
             ),
             if (b.managerName.isNotEmpty)
-              Text('المدير: ${b.managerName}', style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+              Text('المدير: ${b.managerName}', style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
             if (b.address.isNotEmpty)
-              Text(b.address, style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+              Text(b.address, style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             const SizedBox(height: 6),
             Row(
               children: [

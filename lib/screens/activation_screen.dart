@@ -161,7 +161,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
             const SizedBox(height: 4),
             Text(tr('تفعيل الجهاز — مرة واحدة بس'),
-                style: TextStyle(color: PharmColors.muted, fontSize: 13.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13.5)),
             const SizedBox(height: 22),
             PharmCard(
               child: Column(
@@ -184,10 +184,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Text(
                     widget.reason ?? tr('اختار الصيدلية، وأدخل مفتاح الترخيص واسم الجهاز عشان تفعّل السيستم.'),
-                    style: const TextStyle(color: PharmColors.muted, height: 1.6, fontSize: 13.5),
+                    style: TextStyle(color: PharmColors.mutedOf(context), height: 1.6, fontSize: 13.5),
                   ),
                   const SizedBox(height: 16),
                   _targetSwitch(),
@@ -208,7 +208,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       suffixIcon: IconButton(
                         tooltip: _obscureKey ? tr('إظهار') : tr('إخفاء'),
                         icon: Icon(_obscureKey ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                            color: PharmColors.muted),
+                            color: PharmColors.mutedOf(context)),
                         onPressed: () => setState(() => _obscureKey = !_obscureKey),
                       ),
                     ),
@@ -243,10 +243,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       child: Row(
                         children: [
                           Icon(_showAdvanced ? Icons.expand_less : Icons.expand_more,
-                              color: PharmColors.muted, size: 20),
+                              color: PharmColors.mutedOf(context), size: 20),
                           const SizedBox(width: 6),
                           Text(tr('إعدادات متقدمة'),
-                              style: TextStyle(color: PharmColors.muted, fontWeight: FontWeight.w600)),
+                              style: TextStyle(color: PharmColors.mutedOf(context), fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -272,13 +272,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.fingerprint, size: 15, color: PharmColors.muted),
+                      Icon(Icons.fingerprint, size: 15, color: PharmColors.mutedOf(context)),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           'معرّف التثبيت: ${widget.settings.installId}',
                           textDirection: TextDirection.ltr,
-                          style: const TextStyle(color: PharmColors.muted, fontSize: 11),
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -289,7 +289,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
             ),
             const SizedBox(height: 18),
             Text(tr('التفعيل مرة واحدة على كل جهاز، وبيتفضل محفوظ عليه.'),
-                style: TextStyle(color: PharmColors.muted, fontSize: 12)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
           ],
         ),
       ),
@@ -334,11 +334,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: active ? PharmColors.primary : PharmColors.muted),
+              Icon(icon, size: 17, color: active ? PharmColors.primary : PharmColors.mutedOf(context)),
               const SizedBox(width: 6),
               Text(label,
                   style: TextStyle(
-                      color: active ? PharmColors.primaryDark : PharmColors.muted,
+                      color: active ? PharmColors.primaryDark : PharmColors.mutedOf(context),
                       fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 13.5)),
             ],
@@ -369,7 +369,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   Text(_selected!.slug,
                       textDirection: TextDirection.ltr,
-                      style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                 ],
               ),
             ),
@@ -395,7 +395,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
           onChanged: _onSearchChanged,
           decoration: InputDecoration(
             hintText: tr('اسم الصيدلية…'),
-            prefixIcon: const Icon(Icons.search_rounded, color: PharmColors.muted),
+            prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
             suffixIcon: _searching
                 ? const Padding(
                     padding: EdgeInsets.all(14),
@@ -409,7 +409,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(_searchNote!,
-                style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
           ),
         if (_results.isNotEmpty)
           Container(

@@ -87,7 +87,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               onChanged: (_) => _load(),
               decoration: InputDecoration(
                 hintText: tr('ابحث برقم الفاتورة'),
-                prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
+                prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
               ),
             ),
           ),
@@ -103,7 +103,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     _load();
                   },
                   selectedColor: PharmColors.primary,
-                  labelStyle: TextStyle(color: _todayOnly ? Colors.white : PharmColors.muted, fontSize: 12.5),
+                  labelStyle: TextStyle(color: _todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
                 const SizedBox(width: 8),
@@ -115,7 +115,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     _load();
                   },
                   selectedColor: PharmColors.primary,
-                  labelStyle: TextStyle(color: !_todayOnly ? Colors.white : PharmColors.muted, fontSize: 12.5),
+                  labelStyle: TextStyle(color: !_todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
                 const Spacer(),
@@ -129,7 +129,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
                 : _rows.isEmpty
-                    ? Center(child: Text(tr('مفيش فواتير'), style: TextStyle(color: PharmColors.muted)))
+                    ? Center(child: Text(tr('مفيش فواتير'), style: TextStyle(color: PharmColors.mutedOf(context))))
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: _rows.length,
@@ -169,7 +169,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   Text(row.invoiceNo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   Text(
                     '${row.createdAt.replaceFirst('T', ' ').split('.').first} · ${row.statusLabel}',
-                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                   ),
                 ],
               ),
@@ -206,9 +206,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           children: [
             Text('فاتورة ${row.invoiceNo}',
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text('${row.statusLabel} · ${row.total.toStringAsFixed(2)} ج.م',
-                style: const TextStyle(color: PharmColors.muted)),
+                style: TextStyle(color: PharmColors.mutedOf(context))),
             const Divider(),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 260),
@@ -223,7 +223,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           Expanded(child: Text((item['product_name'] ?? '').toString(),
                               style: const TextStyle(fontSize: 13))),
                           Text(_itemLine(item),
-                              style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                              style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
                         ],
                       ),
                     ),
@@ -373,7 +373,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
               Text(tr('تنفيذ مرتجع'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(tr('اختار الوحدة (علبة/شريط/قرص) واكتب الكمية بيها — التحويل للشرائط تلقائي.'),
-                  style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
               const SizedBox(height: 12),
               for (final line in widget.lines)
                 Padding(
@@ -386,7 +386,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                           children: [
                             Text(line.productName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                             Text('مباع ${line.display} · متبقي ${line.remaining == line.remaining.roundToDouble() ? line.remaining.toStringAsFixed(0) : line.remaining.toStringAsFixed(2)} شريط',
-                                style: const TextStyle(color: PharmColors.muted, fontSize: 11)),
+                                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
                             if (line.unit.isNotEmpty && line.unit != 'strip')
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
@@ -437,9 +437,9 @@ class _ReturnSheetState extends State<_ReturnSheet> {
               Row(
                 children: [
                   InfoPill(text: 'الإجمالي ${_preview.toStringAsFixed(2)} ج.م', color: PharmColors.primary),
-                  const Spacer(),
+                  Spacer(),
                   Text('${_qty.values.fold<double>(0, (a, b) => a + b).toStringAsFixed(2)} شريط',
-                      style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
                 ],
               ),
               const SizedBox(height: 14),

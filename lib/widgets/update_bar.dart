@@ -96,7 +96,7 @@ class _UpdateBarState extends State<UpdateBar> {
           if (info.notes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(info.notes, style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+              child: Text(info.notes, style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
             ),
           if (_notice != null)
             Padding(

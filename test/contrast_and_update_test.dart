@@ -57,6 +57,30 @@ void main() {
     });
   });
 
+  group('الوضع الغامق: نفس الحدود', () {
+    // نفس القيم اللي بيستخدمها theme.dart في الوضع الغامق.
+    const darkSurface = Color(0xFF15201D);
+    const darkBg = Color(0xFF0F1614);
+    const darkMuted = Color(0xFFAFC4BC);
+    const darkFaint = Color(0xFF93A8A0);
+    const darkInk = Color(0xFFE7F1ED);
+
+    test('النص الثانوي في الغامق على خلفية الكروت والخلفية ≥ 4.5:1', () {
+      expect(_contrast(darkMuted, darkSurface), greaterThanOrEqualTo(4.5));
+      expect(_contrast(darkMuted, darkBg), greaterThanOrEqualTo(4.5));
+      expect(_contrast(darkFaint, darkSurface), greaterThanOrEqualTo(4.5));
+      expect(_contrast(darkInk, darkSurface), greaterThanOrEqualTo(4.5));
+    });
+
+    test('لون الثيم المفتّح في الغامق يبان على الخلفية الغامقة ≥ 4.5:1', () {
+      for (final palette in PharmPalette.all) {
+        final themePrimary = Color.lerp(palette.primary, Colors.white, 0.45)!;
+        expect(_contrast(themePrimary, darkBg), greaterThanOrEqualTo(4.5),
+            reason: 'ثيم ${palette.nameEn} في الغامق');
+      }
+    });
+  });
+
   group('فحص التحديث من /api/app/version', () {
     test('رد فيه نسخة جديدة لأندرويد', () {
       final info = UpdateService.parsePayload({

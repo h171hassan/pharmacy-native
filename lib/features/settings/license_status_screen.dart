@@ -57,7 +57,7 @@ class LicenseStatusScreen extends StatelessWidget {
                         SizedBox(
                           width: 120,
                           child: Text(row.$1,
-                              style: const TextStyle(fontSize: 12.5, color: PharmColors.muted)),
+                              style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context))),
                         ),
                         Expanded(
                           child: Text(row.$2,
@@ -72,7 +72,7 @@ class LicenseStatusScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             tr('الجهاز مربوط بالصيدلية بمفتاح التفعيل. لتغيير الجهاز أو الصيدلية، سجّل خروج وابدأ التفعيل من جديد.'),
-            style: TextStyle(fontSize: 11.5, color: PharmColors.muted.withValues(alpha: 0.9), height: 1.6),
+            style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context).withValues(alpha: 0.9), height: 1.6),
           ),
         ],
       ),

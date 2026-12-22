@@ -14,6 +14,22 @@ class PharmColors {
   static const ink = Color(0xFF12312A);
   // أغمق من الأول عشان التباين على الأبيض يبقى 4.5:1 أو أكتر.
   static const muted = Color(0xFF41544C);
+
+  /// النص الثانوي حسب وضع الشاشة: غامق على الفاتح، فاتح على الغامق (≥ 4.5:1).
+  static Color mutedOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFFAFC4BC)
+          : const Color(0xFF41544C);
+
+  /// نص ثانوي أفتح شوية (تلميحات صغيرة) بنفس المنطق.
+  /// النص الأساسي حسب الوضع.
+  static Color inkOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? const Color(0xFFE7F1ED) : ink;
+
+  static Color faintOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF93A8A0)
+          : const Color(0xFF5A6E66);
   static const line = Color(0xFFCFE2DB);
   static const danger = Color(0xFFC0392B);
   static const warn = Color(0xFF9A6412);
@@ -27,9 +43,11 @@ ThemeData buildPharmacyTheme({PharmPalette? palette, Brightness brightness = Bri
   final base = dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
   final surface = dark ? const Color(0xFF15201D) : Colors.white;
   final ink = dark ? const Color(0xFFE7F1ED) : PharmColors.ink;
+  // في الوضع الغامق بنفتّح لون الثيم عشان النص/الأيقونات عليه يبانوا (≥ 4.5:1).
+  final themePrimary = dark ? Color.lerp(pal.primary, Colors.white, 0.45)! : pal.primary;
   final scheme = ColorScheme.fromSeed(seedColor: pal.primary, brightness: brightness).copyWith(
-    primary: pal.primary,
-    onPrimary: Colors.white,
+    primary: themePrimary,
+    onPrimary: dark ? const Color(0xFF06231B) : Colors.white,
     secondary: pal.accent,
     surface: surface,
     onSurface: ink,
@@ -67,10 +85,10 @@ ThemeData buildPharmacyTheme({PharmPalette? palette, Brightness brightness = Bri
       focusedBorder: border(PharmColors.primary, 2),
       errorBorder: border(PharmColors.danger),
       focusedErrorBorder: border(PharmColors.danger, 2),
-      labelStyle: TextStyle(fontFamily: kFontFamily, color: dark ? const Color(0xFF9FB5AC) : PharmColors.muted),
+      labelStyle: TextStyle(fontFamily: kFontFamily, color: dark ? Color(0xFFAFC4BC) : PharmColors.muted),
       hintStyle: TextStyle(
           fontFamily: kFontFamily,
-          color: (dark ? const Color(0xFF9FB5AC) : PharmColors.muted).withValues(alpha: 0.8)),
+          color: (dark ? Color(0xFFAFC4BC) : PharmColors.muted).withValues(alpha: 0.8)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

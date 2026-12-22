@@ -254,7 +254,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             _chip(p.cls),
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text('${_qty(p.qty)} · ${_money(p.revenue)} · ربح ${_money(p.profit)}',
-                style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش مبيعات في الفترة دي')),
       _section(tr('الربح بالتشغيلة'), [
@@ -263,7 +263,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             Expanded(child: Text('${p.name} — تشغيلة ${p.batchNo.isEmpty ? "—" : p.batchNo}',
                 maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text('${_qty(p.qty)} · ربح ${_money(p.profit)}',
-                style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش بيانات تشغيلات')),
       _section(tr('رواكد (مفيش بيع ٩٠ يوم)'), [
@@ -271,7 +271,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           _row([
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text('مخزون ${_qty(p.stock)} · ${p.lastSale.isEmpty ? "لم يُبع" : p.lastSale}',
-                style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش رواكد')),
       _section(tr('أقرب صلاحيات'), [
@@ -287,7 +287,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           _row([
             Expanded(child: Text(m.productName, maxLines: 1, overflow: TextOverflow.ellipsis)),
             Text('${_movementLabel(m.type)} ${_qty(m.qty)} · ${m.createdAt}',
-                style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش حركة مخزون')),
       const SizedBox(height: 20),
@@ -301,7 +301,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+          Text(label, style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           const SizedBox(height: 4),
           Text(_money(value),
               style: TextStyle(
@@ -309,7 +309,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                   fontWeight: FontWeight.w800,
                   color: accent ? PharmColors.primary : PharmColors.ink)),
           if (note.isNotEmpty)
-            Text(note, style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+            Text(note, style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
         ],
       ),
     );
@@ -332,7 +332,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         children: [
           for (final item in items)
             Text('${item[0]}: ${_money(item[1] as double)}',
-                style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
         ],
       ),
     );
@@ -347,9 +347,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (children.isEmpty)
-              Text(empty, style: const TextStyle(fontSize: 12, color: PharmColors.muted))
+              Text(empty, style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))
             else
               ...children,
           ],

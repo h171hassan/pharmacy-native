@@ -114,7 +114,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(tr('مفيش بنود على الشهر ده'),
-                      style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
                 )
               else
                 for (final item in _items) _itemTile(item),
@@ -150,7 +150,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
         padding: const EdgeInsets.only(bottom: 6),
         child: Row(
           children: [
-            SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 12.5, color: PharmColors.muted))),
+            SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context)))),
             Expanded(child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
           ],
         ),
