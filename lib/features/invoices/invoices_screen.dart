@@ -135,7 +135,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
                 : _rows.isEmpty
-                    ? Center(child: Text(tr('مفيش فواتير'), style: TextStyle(color: PharmColors.mutedOf(context))))
+                    ? EmptyState(tr('مفيش فواتير'), icon: Icons.receipt_long_outlined, onRefresh: _load)
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: _rows.length,
@@ -333,6 +333,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         plan: plan,
         reason: result.reason,
         userName: widget.userName,
+        refundMethod: result.refundMethod,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -352,10 +353,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
 }
 
 class _ReturnInput {
-  const _ReturnInput({required this.qtyByProduct, required this.reason});
+  const _ReturnInput({required this.qtyByProduct, required this.reason, this.refundMethod = 'cash'});
 
   final Map<int, double> qtyByProduct;
   final String reason;
+  final String refundMethod;
 }
 
 class _ReturnSheet extends StatefulWidget {
@@ -372,6 +374,10 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     for (final l in widget.lines) l.productId: TextEditingController(text: '0')
   };
   final _reason = TextEditingController();
+
+  /// طريقة استرداد المبلغ — الكاش بس هو اللي بيتخصم من الدرج،
+  /// والآجل هو الوحيد اللي بيخصم من رصيد العميل (زي السيرفر).
+  String _refund = 'cash';
 
   @override
   void dispose() {
@@ -493,6 +499,37 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                 controller: _reason,
                 decoration: InputDecoration(hintText: tr('سبب المرتجع')),
               ),
+              const SizedBox(height: 10),
+              Text(tr('طريقة استرداد المبلغ'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: PharmColors.mutedOf(context))),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final m in const ['cash', 'card', 'wallet', 'credit'])
+                    ChoiceChip(
+                      label: Text(
+                        m == 'cash'
+                            ? tr('كاش')
+                            : m == 'card'
+                                ? tr('كارت')
+                                : m == 'wallet'
+                                    ? tr('محفظة')
+                                    : tr('آجل (رصيد العميل)'),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      selected: _refund == m,
+                      onSelected: (_) => setState(() => _refund = m),
+                    ),
+                ],
+              ),
+              if (_refund == 'credit')
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(tr('الآجل بيخصم المبلغ من رصيد العميل، ومش بيخرج من الدرج.'),
+                      style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -532,7 +569,11 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                   );
                   if (ok != true) return;
                   navigator.pop(
-                    _ReturnInput(qtyByProduct: _qty, reason: _reason.text.trim()),
+                    _ReturnInput(
+                      qtyByProduct: _qty,
+                      reason: _reason.text.trim(),
+                      refundMethod: _refund,
+                    ),
                   );
                 },
               ),

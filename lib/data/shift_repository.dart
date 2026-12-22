@@ -299,8 +299,10 @@ class ShiftRepository {
     final db = await _db;
     if (db == null) return 0;
     try {
+      // الدرج بيتأثر بالمرتجعات الكاش بس — الكارت/المحفظة/الآجل مش بيخرجوا نقدية.
       final rows = await db.rawQuery(
-        'SELECT COALESCE(SUM(total),0) AS s FROM returns WHERE created_at >= ?',
+        "SELECT COALESCE(SUM(total),0) AS s FROM returns "
+        "WHERE created_at >= ? AND COALESCE(refund_method, 'cash') = 'cash'",
         [since],
       );
       return (rows.first['s'] as num?)?.toDouble() ?? 0;

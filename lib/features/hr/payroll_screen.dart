@@ -158,15 +158,34 @@ class _PayrollScreenState extends State<PayrollScreen> {
   }
 
   Future<void> _pay(PayrollRow row) async {
+    var method = 'cash';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(trf('صرف مرتب {name}؟', {'name': row.userName})),
-        content: Text(trf('الصافي {net} — الحالة هتتحول لمدفوع والسيرفر هيسجل قيد الصرف.', {'net': _money(row.net)})),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('صرف'))),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(trf('صرف مرتب {name}؟', {'name': row.userName})),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(trf('الصافي {net} — الحالة هتتحول لمدفوع والسيرفر هيسجل قيد الصرف.',
+                  {'net': _money(row.net)})),
+              const SizedBox(height: 10),
+              SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: 'cash', label: Text(tr('كاش'), style: const TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 'transfer', label: Text(tr('تحويل'), style: const TextStyle(fontSize: 12))),
+                ],
+                selected: {method},
+                onSelectionChanged: (v) => setLocal(() => method = v.first),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('صرف'))),
+          ],
+        ),
       ),
     );
     if (ok != true) return;
@@ -197,9 +216,42 @@ class _PayrollScreenState extends State<PayrollScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(trf('كشف مرتب {name}', {'name': slip.employeeName})),
+          title: Row(
+            children: [
+              Expanded(child: Text(trf('كشف مرتب {name}', {'name': slip.employeeName}))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: row.paid ? PharmColors.primary : PharmColors.warn.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  row.paid ? tr('مدفوع') : tr('مسودة — لم تُصرف'),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: row.paid ? Colors.white : PharmColors.warn,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
           content: SingleChildScrollView(
-            child: Text(slip.toText(), style: const TextStyle(fontSize: 12.5, height: 1.7)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(slip.toText(), style: const TextStyle(fontSize: 12.5, height: 1.7)),
+                const Divider(),
+                // نفس أرقام السطر المعروض في القايمة — مفيش فرق بين الاتنين.
+                Text(trf('مطابقة السطر: أساسي {base} · مكافأة {bonus} · خصم {ded} · صافي {net}', {
+                  'base': _money(row.baseSalary),
+                  'bonus': _money(row.bonus),
+                  'ded': _money(row.deductions + row.absenceDeduction),
+                  'net': _money(row.net),
+                }), style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -412,27 +464,29 @@ class _PayrollScreenState extends State<PayrollScreen> {
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               ],
             ),
-            Row(
+            // Wrap مش Row: الأزرار بتلتف على السطر التالي بدل ما تتقطع على
+            // الشاشات الضيقة (كشف المرتب + مكافأة/خصم + صرف).
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
                 OutlinedButton.icon(
                   onPressed: _busy ? null : () => _showSlip(r),
                   icon: const Icon(Icons.description_outlined, size: 15),
-                  label: Text(tr('كشف المرتب'), style: TextStyle(fontSize: 11.5)),
+                  label: Text(tr('كشف المرتب'), style: const TextStyle(fontSize: 11.5)),
                 ),
-                const SizedBox(width: 8),
-                if (!r.paid) ...[
+                if (!r.paid)
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _adjust(r),
                     icon: const Icon(Icons.edit_outlined, size: 15),
-                    label: Text(tr('مكافأة/خصم'), style: TextStyle(fontSize: 11.5)),
+                    label: Text(tr('مكافأة/خصم'), style: const TextStyle(fontSize: 11.5)),
                   ),
-                  const SizedBox(width: 8),
+                if (!r.paid)
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _pay(r),
                     icon: const Icon(Icons.payments_outlined, size: 15),
-                    label: Text(tr('صرف'), style: TextStyle(fontSize: 11.5)),
+                    label: Text(tr('صرف'), style: const TextStyle(fontSize: 11.5)),
                   ),
-                ],
               ],
             ),
           ],

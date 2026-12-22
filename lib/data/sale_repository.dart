@@ -142,6 +142,18 @@ class SaleRepository {
         'wallet': _paidPart(paidParts, 'wallet', paymentMethod, applied),
         'credit': _paidPart(paidParts, 'credit', paymentMethod, applied),
       };
+      // حماية في المستودع نفسه: مفيش فاتورة بمدفوع أقل من الإجمالي
+      // (الناقص لازم يتحوّل آجل على عميل). الشاشة بتمنعها كمان.
+      final covered = parts.values.fold<double>(0, (a, b) => a + (b > 0 ? b : 0));
+      if (covered + 0.005 < invoiceTotal) {
+        throw SaleException([
+          trf('المدفوع أقل من الإجمالي — المطلوب {total} والمدفوع {paid}', {
+            'total': invoiceTotal.toStringAsFixed(2),
+            'paid': covered.toStringAsFixed(2),
+          }),
+        ]);
+      }
+
       final saleId = await txn.insert('sales', {
         'invoice_no': invoiceNo,
         'client_uuid': clientUuid,

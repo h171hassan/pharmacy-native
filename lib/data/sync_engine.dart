@@ -105,16 +105,32 @@ class SyncEngine {
           // بتتعلم «فشلت» فورًا بسببها بدل ما تفضل معلّقة للأبد وتوقف الطابور.
           final code = e.status;
           final permanent = code >= 400 && code < 500 && code != 408 && code != 429;
+          final giveUp = permanent || attempts >= 5;
           await db.update(
             'outbox',
             {
               'attempts': attempts,
               'last_error': e.message,
-              if (permanent || attempts >= 5) 'status': 'failed',
+              if (giveUp) 'status': 'failed',
             },
             where: 'id = ?',
             whereArgs: [id],
           );
+          // فاتورة آجل اترفضت نهائيًا: لازم نرجّع رصيد العميل اللي زوّدناه محليًا،
+          // وإلا الرصيد يفضل زايد على السيرفر والعميل يبان عليه دين مش موجود.
+          if (giveUp && entity == 'sale') {
+            await _revertCredit(db, payload);
+          }
+          // مرتجع اترفض نهائيًا: المخزون اللي رجّعناه محليًا لازم يرجع يتخصم،
+          // وإلا الجهاز يبقى فيه كمية مش موجودة على السيرفر.
+          if (giveUp && entity == 'return' && localId != null) {
+            await _revertReturn(db, localId);
+          }
+          // إغلاق وردية اترفض: بنفتحها تاني محليًا عشان الكاشير ما يفضلش
+          // مقفول على جهازه والسيرفر لسه شايفها مفتوحة.
+          if (giveUp && entity == 'shift_close' && localId != null) {
+            await _reopenShift(db, localId);
+          }
           failed++;
         }
       }
@@ -340,6 +356,55 @@ class SyncEngine {
     }
   }
 
+  /// إعادة فتح وردية اترفض إغلاقها على السيرفر.
+  Future<void> _reopenShift(Database db, int shiftId) async {
+    try {
+      await db.update(
+        'shifts',
+        {'status': 'open', 'counted_cash': null, 'expected_cash': null, 'difference': null, 'closed_at': null},
+        where: 'id = ?',
+        whereArgs: [shiftId],
+      );
+    } catch (_) {
+      // الوردية مش موجودة — بنكمل.
+    }
+  }
+
+  /// رجوع كميات مرتجع اترفض: بنخصمها من التشغيلات من تاني ونمسح سطوره.
+  Future<void> _revertReturn(Database db, int returnId) async {
+    try {
+      final items = await db.query('return_items', where: 'return_id = ?', whereArgs: [returnId]);
+      for (final item in items) {
+        final batchId = (item['batch_id'] as num?)?.toInt();
+        final qty = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+        if (batchId == null || qty <= 0) continue;
+        await db.rawUpdate(
+          'UPDATE batches SET qty_strips = ROUND(qty_strips - ?, 3) WHERE id = ?',
+          [qty, batchId],
+        );
+      }
+      await db.delete('return_items', where: 'return_id = ?', whereArgs: [returnId]);
+      await db.delete('returns', where: 'id = ?', whereArgs: [returnId]);
+    } catch (_) {
+      // القاعدة مش متاحة — بنكمل.
+    }
+  }
+
+  /// رجوع رصيد العميل لو فاتورة آجل اترفضت نهائيًا.
+  Future<void> _revertCredit(Database db, Map<String, dynamic> payload) async {
+    final customerId = (payload['customer_id'] as num?)?.toInt();
+    final credit = _numOrNull(payload['paid_credit']) ?? 0;
+    if (customerId == null || credit <= 0) return;
+    try {
+      await db.rawUpdate(
+        'UPDATE customers SET balance = ROUND((COALESCE(balance, 0) - ?) * 100) / 100 WHERE id = ?',
+        [credit, customerId],
+      );
+    } catch (_) {
+      // العميل مش موجود — بنكمل.
+    }
+  }
+
   /// رقم من رد السيرفر (بييجي string أو num أو فاضي).
   static double? _numOrNull(Object? v) {
     if (v == null) return null;
@@ -381,9 +446,11 @@ class SyncEngine {
         final amount = _numOrNull(response['amount']) ??
             _numOrNull(response['refund']) ??
             _numOrNull(response['total']);
+        final refundMethod = (response['refund_method'] ?? '').toString();
         await db.update('returns', {
           'server_id': newServerId,
           if (amount != null) 'total': amount,
+          if (refundMethod.isNotEmpty) 'refund_method': refundMethod,
         }, where: 'id = ?', whereArgs: [localId]);
       case 'shift_open':
         await db.update('shifts', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);

@@ -274,8 +274,40 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Padding(padding: const EdgeInsets.all(16), child: ErrorBanner(_error!))
-                      : ListView.builder(
+                      ? Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ErrorBanner(_error!),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: _load,
+                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                label: Text(tr('حاول تاني')),
+                              ),
+                            ],
+                          ),
+                        )
+                      : _filtered.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.inbox_outlined, size: 34, color: PharmColors.mutedOf(context)),
+                                  const SizedBox(height: 8),
+                                  Text(tr('مفيش حركات في الفترة دي'),
+                                      style: TextStyle(color: PharmColors.mutedOf(context))),
+                                  const SizedBox(height: 8),
+                                  OutlinedButton.icon(
+                                    onPressed: _load,
+                                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                                    label: Text(tr('تحديث')),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
                           itemCount: _filtered.length,
                           itemBuilder: (context, i) {

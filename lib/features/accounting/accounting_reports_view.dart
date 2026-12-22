@@ -78,6 +78,15 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
     }
   }
 
+  /// قراءة آمنة لأي قايمة من رد السيرفر: list، أو map (بناخد قيمه)، أو null.
+  static List<Map> _list(Object? v) {
+    if (v is List) return v.whereType<Map>().toList();
+    if (v is Map) {
+      return v.values.whereType<Map>().toList();
+    }
+    return const [];
+  }
+
   double _n(Object? v) {
     if (v == null || v == '') return 0;
     if (v is num) return v.toDouble();
@@ -172,7 +181,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                         Text(tr('الأرقام من الدفاتر المحاسبية مباشرة'),
                             style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                         const SizedBox(height: 8),
-                        ..._buildRows(),
+                        ..._safeRows(),
                       ],
                     ),
         ),
@@ -180,43 +189,82 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
     );
   }
 
+  /// سطور التقرير مع حماية كاملة: أي شكل رد غلط أو استثناء بيتحول لرسالة،
+  /// والرد الفاضي بيتحول لـ empty state — مفيش شاشة بيضاء أبدًا.
+  List<Widget> _safeRows() {
+    final data = _data;
+    if (data == null || data.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Column(
+            children: [
+              Icon(Icons.inbox_outlined, size: 34, color: PharmColors.mutedOf(context)),
+              const SizedBox(height: 8),
+              Text(tr('مفيش حركات في الفترة دي'), style: TextStyle(color: PharmColors.mutedOf(context))),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(tr('تحديث')),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    try {
+      return _buildRows();
+    } catch (e) {
+      return [
+        ErrorBanner(trf('تعذر عرض التقرير ({error}).', {'error': '$e'})),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _load,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: Text(tr('تحديث')),
+        ),
+      ];
+    }
+  }
+
   List<Widget> _buildRows() {
     final data = _data ?? const {};
     switch (_report) {
       case 'pnl':
-        final revenue = (data['revenue'] as List?) ?? (data['revenues'] as List?) ?? const [];
-        final expense = (data['expenses'] as List?) ?? const [];
+        final revenue = _list(data['revenue'] ?? data['revenues']);
+        final expense = _list(data['expenses']);
         return [
           _sectionTitle(tr('الإيرادات')),
-          for (final row in revenue.whereType<Map>()) _line((row['name'] ?? row['code']).toString(), _n(row['amount'] ?? row['balance'])),
+          for (final row in revenue) _line((row['name'] ?? row['code']).toString(), _n(row['amount'] ?? row['balance'])),
           _total(tr('إجمالي الإيرادات'), _n(data['total_revenue'] ?? data['revenue_total'])),
           const SizedBox(height: 10),
           _sectionTitle(tr('المصروفات')),
-          for (final row in expense.whereType<Map>()) _line('${row['name'] ?? row['code']}', _n(row['amount'] ?? row['balance'])),
+          for (final row in expense) _line('${row['name'] ?? row['code']}', _n(row['amount'] ?? row['balance'])),
           _total(tr('إجمالي المصروفات'), _n(data['total_expense'] ?? data['expense_total'])),
           const SizedBox(height: 10),
           _total(tr('صافي الربح'), _n(data['net_profit'] ?? data['net']), big: true),
         ];
       case 'balance':
-        final assets = (data['assets'] as List?) ?? const [];
-        final liabilities = (data['liabilities'] as List?) ?? const [];
-        final equity = (data['equity'] as List?) ?? const [];
+        final assets = _list(data['assets']);
+        final liabilities = _list(data['liabilities']);
+        final equity = _list(data['equity']);
         return [
           _sectionTitle(tr('الأصول')),
-          for (final row in assets.whereType<Map>()) _line('${row['name']}', _n(row['balance'] ?? row['amount'])),
+          for (final row in assets) _line('${row['name']}', _n(row['balance'] ?? row['amount'])),
           _total(tr('إجمالي الأصول'), _n(data['total_assets'])),
           const SizedBox(height: 10),
           _sectionTitle(tr('الخصوم')),
-          for (final row in liabilities.whereType<Map>()) _line('${row['name']}', _n(row['balance'] ?? row['amount'])),
+          for (final row in liabilities) _line('${row['name']}', _n(row['balance'] ?? row['amount'])),
           _sectionTitle(tr('حقوق الملكية')),
-          for (final row in equity.whereType<Map>()) _line('${row['name']}', _n(row['balance'] ?? row['amount'])),
+          for (final row in equity) _line('${row['name']}', _n(row['balance'] ?? row['amount'])),
           _total(tr('إجمالي الخصوم وحقوق الملكية'),
               _n(data['total_liabilities_equity'] ?? data['total_liabilities'])),
         ];
       case 'cashbook':
-        final rows = (data['rows'] as List?) ?? (data['entries'] as List?) ?? const [];
+        final rows = _list(data['rows'] ?? data['entries']);
         return [
-          for (final row in rows.whereType<Map>())
+          for (final row in rows)
             PharmCard(
               padding: const EdgeInsets.all(10),
               child: Row(
@@ -242,23 +290,23 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
           _total(tr('الرصيد'), _n(data['balance'] ?? data['closing_balance'])),
         ];
       case 'aging':
-        final rows = (data['rows'] as List?) ?? (data['customers'] as List?) ?? const [];
+        final rows = _list(data['rows'] ?? data['customers']);
         return [
-          for (final row in rows.whereType<Map>())
+          for (final row in rows)
             _line((row['name'] ?? row['customer_name'] ?? '').toString(), _n(row['balance'] ?? row['amount'])),
           _total(tr('الإجمالي'), _n(data['total'])),
         ];
       case 'ledger':
-        final rows = (data['rows'] as List?) ?? (data['entries'] as List?) ?? const [];
+        final rows = _list(data['rows'] ?? data['entries']);
         if (rows.isEmpty) return [Center(child: Text(tr('اكتب كود الحساب وابحث')))];
         return [
-          for (final row in rows.whereType<Map>())
+          for (final row in rows)
             _line('${row['entry_date'] ?? ''} · ${row['description'] ?? ''}',
                 _n(row['debit']) - _n(row['credit'])),
           _total(tr('الرصيد'), _n(data['balance'])),
         ];
       case 'check':
-        final issues = (data['issues'] as List?) ?? (data['problems'] as List?) ?? const [];
+        final issues = _list(data['issues'] ?? data['problems']);
         return [
           if (issues.isEmpty)
             Padding(
@@ -266,7 +314,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
               child: Text(tr('الدفاتر سليمة — مفيش فروقات'),
                   style: const TextStyle(color: PharmColors.primary)),
             ),
-          for (final issue in issues.whereType<Map>())
+          for (final issue in issues)
             PharmCard(
               padding: const EdgeInsets.all(10),
               child: Text('${issue['message'] ?? issue['description'] ?? issue}',

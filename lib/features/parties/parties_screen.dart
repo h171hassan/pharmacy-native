@@ -143,7 +143,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
 
   Widget _customersTab() {
     if (_customers.isEmpty) {
-      return Center(child: Text(tr('مفيش عملاء'), style: TextStyle(color: PharmColors.mutedOf(context))));
+      return EmptyState(tr('مفيش عملاء'), icon: Icons.people_outline, hint: tr('اضغط + لإضافة عميل'), onRefresh: _load);
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
@@ -171,7 +171,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
 
   Widget _suppliersTab() {
     if (_suppliers.isEmpty) {
-      return Center(child: Text(tr('مفيش موردين'), style: TextStyle(color: PharmColors.mutedOf(context))));
+      return EmptyState(tr('مفيش موردين'), icon: Icons.local_shipping_outlined, hint: tr('اضغط + لإضافة مورد'), onRefresh: _load);
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),

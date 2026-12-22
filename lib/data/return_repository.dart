@@ -142,6 +142,7 @@ class ReturnRepository {
     required ReturnPlan plan,
     String reason = '',
     String userName = '',
+    String refundMethod = 'cash',
   }) async {
     final db = await _db;
     if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
@@ -160,6 +161,7 @@ class ReturnRepository {
         'total': plan.total,
         'reason': reason,
         'user_name': userName,
+        'refund_method': refundMethod,
         'created_at': DateTime.now().toIso8601String(),
       });
 
@@ -195,6 +197,7 @@ class ReturnRepository {
           'sale_id': invoice.serverId,
           'items': payloadItems,
           'reason': reason,
+          'refund_method': refundMethod,
         }),
         'status': 'pending',
         'attempts': 0,

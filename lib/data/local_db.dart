@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 21,
+        version: 22,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -99,6 +99,7 @@ class LocalDb {
           if (from < 19) await _mergeDuplicateSaleItems(db);
           if (from < 20) await _addSalePaymentColumns(db);
           if (from < 21) await _addProductStockColumns(db);
+          if (from < 22) await _addReturnRefundMethod(db);
         },
         ),
       );
@@ -329,6 +330,15 @@ class LocalDb {
         error TEXT
       )
     ''');
+  }
+
+  /// v22: طريقة استرداد المرتجع (cash|card|wallet|credit) — بتحدد الدرج والرصيد.
+  static Future<void> _addReturnRefundMethod(Database db) async {
+    try {
+      await db.execute("ALTER TABLE returns ADD COLUMN refund_method TEXT DEFAULT 'cash'");
+    } catch (_) {
+      // العمود موجود بالفعل.
+    }
   }
 
   /// v13: معامل الوحدة على سطر البيع (علبة = عدد الشرايط، قرص = ١÷أقراص الشريط).
@@ -748,6 +758,7 @@ class LocalDb {
         total REAL DEFAULT 0,
         reason TEXT,
         user_name TEXT,
+        refund_method TEXT DEFAULT 'cash',
         created_at TEXT
       )
     ''');

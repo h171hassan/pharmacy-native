@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/i18n.dart';
 import '../app/theme.dart';
 
 /// شعار النظام: مربع أخضر بحواف مدورة + أيقونة صيدلية.
@@ -238,6 +239,49 @@ class PrimaryButton extends StatelessWidget {
                 Text(label),
               ],
             ),
+    );
+  }
+}
+
+/// حالة فاضية موحّدة: أيقونة + رسالة + زر تحديث اختياري.
+/// بتُستخدم في كل الشاشات اللي بتعرض قوايم من السيرفر.
+class EmptyState extends StatelessWidget {
+  const EmptyState(this.message, {super.key, this.icon = Icons.inbox_outlined, this.onRefresh, this.hint});
+  final String message;
+  final IconData icon;
+  final String? hint;
+  final VoidCallback? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 36, color: PharmColors.mutedOf(context)),
+            const SizedBox(height: 10),
+            Text(message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13)),
+            if (hint != null) ...[
+              const SizedBox(height: 4),
+              Text(hint!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
+            ],
+            if (onRefresh != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(tr('تحديث'), style: const TextStyle(fontSize: 12)),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

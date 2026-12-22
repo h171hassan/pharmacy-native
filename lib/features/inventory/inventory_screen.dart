@@ -151,7 +151,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _filtered.isEmpty
-              ? Center(child: Text(tr('مفيش أصناف'), style: TextStyle(color: PharmColors.mutedOf(context))))
+              ? EmptyState(tr('مفيش أصناف'), icon: Icons.inventory_2_outlined, hint: tr('اسحب الأصناف من السيرفر الأول'), onRefresh: _load)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: _filtered.length,
@@ -280,7 +280,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _transfers.isEmpty
-              ? Center(child: Text(tr('مفيش تحويلات'), style: TextStyle(color: PharmColors.mutedOf(context))))
+              ? EmptyState(tr('مفيش تحويلات'), icon: Icons.swap_horiz_rounded, onRefresh: _load)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _transfers.length,
@@ -453,7 +453,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _shortages.isEmpty
-              ? Center(child: Text(tr('مفيش نواقص 👌'), style: TextStyle(color: PharmColors.mutedOf(context))))
+              ? EmptyState(tr('مفيش نواقص 👌'), icon: Icons.check_circle_outline, onRefresh: _load)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _shortages.length,
