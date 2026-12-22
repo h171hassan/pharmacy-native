@@ -99,7 +99,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       _bootError = null;
       _offlineNote = null;
     });
-    final hasLocalActivation = _settings.licenseJson != null && _settings.tenantSlug.isNotEmpty;
+    // المالك العام مالوش tenant slug — الترخيص المحفوظ لوحده كفاية.
+    final hasLocalActivation = _settings.licenseJson != null;
     try {
       final lic = await _api.licenseStatus();
       _license = lic;
@@ -213,6 +214,27 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       });
     }
     return lic;
+  }
+
+  /// «مالك عام»: مفيش مفتاح ترخيص — بنحفظ عنوان السيرفر، ونسجّل حالة الترخيص
+  /// اللي السيرفر بيرجّعها (owner/grandfathered)، وبعدها شاشة الدخول.
+  Future<void> _ownerContinue({required String serverUrl, required String deviceName}) async {
+    await _settings.saveServer(url: serverUrl, tenant: '', device: deviceName);
+    _rebuildApi();
+    final lic = await _api.licenseStatus();
+    if (!lic.deviceReady) {
+      // السيرفر مش بيعتبر النشر owner — منسجّلش حاجة ونقول للمستخدم السبب.
+      throw ApiException(lic.gateReason.isEmpty ? tr('التفعيل محتاج مفتاح ترخيص.') : lic.gateReason,
+          code: 'owner_not_ready');
+    }
+    _license = lic;
+    await _settings.saveLicense(lic);
+    if (!mounted) return;
+    setState(() {
+      _gateMessage = null;
+      _offlineNote = null;
+      _stage = _Stage.login;
+    });
   }
 
   Future<void> _login({required String email, required String password, required String pin}) async {
@@ -347,6 +369,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           settings: _settings,
           reason: _gateMessage,
           onActivate: _activate,
+          onOwnerContinue: _ownerContinue,
         );
       case _Stage.login:
         return LoginScreen(

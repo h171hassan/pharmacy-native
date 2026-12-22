@@ -80,4 +80,87 @@ void main() {
       );
     });
   });
+
+  group('ترخيص المالك (مفيش تفعيل جهاز)', () {
+    test('مالك عام سليم من غير device_activated → الدخول (مش التفعيل)', () {
+      const owner = LicenseStatus(
+        raw: {},
+        valid: true,
+        activated: true,
+        deviceActivated: false,
+        deviceActivationRequired: false,
+        plan: 'owner',
+      );
+      expect(
+        StartupRouter.decide(
+            hasLocalActivation: true, hasSession: false, license: owner, serverReachable: true),
+        StartupScreen.login,
+      );
+    });
+
+    test('grandfathered من غير plan owner → الدخول برضه', () {
+      const grand = LicenseStatus(
+        raw: {},
+        valid: true,
+        activated: true,
+        deviceActivated: false,
+        deviceActivationRequired: false,
+        grandfather: true,
+      );
+      expect(
+        StartupRouter.decide(
+            hasLocalActivation: true, hasSession: true, license: grand, serverReachable: true),
+        StartupScreen.home,
+      );
+    });
+
+    test('مالك منتهي → التفعيل', () {
+      const expired = LicenseStatus(
+        raw: {},
+        valid: true,
+        expired: true,
+        activated: true,
+        plan: 'owner',
+      );
+      expect(
+        StartupRouter.decide(
+            hasLocalActivation: true, hasSession: false, license: expired, serverReachable: true),
+        StartupScreen.activation,
+      );
+    });
+
+    test('لو السيرفر طالب تفعيل جهاز صريح → التفعيل حتى لو plan owner', () {
+      const ownerNeedsDevice = LicenseStatus(
+        raw: {},
+        valid: true,
+        activated: true,
+        deviceActivated: false,
+        deviceActivationRequired: true,
+        plan: 'owner',
+      );
+      expect(
+        StartupRouter.decide(
+            hasLocalActivation: true,
+            hasSession: false,
+            license: ownerNeedsDevice,
+            serverReachable: true),
+        StartupScreen.activation,
+      );
+    });
+
+    test('صيدلية عادية من غير device_activated → التفعيل زي ما هي', () {
+      const pharmacy = LicenseStatus(
+        raw: {},
+        valid: true,
+        activated: true,
+        deviceActivated: false,
+        plan: 'monthly',
+      );
+      expect(
+        StartupRouter.decide(
+            hasLocalActivation: true, hasSession: false, license: pharmacy, serverReachable: true),
+        StartupScreen.activation,
+      );
+    });
+  });
 }

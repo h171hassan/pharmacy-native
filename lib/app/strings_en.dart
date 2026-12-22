@@ -1162,4 +1162,12 @@ const Map<String, String> kEnglishStrings = {
   'نوع غير معروف في طابور المزامنة: {entity}': 'Unknown type in the sync queue: {entity}',
   'هاتف: {phone}': 'Phone: {phone}',
   'يحتاج روشتة': 'Requires prescription',
+
+  // ===== مسار المالك العام (من غير مفتاح) =====
+  'التفعيل محتاج مفتاح ترخيص.': 'Activation needs a license key.',
+  'المالك العام بيدخل بحسابه من غير مفتاح ترخيص. اضغط «متابعة للدخول» وبعدها سجّل دخولك.':
+      'The general owner signs in with their own account, with no license key. Tap "Continue to sign-in" and then sign in.',
+  'متابعة للدخول': 'Continue to sign-in',
+  'الوضع ده للمالك العام: مفيش مفتاح ترخيص، هتدخل بحسابك على السيرفر بعد كده.':
+      'This mode is for the general owner: there is no license key, you sign in with your account on the server next.',
 };

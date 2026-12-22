@@ -255,6 +255,7 @@ void main() {
               required bool ownerLicense,
             }) async =>
                 throw UnimplementedError(),
+            onOwnerContinue: ({required String serverUrl, required String deviceName}) async {},
           ),
           dark: dark,
           palette: PharmPalette.all.first,
@@ -302,6 +303,7 @@ void main() {
           required bool ownerLicense,
         }) async =>
             throw UnimplementedError(),
+        onOwnerContinue: ({required String serverUrl, required String deviceName}) async {},
       ),
       dark: false,
       palette: PharmPalette.all.first,

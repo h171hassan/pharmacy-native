@@ -89,3 +89,14 @@
 - حارس الترجمة: صفر نصوص غير ملفوفة، صفر نصوص من غير ترجمة، صفر قيمة إنجليزي فيها عربي.
 - اختبار جديد في golden: الواجهة بالإنجليزي مفيهاش أي نص عربي (شاشة التفعيل + شاشة ربط تليجرام).
 - سطور بيانات نموذجية (قالب CSV) معلّمة بـ`// i18n-ignore`.
+
+## مسار «مالك عام» (1.11.2)
+- السيرفر بيعتبر النشر **owner/grandfathered** (`/api/license/status` بيرجّع `activated:true, plan:"owner",
+  grandfather:true, install_id:"current-deployment"` لأي جهاز، ومفيش `device_activated`)، و
+  `/api/license/activate` بيرفض أي حاجة من غير مفتاح PHARM2 سليم.
+- `LicenseStatus.deviceReady` = `valid && !expired && !deviceActivationRequired &&
+  (deviceActivated || grandfather || plan == 'owner')` — `StartupRouter` بيستخدمها.
+- شاشة التفعيل: تاب «مالك عام» مفيهوش خانة مفتاح ولا فحص PHARM2، وبيستدعي `onOwnerContinue`
+  (بيحفظ عنوان السيرفر + يسجّل حالة الترخيص من السيرفر) وبعدها شاشة الدخول.
+- `hasLocalActivation` بقى `licenseJson != null` (المالك مالوش tenant slug).
+- تاب «صيدلية» زي ما هو بالحرف: المفتاح إجباري + `/api/license/activate`.

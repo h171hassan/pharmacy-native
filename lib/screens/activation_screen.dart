@@ -23,10 +23,18 @@ class ActivationScreen extends StatefulWidget {
     required this.settings,
     required this.reason,
     required this.onActivate,
+    required this.onOwnerContinue,
   });
 
   final AppSettings settings;
   final String? reason;
+
+  /// «مالك عام»: مفيش مفتاح ترخيص — بنحفظ عنوان السيرفر وبنسجّل حالة الترخيص
+  /// (السيرفر بيعتبر النشر owner/grandfathered) وبعدها الدخول بحساب المالك.
+  final Future<void> Function({
+    required String serverUrl,
+    required String deviceName,
+  }) onOwnerContinue;
 
   /// بيرجع الترخيص بعد التفعيل. لو السيرفر رفض الصيدلية (404) لازم يرمي ApiException.
   final Future<LicenseStatus> Function({
@@ -98,6 +106,32 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    // المالك العام: مفيش مفتاح خالص — بس عنوان السيرفر واسم الجهاز.
+    if (_target == LicenseTarget.owner) {
+      if (_device.text.trim().isEmpty) {
+        setState(() => _error = tr('أدخل اسم الجهاز/المكان'));
+        return;
+      }
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      try {
+        await widget.onOwnerContinue(
+          serverUrl: _server.text.trim(),
+          deviceName: _device.text.trim(),
+        );
+        // لو الشاشة لسه موجودة (النداء مرجّعش تنقّل) بنفكّ الزرار بدل ما يفضل لافف.
+        if (mounted) setState(() => _busy = false);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = e is ApiException ? e.message : trf('حصل خطأ غير متوقع: {error}', {'error': e});
+        });
+      }
+      return;
+    }
     final keyError = LicenseKeyParser.validate(_key.text);
     if (keyError != null) {
       setState(() => _error = keyError);
@@ -190,7 +224,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   ),
                   SizedBox(height: 12),
                   Text(
-                    widget.reason ?? tr('اختار الصيدلية، وأدخل مفتاح الترخيص واسم الجهاز عشان تفعّل السيستم.'),
+                    widget.reason ??
+                        (_target == LicenseTarget.owner
+                            ? tr('الوضع ده للمالك العام: مفيش مفتاح ترخيص، هتدخل بحسابك على السيرفر بعد كده.')
+                            : tr('اختار الصيدلية، وأدخل مفتاح الترخيص واسم الجهاز عشان تفعّل السيستم.')),
                     style: TextStyle(color: PharmColors.mutedOf(context), height: 1.6, fontSize: 13.5),
                   ),
                   const SizedBox(height: 16),
@@ -200,6 +237,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     _pharmacyPicker(),
                     const SizedBox(height: 16),
                   ],
+                  if (_target == LicenseTarget.pharmacy) ...[
                   FieldLabel(tr('مفتاح الترخيص'), hint: tr('يبدأ بـ PHARM2')),
                   TextField(
                     controller: _key,
@@ -231,6 +269,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           ),
                         ],
                       ),
+                    ),
+                  ] else
+                    Text(
+                      tr('المالك العام بيدخل بحسابه من غير مفتاح ترخيص. اضغط «متابعة للدخول» وبعدها سجّل دخولك.'),
+                      style: TextStyle(color: PharmColors.mutedOf(context), height: 1.6, fontSize: 13),
                     ),
                   const SizedBox(height: 16),
                   FieldLabel(tr('اسم الجهاز/المكان'), hint: tr('مثال: كاشير الفرع الرئيسي')),
@@ -267,7 +310,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   if (_error != null) ErrorBanner(_error!),
                   const SizedBox(height: 18),
                   PrimaryButton(
-                    label: tr('تفعيل السيستم'),
+                    label: _target == LicenseTarget.owner
+                        ? tr('متابعة للدخول')
+                        : tr('تفعيل السيستم'),
                     icon: Icons.verified_user_outlined,
                     busy: _busy,
                     onPressed: _submit,

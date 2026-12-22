@@ -73,6 +73,17 @@ class LicenseStatus {
   }
 
   /// سبب ظهور شاشة التفعيل — نص عربي زي ما بيظهر في الواجهة الحالية.
+  /// هل الجهاز ده جاهز يستخدم من غير شاشة تفعيل؟
+  ///
+  /// ترخيص الصيدلية العادي لازم يبقى الجهاز متفعّل عليه بالمفتاح
+  /// (`device_activated`)، لكن ترخيص المالك/الـgrandfathered (زي نشر
+  /// الصيدلية الرئيسية) بيعتبر جاهز من غير تفعيل جهاز.
+  bool get deviceReady =>
+      valid &&
+      !expired &&
+      !deviceActivationRequired &&
+      (deviceActivated || grandfather || plan == 'owner');
+
   String get gateReason {
     if (message.isNotEmpty) return message;
     if (deviceActivationRequired || deviceActivated == false) {
