@@ -60,7 +60,9 @@ class Transfer {
       case 'pending':
         return 'بانتظار الموافقة';
       case 'approved':
-        return 'تمت الموافقة';
+        return 'تمت الموافقة — جاهز للشحن';
+      case 'in_transit':
+        return 'في الطريق';
       case 'rejected':
         return 'مرفوض';
       case 'received':
@@ -170,8 +172,18 @@ class InventoryRepository {
     });
   }
 
-  /// اعتماد التحويل محليًا: خصم من المصدر بترتيب FEFO وإضافة للهدف.
+  /// دورة حياة التحويل زي السيرفر: pending → approved → in_transit → received.
+  ///
+  /// المخزون بيتحرك فعليًا عند **الاستلام** (زي السيرفر)، مش عند الموافقة.
   Future<void> approveTransfer(int transferId) async {
+    await _setStatus(transferId, 'approved', 'transfer_approve');
+  }
+
+  Future<void> shipTransfer(int transferId) async {
+    await _setStatus(transferId, 'in_transit', 'transfer_ship');
+  }
+
+  Future<void> receiveTransfer(int transferId) async {
     final db = await _db;
     if (db == null) return;
     await db.transaction((txn) async {
@@ -197,7 +209,7 @@ class InventoryRepository {
           final remaining = batch.qtyStrips - alloc.qty;
           await txn.update('batches', {'qty_strips': remaining < 0 ? 0 : remaining},
               where: 'id = ?', whereArgs: [batch.id]);
-          // تشغيلة جديدة في الفرع الهدف بنفس رقم التشغيلة والصلاحية.
+          // تشغيلة جديدة في الفرع الهدف بنفس رقم التشغيلة والصلاحية (زي السيرفر).
           await txn.insert('batches', {
             'product_id': productId,
             'batch_no': batch.batchNo,
@@ -211,11 +223,11 @@ class InventoryRepository {
         }
       }
 
-      await txn.update('transfers', {'status': 'approved'}, where: 'id = ?', whereArgs: [transferId]);
+      await txn.update('transfers', {'status': 'received'}, where: 'id = ?', whereArgs: [transferId]);
       final serverId = (rows.first['server_id'] as num?)?.toInt();
       if (serverId != null) {
         await txn.insert('outbox', {
-          'entity': 'transfer_approve',
+          'entity': 'transfer_receive',
           'op': 'create',
           'local_id': transferId,
           'payload': jsonEncode({'transfer_id': serverId}),
@@ -224,6 +236,24 @@ class InventoryRepository {
           'created_at': DateTime.now().toIso8601String(),
         });
       }
+    });
+  }
+
+  Future<void> _setStatus(int transferId, String status, String entity) async {
+    final db = await _db;
+    if (db == null) return;
+    await db.update('transfers', {'status': status}, where: 'id = ?', whereArgs: [transferId]);
+    final rows = await db.query('transfers', where: 'id = ?', whereArgs: [transferId], limit: 1);
+    final serverId = rows.isEmpty ? null : (rows.first['server_id'] as num?)?.toInt();
+    if (serverId == null) return;
+    await db.insert('outbox', {
+      'entity': entity,
+      'op': 'create',
+      'local_id': transferId,
+      'payload': jsonEncode({'transfer_id': serverId}),
+      'status': 'pending',
+      'attempts': 0,
+      'created_at': DateTime.now().toIso8601String(),
     });
   }
 

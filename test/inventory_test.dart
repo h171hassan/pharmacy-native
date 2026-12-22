@@ -79,6 +79,10 @@ void main() {
           '/api/transfers/5/approve');
       expect(SyncEngine.buildRequest('transfer_reject', 'create', {'transfer_id': 6}).path,
           '/api/transfers/6/reject');
+      expect(SyncEngine.buildRequest('transfer_ship', 'create', {'transfer_id': 7}).path,
+          '/api/transfers/7/ship');
+      expect(SyncEngine.buildRequest('transfer_receive', 'create', {'transfer_id': 8}).path,
+          '/api/transfers/8/receive');
       expect(SyncEngine.buildRequest('purchase_order', 'create', {}).path, '/api/purchase-orders');
     });
   });
@@ -106,6 +110,8 @@ void main() {
       expect(transferId, greaterThan(0));
 
       await inv.approveTransfer(transferId);
+      await inv.shipTransfer(transferId);
+      await inv.receiveTransfer(transferId);
 
       final source = await db.query('batches', where: 'product_id = ? AND branch_id = ?', whereArgs: [pid, 1003]);
       final target = await db.query('batches', where: 'product_id = ? AND branch_id = ?', whereArgs: [pid, 1004]);
@@ -115,7 +121,7 @@ void main() {
       final outbox = await db.query('outbox');
       expect(outbox.map((r) => r['entity']), contains('transfer'));
       final transferRow = (await db.query('transfers', where: 'id = ?', whereArgs: [transferId])).first;
-      expect(transferRow['status'], 'approved');
+      expect(transferRow['status'], 'received');
     });
 
     test('التحويل بيرفض لو رصيد المصدر مش كفاية', () async {
@@ -129,7 +135,9 @@ void main() {
         toBranchId: 1004,
         items: [TransferItem(productId: pid, productName: 'قليل', qtyStrips: 5)],
       );
-      await expectLater(inv.approveTransfer(id), throwsA(isA<StateError>()));
+      await inv.approveTransfer(id);
+      await inv.shipTransfer(id);
+      await expectLater(inv.receiveTransfer(id), throwsA(isA<StateError>()));
       final source = await db.query('batches', where: 'product_id = ? AND branch_id = ?', whereArgs: [pid, 1003]);
       expect((source.first['qty_strips'] as num).toInt(), 2, reason: 'مفيش خصم نصفي');
     });

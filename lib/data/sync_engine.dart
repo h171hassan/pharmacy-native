@@ -214,6 +214,10 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/transfers', payload);
       case 'transfer_approve':
         return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/approve', payload);
+      case 'transfer_ship':
+        return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/ship', payload);
+      case 'transfer_receive':
+        return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/receive', payload);
       case 'transfer_reject':
         return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/reject', payload);
       case 'purchase_order':

@@ -273,33 +273,44 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
           const SizedBox(height: 4),
           Text('${t.strips} شريط · ${t.items.length} صنف',
               style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
-          if (t.status == 'pending')
+          if (t.status == 'pending' || t.status == 'approved' || t.status == 'in_transit')
             Row(
               children: [
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      await widget.inventory.approveTransfer(t.id!);
-                      _load();
-                    } catch (e) {
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-                    }
-                  },
-                  child: const Text('موافقة وتنفيذ'),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await widget.inventory.rejectTransfer(t.id!);
-                    _load();
-                  },
-                  child: const Text('رفض', style: TextStyle(color: PharmColors.danger)),
-                ),
+                if (t.status == 'pending')
+                  TextButton(
+                    onPressed: () => _run(() => widget.inventory.approveTransfer(t.id!)),
+                    child: const Text('موافقة'),
+                  ),
+                if (t.status == 'approved')
+                  TextButton(
+                    onPressed: () => _run(() => widget.inventory.shipTransfer(t.id!)),
+                    child: const Text('شحن'),
+                  ),
+                if (t.status == 'in_transit')
+                  TextButton(
+                    onPressed: () => _run(() => widget.inventory.receiveTransfer(t.id!)),
+                    child: const Text('استلام وتنفيذ'),
+                  ),
+                if (t.status == 'pending')
+                  TextButton(
+                    onPressed: () => _run(() => widget.inventory.rejectTransfer(t.id!)),
+                    child: const Text('رفض', style: TextStyle(color: PharmColors.danger)),
+                  ),
               ],
             ),
         ],
       ),
     );
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   Widget _shortagesTab() {
