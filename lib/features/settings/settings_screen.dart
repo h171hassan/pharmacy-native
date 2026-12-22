@@ -3,6 +3,10 @@ import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
 import '../../data/settings_repository.dart';
+import '../../data/sync_status.dart';
+import '../../data/api_client.dart';
+import '../../data/catalog_sync.dart';
+import '../../data/local_db.dart';
 import '../../widgets/common.dart';
 import 'telegram_link_screen.dart';
 
@@ -348,6 +352,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         _branchAlertsCard(),
         _roleLimitsCard(),
         _warehousesCard(),
+        _resetLocalCard(),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -639,6 +644,57 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         onChanged: (v) => _draft[f.key] = v,
       ),
     );
+  }
+
+  /// إعادة تهيئة البيانات المحلية — للمالك بس.
+  Widget _resetLocalCard() {
+    if (!canManageSettings(widget.role)) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: const Icon(Icons.restart_alt_rounded, color: PharmColors.danger),
+        title: Text(tr('إعادة تهيئة البيانات المحلية'),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+        subtitle: Text(
+            tr('بتمسح الفواتير والمرتجعات والورديات وطابور المزامنة من الجهاز، وبعدها تسحب البيانات من السيرفر من جديد.'),
+            style: const TextStyle(fontSize: 11.5)),
+        trailing: _resetting
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.chevron_left_rounded),
+        onTap: _resetting ? null : _resetLocal,
+      ),
+    );
+  }
+
+  bool _resetting = false;
+
+  Future<void> _resetLocal() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('إعادة تهيئة البيانات المحلية')),
+        content: Text(tr(
+            'هيتم مسح الفواتير والمرتجعات والورديات والعمليات المستنية من الجهاز. الأصناف والعملاء هيتسحبوا من السيرفر من جديد. متأكد؟')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('امسح وأعد التهيئة'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _resetting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await LocalDb.resetLocalData();
+      final api = await ApiClient.fromSettings();
+      final report = await CatalogSync(api: api).pullAll();
+      await SyncStatus.instance.refresh();
+      messenger.showSnackBar(SnackBar(content: Text(report.summary)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(trf('تعذر السحب: {error}', {'error': e}))));
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
   }
 
   Widget _roleLimitsCard() {

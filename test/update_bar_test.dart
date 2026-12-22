@@ -32,7 +32,7 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('1.9.0+14'), findsOneWidget);
-    expect(find.textContaining('نسخة جديدة'), findsOneWidget);
+    expect(find.textContaining('تحديث جديد متاح'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
   });
 
@@ -45,7 +45,7 @@ void main() {
     await tester.pump();
 
     expect(service.dismissCount, 1);
-    expect(find.textContaining('نسخة جديدة'), findsNothing);
+    expect(find.textContaining('تحديث جديد متاح'), findsNothing);
   });
 
   testWidgets('مفيش تحديث → مفيش شريط', (tester) async {
@@ -53,7 +53,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: UpdateBar(service: service))));
     await tester.pump();
 
-    expect(find.textContaining('نسخة جديدة'), findsNothing);
+    expect(find.textContaining('تحديث جديد متاح'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
   });
 

@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/qty_input.dart';
 
 /// نموذج إضافة/تعديل صنف. بيرجع true لو اتحفظ.
 Future<bool> showProductForm(
@@ -28,12 +29,18 @@ Future<bool> showBatchForm(
   required ProductRepository repository,
   required int productId,
   Batch? initial,
+  int stripsPerBox = 1,
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _BatchSheet(repository: repository, productId: productId, initial: initial),
+    builder: (_) => _BatchSheet(
+        repository: repository,
+        productId: productId,
+        initial: initial,
+        stripsPerBox: stripsPerBox,
+      ),
   );
   return result ?? false;
 }
@@ -250,11 +257,19 @@ class _ProductSheetState extends State<_ProductSheet> {
 }
 
 class _BatchSheet extends StatefulWidget {
-  const _BatchSheet({required this.repository, required this.productId, this.initial});
+  const _BatchSheet({
+    required this.repository,
+    required this.productId,
+    this.initial,
+    this.stripsPerBox = 1,
+  });
 
   final ProductRepository repository;
   final int productId;
   final Batch? initial;
+
+  /// عدد الشرايط في العلبة — خانة الكمية بتتعرض بالعلب والشرايط.
+  final int stripsPerBox;
 
   @override
   State<_BatchSheet> createState() => _BatchSheetState();
@@ -263,8 +278,8 @@ class _BatchSheet extends StatefulWidget {
 class _BatchSheetState extends State<_BatchSheet> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _batchNo = TextEditingController(text: widget.initial?.batchNo ?? '');
-  late final TextEditingController _qty = TextEditingController(
-      text: widget.initial == null ? '' : '${widget.initial!.qtyStrips}');
+  /// الكمية بالشريط (الوحدة الداخلية) — بتتجمّع من خانات العلب والشرايط.
+  double _qtyStrips = 0;
   late final TextEditingController _cost = TextEditingController(
       text: widget.initial == null || widget.initial!.costStrip == 0
           ? ''
@@ -281,12 +296,12 @@ class _BatchSheetState extends State<_BatchSheet> {
     if (initial != null && initial.isNotEmpty) {
       _expiry = DateTime.tryParse(initial);
     }
+    _qtyStrips = widget.initial?.exactStrips ?? 0;
   }
 
   @override
   void dispose() {
     _batchNo.dispose();
-    _qty.dispose();
     _cost.dispose();
     _bonus.dispose();
     super.dispose();
@@ -321,7 +336,8 @@ class _BatchSheetState extends State<_BatchSheet> {
       productId: widget.productId,
       batchNo: _batchNo.text.trim().isEmpty ? tr('بدون رقم') : _batchNo.text.trim(),
       expiryDate: _expiryText,
-      qtyStrips: int.tryParse(_qty.text.trim()) ?? 0,
+      qtyStrips: _qtyStrips.round(),
+      exactStrips: _qtyStrips,
       costStrip: double.tryParse(_cost.text.trim()) ?? 0,
       bonusQty: int.tryParse(_bonus.text.trim()) ?? 0,
       branchId: widget.initial?.branchId,
@@ -377,12 +393,11 @@ class _BatchSheetState extends State<_BatchSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      FieldLabel(tr('الكمية (شريط)')),
-                      TextFormField(
-                        controller: _qty,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        validator: (v) => (v == null || v.trim().isEmpty) ? tr('مطلوب') : null,
+                      FieldLabel(tr('الكمية')),
+                      BoxStripQtyInput(
+                        stripsPerBox: widget.stripsPerBox,
+                        initialStrips: _qtyStrips,
+                        onChanged: (v) => _qtyStrips = v,
                       ),
                     ],
                   ),

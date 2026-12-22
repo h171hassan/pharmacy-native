@@ -101,12 +101,16 @@ class SyncEngine {
           break;
         } else {
           final attempts = ((row['attempts'] as num?)?.toInt() ?? 0) + 1;
+          // ٤xx دائمة (رفض منطقي من السيرفر: مخزون/مدفوع أقل/نسخة قديمة) —
+          // بتتعلم «فشلت» فورًا بسببها بدل ما تفضل معلّقة للأبد وتوقف الطابور.
+          final code = e.status;
+          final permanent = code >= 400 && code < 500 && code != 408 && code != 429;
           await db.update(
             'outbox',
             {
               'attempts': attempts,
               'last_error': e.message,
-              if (attempts >= 5) 'status': 'failed',
+              if (permanent || attempts >= 5) 'status': 'failed',
             },
             where: 'id = ?',
             whereArgs: [id],

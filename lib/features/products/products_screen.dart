@@ -5,6 +5,8 @@ import 'import_products_screen.dart';
 
 import '../../app/qty_format.dart';
 import '../../app/theme.dart';
+import '../../data/catalog_sync.dart';
+import '../../data/api_client.dart';
 import '../../data/product_repository.dart';
 import '../../data/stock_math.dart';
 import '../../widgets/common.dart';
@@ -48,7 +50,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
   /// سحب الأصناف من السيرفر (لو الجدول المحلي فاضي أو عايز أحدث نسخة).
   Future<void> _pull() async {
     final pull = widget.onPull;
-    if (pull == null) return;
+    if (pull == null) {
+      // الشاشة اتفتحت من غير مسار سحب — بنعمل السحب بنفسنا بدل ما الزرار مايعملش حاجة.
+      setState(() => _pulling = true);
+      try {
+        final api = await ApiClient.fromSettings();
+        final report = await CatalogSync(api: api).pullAll();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(report.summary)));
+        await _load();
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(trf('تعذر السحب: {error}', {'error': e}))));
+      } finally {
+        if (mounted) setState(() => _pulling = false);
+      }
+      return;
+    }
     setState(() {
       _pulling = true;
       _pullError = null;

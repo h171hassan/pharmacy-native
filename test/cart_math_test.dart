@@ -44,6 +44,18 @@ void main() {
       expect(cart.stripsCount, 20);
     });
 
+    test('تثبيت الكمية بالشريط بيحول للعلبة لو مضاعف كامل', () {
+      final cart = const Cart()
+          .add(line(1, unit: SellUnit.box, qty: 1, perBox: 3))
+          .setStrips(1, 11);
+      // ١١ شريط مش مضاعف للعلبة (٣) → السطر بيتحول للشريط
+      expect(cart.lines.first.unit, SellUnit.strip);
+      expect(cart.lines.first.qty, 11);
+      final exact = const Cart().add(line(1, unit: SellUnit.box, qty: 1, perBox: 3)).setStrips(1, 9);
+      expect(exact.lines.first.unit, SellUnit.box);
+      expect(exact.lines.first.qty, 3);
+    });
+
     test('الكمية صفر بتحذف السطر', () {
       final cart = const Cart().add(line(1)).updateQty(1, SellUnit.strip, 0);
       expect(cart.isEmpty, isTrue);

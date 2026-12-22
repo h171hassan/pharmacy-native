@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'local_db.dart';
 import 'party_models.dart';
 import 'product_models.dart';
+import 'update_service.dart';
 import 'pricing_math.dart';
 import '../app/i18n.dart';
 
@@ -40,15 +41,30 @@ class CatalogSync {
     if (db == null) return PullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
     try {
       final boot = await api.bootstrap();
+      // إعلان التحديث ممكن يجي جوه bootstrap كمان.
+      UpdateService.captureBootstrap(boot);
       // القائمة الكاملة من /api/products — bootstrap بيرجّع المفعّل بس (وبعض
       // الحقول ناقصة)، فبنستخدمه كخطة بديلة لو المسار الكامل فشل.
-      var productRows = (boot['products'] as List?) ?? const [];
+      var productRows = _asList(boot['products']) ?? const <dynamic>[];
+      String? productsError;
       try {
-        final full = await api.raw('GET', '/api/products');
-        final rows = (full['rows'] as List?) ?? (full['products'] as List?);
+        // ?all=1 عشان السيرفر ما يفلترش على فرع واحد (العقد الجديد).
+        final full = await api.raw('GET', '/api/products', query: {'all': '1'});
+        final rows = _asList(full['rows']) ??
+            _asList(full['products']) ??
+            _asList(full['data']) ??
+            _asList(full['items']);
         if (rows != null && rows.isNotEmpty) productRows = rows;
-      } catch (_) {}
+      } catch (e) {
+        productsError = '$e';
+      }
       final products = await _upsertProducts(db, productRows);
+      if (products == 0) {
+        return PullReport(
+          products: 0,
+          error: productsError ?? tr('السيرفر رجّع قائمة أصناف فاضية'),
+        );
+      }
       var batches = 0;
       try {
         final res = await api.raw('GET', '/api/batches');
@@ -96,6 +112,18 @@ class CatalogSync {
     } on ApiException catch (e) {
       return PullReport(error: e.message);
     }
+  }
+
+  /// بيرجّع الليستة من أي شكل رد (list، أو {rows:[...]}، أو null).
+  static List<dynamic>? _asList(Object? value) {
+    if (value is List) return value;
+    if (value is Map) {
+      for (final key in const ['rows', 'products', 'data', 'items']) {
+        final inner = value[key];
+        if (inner is List) return inner;
+      }
+    }
+    return null;
   }
 
   Future<int> _upsertProducts(Database db, List<dynamic> rows) async {

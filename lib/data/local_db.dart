@@ -823,6 +823,84 @@ class LocalDb {
     await _put(db, key, value);
   }
 
+  /// إعادة تهيئة البيانات المحلية (للمالك): بتمسح الحركات والفواتير والطابور
+  /// وتخلي الأصناف والعملاء زي ما هم — بعدها بيعمل pull كامل من السيرفر.
+  static Future<void> resetLocalData() async {
+    final db = await instance();
+    if (db == null) return;
+    const tables = [
+      'sale_items',
+      'sales',
+      'return_items',
+      'returns',
+      'outbox',
+      'shifts',
+      'expenses',
+      'stocktake_lines',
+      'stocktake_sessions',
+      'transfers',
+      'transfer_items',
+      'attendance_log',
+    ];
+    for (final table in tables) {
+      try {
+        await db.delete(table);
+      } catch (_) {
+        // الجدول مش موجود في النسخة دي — بنكمل.
+      }
+    }
+    try {
+      await _put(db, 'last_sync_error', '');
+    } catch (_) {}
+  }
+
+  /// عدد العمليات اللي فشلت نهائيًا (محتاجة تدخل من المستخدم).
+  static Future<int> failedOutboxCount() async {
+    final db = await instance();
+    if (db == null) return 0;
+    try {
+      final rows = await db.rawQuery("SELECT COUNT(*) AS c FROM outbox WHERE status = 'failed'");
+      return (rows.first['c'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// أسباب فشل العمليات — للعرض في «شوف التفاصيل».
+  static Future<List<({int id, String entity, String error})>> outboxFailures() async {
+    final db = await instance();
+    if (db == null) return const [];
+    try {
+      final rows = await db.query('outbox',
+          columns: ['id', 'entity', 'last_error'],
+          where: "status = 'failed'",
+          orderBy: 'id DESC',
+          limit: 20);
+      return [
+        for (final r in rows)
+          (
+            id: (r['id'] as num).toInt(),
+            entity: (r['entity'] ?? '').toString(),
+            error: (r['last_error'] ?? '').toString(),
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// إرجاع العمليات الفاشلة للطابور لمحاولة تانية.
+  static Future<int> requeueFailed() async {
+    final db = await instance();
+    if (db == null) return 0;
+    try {
+      return await db.update('outbox', {'status': 'pending', 'attempts': 0},
+          where: "status = 'failed'");
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// عدد العمليات المستنية المزامنة في الطابور المحلي.
   static Future<int> pendingOutboxCount() async {
     final db = await instance();

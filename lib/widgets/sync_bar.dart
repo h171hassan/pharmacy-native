@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../data/auto_sync.dart';
+import '../data/local_db.dart';
 import '../data/sync_status.dart';
 
 /// شريط حالة المزامنة في الشاشة الرئيسية.
@@ -34,6 +35,64 @@ class _SyncBarState extends State<SyncBar> {
 
   void _onChange() {
     if (mounted) setState(() {});
+  }
+
+  /// «زامن دلوقتي» / «حاول تاني» — بيحاول يرفع الفاشل الأول، وبعدها سحب،
+  /// وبعد ما يخلص بيقول للمستخدم إيه اللي حصل بدل ما الزرار يبان كأنه مابيعملش حاجة.
+  Future<void> _syncNow() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_status.failed > 0) await LocalDb.requeueFailed();
+    final result = await AutoSync.instance.syncNow();
+    if (!mounted) return;
+    await _status.refresh();
+    final parts = <String>[];
+    if ((result?.pushed ?? 0) > 0) parts.add(trf('اتزامن {count}', {'count': '${result!.pushed}'}));
+    if ((result?.pulled ?? 0) > 0) parts.add(trf('اتسحب {count} صنف', {'count': '${result!.pulled}'}));
+    if ((result?.failed ?? 0) > 0) parts.add(trf('{count} فشل', {'count': '${result!.failed}'}));
+    final text = parts.isEmpty
+        ? (result?.error ?? tr('مفيش حاجة مستنية مزامنة'))
+        : parts.join(' · ');
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _showFailures() async {
+    final failures = await LocalDb.outboxFailures();
+    if (!mounted) return;
+    // ignore: use_build_context_synchronously
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('عمليات فشلت في المزامنة')),
+        content: SizedBox(
+          width: 360,
+          child: failures.isEmpty
+              ? Text(tr('مفيش تفاصيل محفوظة'))
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final f in failures)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text('#${f.id} · ${f.entity}: ${f.error}',
+                            style: const TextStyle(fontSize: 12)),
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تمام'))),
+          FilledButton(
+            onPressed: () async {
+              final navigator = Navigator.of(ctx);
+              await LocalDb.requeueFailed();
+              navigator.pop();
+              if (mounted) await _syncNow();
+            },
+            child: Text(tr('حاول تاني')),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -72,8 +131,12 @@ class _SyncBarState extends State<SyncBar> {
         tr('مفيش اتصال — الشغل شغال محلي وهيتزامن أول ما النت يرجع')
       else if (s.pending > 0)
         '${s.pending} ${tr('عملية مستنية المزامنة')}',
-      if (s.pending > 0 && s.lastSuccessAt != null) '${tr('آخر مزامنة')} ${s.lastSuccessLabel}',
-      if (s.lastError != null && s.lastError!.isNotEmpty && !offline) s.lastError!,
+      if (s.failed > 0 && !offline)
+        trf('{count} عملية فشلت — محتاجة مراجعة', {'count': '${s.failed}'}),
+      if ((s.pending > 0 || s.failed > 0) && s.lastSuccessAt != null)
+        '${tr('آخر مزامنة')} ${s.lastSuccessLabel}',
+      if (s.lastError != null && s.lastError!.isNotEmpty && !offline)
+        trf('فشلت: {error}', {'error': s.lastError!}),
     ];
 
     return Container(
@@ -107,12 +170,20 @@ class _SyncBarState extends State<SyncBar> {
               padding: EdgeInsets.symmetric(horizontal: 10),
               child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
             )
-          else
+          else ...[
+            if (s.failed > 0)
+              TextButton(
+                onPressed: _showFailures,
+                style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                child: Text(tr('شوف التفاصيل'), style: const TextStyle(fontSize: 12)),
+              ),
             TextButton(
-              onPressed: () => AutoSync.instance.syncNow(),
-              style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 8)),
-              child: Text(tr('زامن دلوقتي'), style: const TextStyle(fontSize: 12)),
+              onPressed: _syncNow,
+              style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 6)),
+              child: Text(s.failed > 0 ? tr('حاول تاني') : tr('زامن دلوقتي'),
+                  style: const TextStyle(fontSize: 12)),
             ),
+          ],
         ],
       ),
     );

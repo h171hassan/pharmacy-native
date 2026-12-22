@@ -171,6 +171,29 @@ class Cart {
     );
   }
 
+  /// تثبيت الكمية بالشريط لسطر صنف (من خانات العلب/الشرايط).
+  ///
+  /// لو الكمية مش مضاعف كامل للعلبة، السطر بيتحول للشريط عشان الرقم يفضل صح.
+  Cart setStrips(int productId, double strips) {
+    if (strips <= 0) return remove(productId, SellUnit.strip);
+    return copyWith(lines: lines.map((l) {
+      if (l.productId != productId) return l;
+      if (l.unit == SellUnit.box) {
+        final perBox = l.unitsPerBox <= 0 ? 1 : l.unitsPerBox;
+        final boxes = strips / perBox;
+        if ((boxes - boxes.roundToDouble()).abs() < 0.0001) {
+          return l.copyWith(qty: boxes.round());
+        }
+        return l.copyWith(unit: SellUnit.strip, qty: strips.round(), unitPrice: round2(l.stripUnitPrice));
+      }
+      if (l.unit == SellUnit.unit) {
+        final perStrip = l.unitsPerStrip <= 0 ? 1 : l.unitsPerStrip;
+        return l.copyWith(qty: (strips * perStrip).round());
+      }
+      return l.copyWith(qty: strips.round());
+    }).toList());
+  }
+
   Cart remove(int productId, SellUnit unit) =>
       copyWith(lines: lines.where((l) => l.productId != productId).toList());
 

@@ -17,16 +17,19 @@ class SyncStatus extends ChangeNotifier {
   static const _lastErrorKey = 'last_sync_error';
 
   int pending = 0;
+  int failed = 0;
   DateTime? lastSuccessAt;
   String? lastError;
   bool busy = false;
   bool online = true;
 
-  bool get hasIssue => !online || pending > 0 || (lastError != null && lastError!.isNotEmpty);
+  bool get hasIssue =>
+      !online || pending > 0 || failed > 0 || (lastError != null && lastError!.isNotEmpty);
 
   Future<void> refresh() async {
     online = NetStatus.instance.online;
     pending = await LocalDb.pendingOutboxCount();
+    failed = await LocalDb.failedOutboxCount();
     final ok = await LocalDb.get(_lastOkKey);
     lastSuccessAt = ok == null ? null : DateTime.tryParse(ok);
     lastError = await LocalDb.get(_lastErrorKey);

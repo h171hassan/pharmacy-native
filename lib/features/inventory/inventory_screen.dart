@@ -611,23 +611,62 @@ class _TransferItemsSheetState extends State<_TransferItemsSheet> {
                 return ListTile(
                   dense: true,
                   title: Text(line.product.name, style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(trf('متاح {count} شريط', {'count': line.strips}),
+                  subtitle: Text(
+                      trf('متاح {count}', {
+                        'count': formatPacks(line.strips.toDouble(),
+                            stripsPerBox: line.product.unitsPerBox.toDouble(),
+                            unitsPerStrip: line.product.unitsPerStrip.toDouble(),
+                            unitLabel: line.product.unitKindLabel),
+                      }),
                       style: const TextStyle(fontSize: 11)),
+                  // خانتين: عدد العلب + عدد الشرائط (الكمية الداخلية بالشريط).
                   trailing: SizedBox(
-                    width: 64,
-                    child: TextField(
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(hintText: '0', isDense: true),
-                      onChanged: (v) {
-                        final q = int.tryParse(v) ?? 0;
-                        if (q > 0) {
-                          _qty[id] = q;
-                        } else {
-                          _qty.remove(id);
-                        }
-                      },
+                    width: 128,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            decoration: InputDecoration(hintText: '0', isDense: true, labelText: tr('علبة')),
+                            onChanged: (v) {
+                              final boxes = int.tryParse(v) ?? 0;
+                              final strips = _qty[id] ?? 0;
+                              final perBox = line.product.unitsPerBox <= 0 ? 1 : line.product.unitsPerBox;
+                              final rest = strips % perBox;
+                              final total = boxes * perBox + rest;
+                              if (total > 0) {
+                                _qty[id] = total;
+                              } else {
+                                _qty.remove(id);
+                              }
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: TextField(
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            decoration: InputDecoration(hintText: '0', isDense: true, labelText: tr('شريط')),
+                            onChanged: (v) {
+                              final strips = int.tryParse(v) ?? 0;
+                              final perBox = line.product.unitsPerBox <= 0 ? 1 : line.product.unitsPerBox;
+                              final boxes = (_qty[id] ?? 0) ~/ perBox;
+                              final total = boxes * perBox + strips;
+                              if (total > 0) {
+                                _qty[id] = total;
+                              } else {
+                                _qty.remove(id);
+                              }
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );

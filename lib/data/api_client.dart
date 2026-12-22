@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'net_status.dart';
+import 'update_service.dart';
 
 import 'storage.dart';
 
@@ -91,6 +92,8 @@ class ApiClient {
       'content-type': 'application/json; charset=utf-8',
       'accept': 'application/json',
       'x-device-id': deviceId,
+      // رقم نسختنا — السيرفر بيقارنه بالـmin_code ويعلن التحديث في الهيدرز.
+      if (UpdateService.currentCode > 0) 'x-app-code': '${UpdateService.currentCode}',
     };
     final cookie = sessionCookie;
     if (withSession && cookie != null && cookie.isNotEmpty) {
@@ -120,6 +123,8 @@ class ApiClient {
     NetStatus.instance.markOnline();
 
     _captureCookie(res);
+    // أي رد ممكن يحمل إعلان تحديث — بنقراه فورًا.
+    UpdateService.captureHeaders(res.headers);
 
     // D1 بيتأخر في القراءة بعد الكتابة: لو كتابة رجّعت 404 بنعيدها مرة واحدة
     // بعد ثانية قبل ما نعرض خطأ للمستخدم.
@@ -144,12 +149,24 @@ class ApiClient {
     Map<String, dynamic> data;
     try {
       final decoded = jsonDecode(utf8.decode(res.bodyBytes));
-      data = decoded is Map ? decoded.cast<String, dynamic>() : <String, dynamic>{};
+      if (decoded is Map) {
+        data = decoded.cast<String, dynamic>();
+      } else if (decoded is List) {
+        // مسار بيرجّع مصفوفة على طول — بنغلّفها عشان الكود يقراها زي rows.
+        data = <String, dynamic>{'rows': decoded};
+      } else {
+        data = <String, dynamic>{};
+      }
     } catch (_) {
       data = <String, dynamic>{};
     }
 
-    if (data['ok'] == true) return data;
+    // 2xx من غير `ok` صريحة = نجاح. بعض المسارات بترجّع المصفوفة على طول
+    // أو {rows: [...]} من غير `ok`، وكانت بتتحوّل لخطأ والتطبيق يفتكرها فاضية.
+    final success = res.statusCode >= 200 && res.statusCode < 300;
+    if (data['ok'] == true || (success && data['ok'] != false && data['error'] == null)) {
+      return data;
+    }
 
     final serverMessage = (data['error'] ?? data['message'] ?? '').toString().trim();
     throw ApiException(

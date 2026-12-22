@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../app/i18n.dart';
 import '../app/theme.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
 import '../data/update_service.dart';
 
 /// شريط «يتوفر تحديث جديد» — بيظهر مرة واحدة لكل إصدار، وبيختفي بعد
@@ -24,27 +26,40 @@ class _UpdateBarState extends State<UpdateBar> {
   String? _notice;
   Timer? _timer;
 
-  /// الفحص مش كل ثانية — أول ما التطبيق يفتح وكل ٦ ساعات.
-  static const _every = Duration(hours: 6);
 
   @override
   void initState() {
     super.initState();
-    _check();
-    _timer = Timer.periodic(_every, (_) => _check());
+    // مفيش سؤال دوري: السيرفر بيعلن التحديث في هيدرز أي رد، وبنسمع عليه هنا.
+    // رقم نسختنا الحالي — بيتبعت في كل طلب وبيتحسب عليه «إجباري».
+    PackageInfo.fromPlatform().then((info) {
+      UpdateService.currentCode = int.tryParse(info.buildNumber) ?? 0;
+    }).catchError((_) {});
+    UpdateService.latest.addListener(_onLatest);
+    _onLatest();
+    // فحص مرة واحدة عند الفتح كخطة بديلة لو السيرفر مش بيبعت الهيدرز.
+    _checkOnce();
+  }
+
+  Future<void> _checkOnce() async {
+    if (UpdateService.latest.value != null) return;
+    final info = await _service.check();
+    if (!mounted || info == null) return;
+    setState(() => _info = info);
+  }
+
+  void _onLatest() {
+    final announced = UpdateService.latest.value;
+    if (!mounted) return;
+    if (announced == null) return;
+    setState(() => _info = announced);
   }
 
   @override
   void dispose() {
+    UpdateService.latest.removeListener(_onLatest);
     _timer?.cancel();
     super.dispose();
-  }
-
-  Future<void> _check() async {
-    // لو مفيش نت أو الطلب فشل، check بترجّع null — مفيش شريط ومفيش رسالة خطأ.
-    final info = await _service.check();
-    if (!mounted) return;
-    setState(() => _info = info);
   }
 
   Future<void> _download() async {
@@ -101,7 +116,7 @@ class _UpdateBarState extends State<UpdateBar> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${tr('نسخة جديدة')} ${info.label} ${tr('متاحة')}',
+                  '${tr('تحديث جديد متاح')} ${info.label}',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primary),
                 ),
               ),

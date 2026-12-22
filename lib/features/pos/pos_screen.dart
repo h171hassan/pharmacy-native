@@ -18,6 +18,8 @@ import '../../data/pricing_repository.dart';
 import '../../data/sale_repository.dart';
 import '../../data/sync_engine.dart';
 import '../../widgets/common.dart';
+import '../../widgets/qty_input.dart';
+import '../../widgets/update_bar.dart';
 
 /// الكاشير: بحث/باركود → سلة → دفع → فاتورة محفوظة محليًا في طابور المزامنة.
 class PosScreen extends StatefulWidget {
@@ -537,30 +539,27 @@ class _PosScreenState extends State<PosScreen> {
     if (_browseDone) _loadBrowse(reset: true);
   }
 
-  /// تعديل الكمية بالكتابة اليدوية على السطر.
+  /// تعديل الكمية بالكتابة اليدوية: خانتين — عدد العلب وعدد الشرائط.
   Future<void> _editQty(CartLine line) async {
-    final controller = TextEditingController(text: '${line.qty}');
-    final value = await showDialog<int>(
+    var strips = line.strips;
+    final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(trf('كمية {name}', {'name': line.name})),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: tr('الكمية'), suffixText: line.unitName),
+        content: BoxStripQtyInput(
+          stripsPerBox: line.unit == SellUnit.box ? line.unitsPerBox : line.unitsPerBox,
+          initialStrips: line.strips,
+          maxStrips: line.availableStrips > 0 ? line.availableStrips.toDouble() : null,
+          onChanged: (v) => strips = v,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, int.tryParse(controller.text.trim())),
-            child: Text(tr('حفظ')),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حفظ'))),
         ],
       ),
     );
-    if (!mounted || value == null) return;
-    setState(() => _cart = _cart.updateQty(line.productId, line.unit, value));
+    if (!mounted || saved != true) return;
+    setState(() => _cart = _cart.setStrips(line.productId, strips));
   }
 
   Future<void> _checkout() async {
@@ -996,6 +995,11 @@ class _PosScreenState extends State<PosScreen> {
       ),
       body: Column(
         children: [
+          // شريط التحديث العائم — بيظهر في الكاشير كمان مش الرئيسية بس.
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: UpdateBar(),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(

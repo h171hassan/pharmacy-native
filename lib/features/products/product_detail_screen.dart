@@ -84,7 +84,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: () async {
-                final saved = await showBatchForm(context, repository: widget.repository, productId: product.id!);
+                final saved = await showBatchForm(context,
+                    repository: widget.repository,
+                    productId: product.id!,
+                    stripsPerBox: product.unitsPerBox);
                 if (saved) _load();
               },
               backgroundColor: PharmColors.primary,

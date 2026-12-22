@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/services.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
@@ -44,6 +46,45 @@ class UpdateService {
   String get _os => platform ?? Platform.operatingSystem;
 
   static const _dismissedKey = 'update_dismissed_version';
+
+  /// آخر تحديث أعلن عنه السيرفر في الهيدرز — الشريط بيسمع عليه فورًا.
+  static final ValueNotifier<UpdateInfo?> latest = ValueNotifier<UpdateInfo?>(null);
+
+  /// رقم نسخة التطبيق الحالي (versionCode) — بيتبعت في كل طلب.
+  static int currentCode = 0;
+
+  /// يقرا هيدرز أي رد: X-App-Latest-Code / X-App-Latest-Name / X-App-Min-Code.
+  static void captureHeaders(Map<String, String> headers, {String? os}) {
+    final code = int.tryParse((headers['x-app-latest-code'] ?? '').trim());
+    if (code == null || code <= 0) return;
+    final name = (headers['x-app-latest-name'] ?? '').trim();
+    final minCode = int.tryParse((headers['x-app-min-code'] ?? '').trim()) ?? 0;
+    final info = UpdateInfo(
+      version: name.isEmpty ? '$code' : name,
+      build: code,
+      // السيرفر بيفرض التحديث لما نسختك تقل عن min_code.
+      mandatory: minCode > 0 && currentCode > 0 && currentCode < minCode,
+    );
+    final current = latest.value;
+    if (current != null && (current.build ?? 0) >= code && !info.mandatory) return;
+    latest.value = info;
+  }
+
+  /// نفس الحاجة من جسم bootstrap: `app: {latest_code, latest_name, min_code}`.
+  static void captureBootstrap(Map<String, dynamic> res) {
+    final app = res['app'];
+    if (app is! Map) return;
+    final code = int.tryParse('${app['latest_code'] ?? ''}') ?? 0;
+    if (code <= 0) return;
+    final minCode = int.tryParse('${app['min_code'] ?? ''}') ?? 0;
+    latest.value = UpdateInfo(
+      version: '${app['latest_name'] ?? code}',
+      build: code,
+      url: '${app[Platform.operatingSystem == 'windows' ? 'windows_url' : 'android_url'] ?? ''}',
+      notes: '${app['notes'] ?? ''}',
+      mandatory: minCode > 0 && currentCode > 0 && currentCode < minCode,
+    );
+  }
 
   /// بيقارن نسختين زي 1.2.0 / 1.2.0+7.
   static bool isNewer(String candidate, String current) {
@@ -119,12 +160,23 @@ class UpdateService {
   /// أندرويد: تنزيل داخل التطبيق ثم فتح المثبّت.
   /// ويندوز: فتح لينك التنزيل في المتصفح.
   Future<String> download(UpdateInfo info) async {
-    if (info.url.isEmpty) return tr('مفيش لينك تنزيل للتحديث');
+    // لو السيرفر مش راجع لينك، بنستخدم مسار التنزيل القياسي للمنصة.
+    var target = info.url;
+    if (target.isEmpty) {
+      try {
+        final client = api ?? await ApiClient.fromSettings();
+        final base = client.baseUrl.replaceAll(RegExp(r'/+$'), '');
+        target = '$base/download/${_os == 'windows' ? 'windows' : 'android'}';
+      } catch (_) {
+        target = '';
+      }
+    }
+    if (target.isEmpty) return tr('مفيش لينك تنزيل للتحديث');
     if (_os == 'windows') {
-      final ok = await launchUrl(Uri.parse(info.url), mode: LaunchMode.externalApplication);
+      final ok = await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
       return ok ? tr('اتفتح لينك التنزيل في المتصفح') : tr('مش قادر أفتح لينك التنزيل');
     }
-    final result = await AppUpdater.startDownload(info.url);
+    final result = await AppUpdater.startDownload(target);
     return result;
   }
 }
