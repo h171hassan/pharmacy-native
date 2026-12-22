@@ -129,10 +129,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   /// مشاركة ملف النسخة (واتساب/درايف/أي تطبيق على الجهاز).
   Future<void> _share(BackupInfo info) async {
     try {
-      await Share.shareXFiles(
-        [XFile(info.path)],
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(info.path)],
         text: t('نسخة احتياطية لنظام الصيدلية', 'Pharmacy system backup'),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = '${t('مش قادر أشارك الملف', 'Cannot share file')}: $e');

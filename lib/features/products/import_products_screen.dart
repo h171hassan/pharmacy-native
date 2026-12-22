@@ -41,18 +41,15 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
       _result = null;
     });
     try {
+      // file_picker 13: pickFiles بيرجّع ليست ملفات مباشرة.
       final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['xlsx', 'xls', 'csv'],
-        withData: true,
       );
-      if (picked == null || picked.files.isEmpty) return;
-      final file = picked.files.first;
-      final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
-      if (bytes == null) {
-        setState(() => _error = tr('مش قادر أقرا الملف'));
-        return;
-      }
+      if (picked.isEmpty) return;
+      final file = picked.first;
+      // file_picker 13: الملف بيوصل كـXFile — بنقرا البايتات منه.
+      final bytes = await file.xFile.readAsBytes();
       final rows = await _service.parse(bytes, file.name);
       if (!mounted) return;
       setState(() {
@@ -95,7 +92,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
     final dir = Directory.systemTemp;
     final file = File(p.join(dir.path, 'قالب_استيراد_الأصناف.csv'));
     await file.writeAsString(text);
-    await Share.shareXFiles([XFile(file.path)], text: tr('قالب استيراد الأصناف'));
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr('قالب استيراد الأصناف')));
   }
 
   Future<void> _shareErrors() async {
@@ -111,7 +108,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
     }
     final file = File(p.join(Directory.systemTemp.path, 'تقرير_أخطاء_الاستيراد.txt'));
     await file.writeAsString(b.toString());
-    await Share.shareXFiles([XFile(file.path)], text: tr('تقرير أخطاء الاستيراد'));
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr('تقرير أخطاء الاستيراد')));
   }
 
   @override

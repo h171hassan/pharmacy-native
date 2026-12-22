@@ -199,7 +199,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Share.share(slip.toText()),
+              onPressed: () => SharePlus.instance.share(ShareParams(text: slip.toText())),
               child: Text(tr('مشاركة')),
             ),
             FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إغلاق'))),
