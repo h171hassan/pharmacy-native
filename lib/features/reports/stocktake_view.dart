@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../app/qty_format.dart';
 
+import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/stocktake_repository.dart';
 import '../../widgets/common.dart';
@@ -306,7 +308,8 @@ class _StocktakeViewState extends State<StocktakeView> {
                 Text('تشغيلة ${line.batchNo.isEmpty ? "—" : line.batchNo} · صلاحية ${line.expiryDate}',
                     style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
                 if (hasDiff)
-                  Text('فرق ${diff > 0 ? "+" : ""}${_fmt(diff)}',
+                  Text('${tr('فرق')} ${diff > 0 ? "+" : ""}'
+                      '${formatPacks(diff.abs(), stripsPerBox: line.stripsPerBox, unitsPerStrip: line.unitsPerStrip)}',
                       style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -314,7 +317,7 @@ class _StocktakeViewState extends State<StocktakeView> {
               ],
             ),
           ),
-          Text('النظام ${_fmt(line.systemQty)}',
+          Text('${tr('النظام')} ${formatPacks(line.systemQty, stripsPerBox: line.stripsPerBox, unitsPerStrip: line.unitsPerStrip)}',
               style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
           const SizedBox(width: 10),
           SizedBox(

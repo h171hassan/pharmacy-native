@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/i18n.dart';
+import 'import_products_screen.dart';
+
 import '../../app/theme.dart';
 import '../../data/product_repository.dart';
 import '../../data/stock_math.dart';
@@ -104,6 +107,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.cloud_download_outlined),
             ),
+          IconButton(
+            tooltip: tr('استيراد من إكسل'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const ImportProductsScreen(),
+            )),
+            icon: const Icon(Icons.upload_file_rounded),
+          ),
           IconButton(tooltip: 'تحديث', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),

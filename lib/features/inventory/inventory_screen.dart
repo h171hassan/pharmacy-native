@@ -314,7 +314,9 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
               InfoPill(
-                text: t.statusLabel,
+                text: t.status == 'approved' && t.resolvedRole == 'owner'
+                    ? tr('تمت الموافقة بواسطة المالك')
+                    : t.statusLabel,
                 color: t.status == 'approved'
                     ? PharmColors.primary
                     : (t.status == 'rejected' ? PharmColors.danger : PharmColors.warn),
@@ -324,10 +326,10 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
           const SizedBox(height: 4),
           Text('${t.strips} ${tr('شريط')} · ${t.items.length} ${tr('صنف')}',
               style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
-          if (t.status == 'rejected' && t.note.isNotEmpty)
+          if (t.status == 'rejected' && (t.rejectReason.isNotEmpty || t.note.isNotEmpty))
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('${tr('سبب الرفض')}: ${t.note}',
+              child: Text('${tr('سبب الرفض')}: ${t.rejectReason.isNotEmpty ? t.rejectReason : t.note}',
                   style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
             ),
           if (t.approvedAt.isNotEmpty && t.status != 'pending' && t.status != 'rejected')

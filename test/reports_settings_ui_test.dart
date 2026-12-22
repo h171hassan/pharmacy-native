@@ -164,7 +164,7 @@ void main() {
     // ignore: avoid_print
     print('TEXTS: ${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').where((t) => t.isNotEmpty).join(' | ')}');
     expect(find.text('أتورفاستاتين'), findsOneWidget);
-    expect(find.text('النظام 47'), findsOneWidget);
+    expect(find.text('النظام 47 شريط'), findsOneWidget);
     expect(find.text('اعتماد الجرد'), findsOneWidget);
   });
 

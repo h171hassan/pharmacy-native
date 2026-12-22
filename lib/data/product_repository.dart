@@ -186,20 +186,23 @@ class ProductRepository {
   }
 
   /// رصيد الأصناف في كل الفروع من السيرفر (/api/branches-stock).
-  ///
-  /// الـendpoint بيرجّع أسماء الأصناف والفروع (مش معرّفات)، فبنطابقها مع
-  /// الأصناف المحلية بالاسم. بيرجّع: اسم الصنف → [(اسم الفرع، شرائط)].
-  Future<Map<String, List<({String branch, double qty})>>> stockByBranchFromServer({ApiClient? api}) async {
-    final cached = await LocalDb.get('branch_stock_cache');
-    Map<String, List<({String branch, double qty})>> fromCache() {
+  /// بيرجّع: معرّف الصنف → [(معرّف الفرع، اسم الفرع، شرائط)].
+  Future<Map<int, List<({int branchId, String branch, double qty})>>> stockByBranchFromServer(
+      {ApiClient? api}) async {
+    final cached = await LocalDb.get('branch_stock_cache_v2');
+    Map<int, List<({int branchId, String branch, double qty})>> fromCache() {
       if (cached == null || cached.isEmpty) return const {};
       try {
         final decoded = jsonDecode(cached) as Map;
         return {
           for (final e in decoded.entries)
-            '${e.key}': [
+            int.parse('${e.key}'): [
               for (final row in (e.value as List))
-                (branch: '${(row as Map)['branch']}', qty: (row['qty'] as num?)?.toDouble() ?? 0),
+                (
+                  branchId: ((row as Map)['branch_id'] as num?)?.toInt() ?? 0,
+                  branch: '${row['branch']}',
+                  qty: (row['qty'] as num?)?.toDouble() ?? 0,
+                ),
             ],
         };
       } catch (_) {
@@ -211,20 +214,23 @@ class ProductRepository {
     try {
       final res = await client.raw('GET', '/api/branches-stock');
       final rows = ((res['rows'] ?? res['stock'] ?? res['branch_stock']) as List?) ?? const [];
-      final out = <String, List<({String branch, double qty})>>{};
+      final out = <int, List<({int branchId, String branch, double qty})>>{};
       for (final raw in rows.whereType<Map>()) {
-        final name = '${raw['product_name'] ?? raw['name'] ?? ''}'.trim();
+        final productId = (raw['product_id'] as num?)?.toInt();
+        final branchId = (raw['branch_id'] as num?)?.toInt() ?? 0;
         final branch = '${raw['branch_name'] ?? ''}'.trim();
         final qty = (raw['stock'] as num?)?.toDouble() ?? double.tryParse('${raw['stock'] ?? ''}') ?? 0;
-        if (name.isEmpty || branch.isEmpty) continue;
-        out.putIfAbsent(name, () => []).add((branch: branch, qty: qty));
+        if (productId == null || branch.isEmpty) continue;
+        out.putIfAbsent(productId, () => []).add((branchId: branchId, branch: branch, qty: qty));
       }
       if (out.isNotEmpty) {
         final encoded = {
           for (final e in out.entries)
-            e.key: [for (final v in e.value) {'branch': v.branch, 'qty': v.qty}],
+            '${e.key}': [
+              for (final v in e.value) {'branch_id': v.branchId, 'branch': v.branch, 'qty': v.qty},
+            ],
         };
-        await LocalDb.set('branch_stock_cache', jsonEncode(encoded));
+        await LocalDb.set('branch_stock_cache_v2', jsonEncode(encoded));
       }
       return out;
     } catch (_) {

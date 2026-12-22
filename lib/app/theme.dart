@@ -11,7 +11,8 @@ class PharmColors {
   static const mintSoft = Color(0xFFEEF6F3);
   static const bg = Color(0xFFF3F8F6);
   static const ink = Color(0xFF12312A);
-  static const muted = Color(0xFF5B7169);
+  // أغمق من الأول عشان التباين على الأبيض يبقى 4.5:1 أو أكتر.
+  static const muted = Color(0xFF41544C);
   static const line = Color(0xFFCFE2DB);
   static const danger = Color(0xFFC0392B);
   static const warn = Color(0xFFB7791F);

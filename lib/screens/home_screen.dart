@@ -16,6 +16,7 @@ import '../data/branch_admin_repository.dart';
 import '../data/catalog_sync.dart';
 import '../data/insurance_repository.dart';
 import '../data/shift_repository.dart';
+import '../features/shifts/shift_line.dart';
 import '../features/shifts/shifts_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/branches/branches_screen.dart';
@@ -38,6 +39,7 @@ import '../features/products/product_detail_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/sync_bar.dart';
+import '../widgets/update_bar.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
 class HomeScreen extends StatelessWidget {
@@ -153,6 +155,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _licenseCard(),
             const SizedBox(height: 14),
+            const UpdateBar(),
             const SyncBar(),
             if (pullNote != null && pullNote!.isNotEmpty) ...[
               ErrorBanner(pullNote!),
@@ -165,7 +168,8 @@ class HomeScreen extends StatelessWidget {
               userName: user.name,
               branchId: user.branchId,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
+            ShiftLine(userName: user.name, branchId: user.branchId),
             const SizedBox(height: 14),
             Row(
               children: [

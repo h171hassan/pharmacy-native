@@ -23,6 +23,9 @@ class StocktakeLine {
     required this.expiryDate,
     required this.systemQty,
     this.countedQty,
+    this.productId,
+    this.stripsPerBox = 1,
+    this.unitsPerStrip = 0,
   });
 
   final int id;
@@ -32,11 +35,19 @@ class StocktakeLine {
   final double systemQty;
   final double? countedQty;
 
+  /// بيانات الوحدة للعرض «علب + شرائط» (بتتقرأ من الأصناف المحلية).
+  final int? productId;
+  final double stripsPerBox;
+  final double unitsPerStrip;
+
   double get counted => countedQty ?? systemQty;
   double get difference => counted - systemQty;
   bool get changed => (difference).abs() > 0.0001;
 
   StocktakeLine withCount(double? value) => StocktakeLine(
+        productId: productId,
+        stripsPerBox: stripsPerBox,
+        unitsPerStrip: unitsPerStrip,
         id: id,
         productName: productName,
         batchNo: batchNo,
@@ -52,6 +63,9 @@ class StocktakeLine {
         expiryDate: _str(j['expiry_date']),
         systemQty: _num(j['system_qty']),
         countedQty: j['counted_qty'] == null ? null : _num(j['counted_qty']),
+        productId: j['product_id'] == null ? null : _num(j['product_id']).toInt(),
+        stripsPerBox: _num(j['strips_per_box']) > 0 ? _num(j['strips_per_box']) : 1,
+        unitsPerStrip: _num(j['units_per_strip'] ?? j['tablets_per_strip']),
       );
 }
 
@@ -94,7 +108,45 @@ class StocktakeRepository {
         .map((r) => StocktakeLine.fromJson(Map<String, dynamic>.from(r)))
         .toList();
     final saved = await savedCounts(sessionId);
-    return lines.map((l) => saved.containsKey(l.id) ? l.withCount(saved[l.id]) : l).toList();
+    final enriched = await _withUnits(lines);
+    return enriched.map((l) => saved.containsKey(l.id) ? l.withCount(saved[l.id]) : l).toList();
+  }
+
+  /// بيكمّل بيانات العلبة/الشريط من الأصناف المحلية عشان العرض بالعلب والكسر.
+  Future<List<StocktakeLine>> _withUnits(List<StocktakeLine> lines) async {
+    final db = await _database();
+    // قاعدة البيانات في الاختبارات القديمة ممكن تكون من غير أعمدة الوحدات.
+    List<Map<String, Object?>> rows;
+    try {
+      rows = await db.query('products', columns: ['id', 'server_id', 'name', 'units_per_box', 'units_per_strip']);
+    } catch (_) {
+      return lines;
+    }
+    final byServer = <int, Map<String, Object?>>{};
+    final byName = <String, Map<String, Object?>>{};
+    for (final row in rows) {
+      final serverId = (row['server_id'] as num?)?.toInt();
+      if (serverId != null) byServer[serverId] = row;
+      byName['${row['name']}'.trim()] = row;
+    }
+    return lines.map((line) {
+      final match = (line.productId != null ? byServer[line.productId] : null) ??
+          byName[line.productName.trim()];
+      if (match == null) return line;
+      final spb = (match['units_per_box'] as num?)?.toDouble() ?? 1;
+      final ups = (match['units_per_strip'] as num?)?.toDouble() ?? 0;
+      return StocktakeLine(
+        id: line.id,
+        productName: line.productName,
+        batchNo: line.batchNo,
+        expiryDate: line.expiryDate,
+        systemQty: line.systemQty,
+        countedQty: line.countedQty,
+        productId: line.productId ?? (match['server_id'] as num?)?.toInt(),
+        stripsPerBox: spb > 0 ? spb : 1,
+        unitsPerStrip: ups,
+      );
+    }).toList();
   }
 
   /// بيحفظ العد محليًا — من غير أي نداء للسيرفر.

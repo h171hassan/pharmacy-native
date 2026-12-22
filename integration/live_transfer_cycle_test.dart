@@ -81,9 +81,9 @@ void main() {
     await repo.refreshTransfers(api: api);
     final rejected = (await repo.transfers()).firstWhere((x) => x.id == second);
     // ignore: avoid_print
-    print('AFTER REJECT: status=${rejected.status} note=${rejected.note}');
+    print('AFTER REJECT: status=${rejected.status} reason=${rejected.rejectReason} note=${rejected.note}');
     expect(rejected.status, 'rejected');
-    expect(rejected.note, contains('الكمية مش متاحة'));
+    expect('${rejected.rejectReason} ${rejected.note}', contains('الكمية مش متاحة'));
 
     await db.close();
   });

@@ -39,6 +39,25 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         intent?.getStringExtra("alert_payload")?.let { pendingAlertPayload = it }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pharmacy_native/updater")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "downloadAndInstall" -> {
+                        val url = call.argument<String>("url")
+                        if (url.isNullOrEmpty()) {
+                            result.error("bad_args", "لينك التنزيل ناقص", null)
+                        } else {
+                            startApkDownload(url, result)
+                        }
+                    }
+                    "canInstallPackages" -> result.success(canInstallPackages())
+                    "openInstallSettings" -> {
+                        openInstallSettings()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -293,6 +312,94 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread { result.error("usb_write", e.message ?: "فشلت الطباعة", null) }
             } finally {
                 try { connection?.close() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    // ===== تحديث التطبيق داخل التطبيق =====
+    private var downloadId: Long = -1
+    private var pendingInstallPath: String? = null
+
+    private fun canInstallPackages(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+    }
+
+    private fun openInstallSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun startApkDownload(url: String, result: MethodChannel.Result) {
+        try {
+            val request = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+            request.setTitle("تحديث نظام الصيدلية")
+            request.setDescription("بيتنزل التحديث…")
+            request.setNotificationVisibility(
+                android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+            )
+            request.setDestinationInExternalFilesDir(this, null, "pharmacy_update.apk")
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+            downloadId = manager.enqueue(request)
+            result.success("بيتنزل التحديث… هيطلب منك تسمح بالتثبيت أول مرة")
+        } catch (e: Exception) {
+            result.error("download_failed", e.message ?: "فشل التنزيل", null)
+        }
+    }
+
+    /// فتح مثبّت الأندرويد لملف الـAPK اللي اتنزّل.
+    private fun installApk(path: String) {
+        try {
+            val file = java.io.File(path)
+            if (!file.exists()) return
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // لو التنزيل خلص، بنفتح المثبّت.
+        if (downloadId != -1L) {
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+            val cursor = manager.query(android.app.DownloadManager.Query().setFilterById(downloadId))
+            cursor.use {
+                if (it.moveToFirst()) {
+                    val status = it.getInt(it.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS))
+                    if (status == android.app.DownloadManager.STATUS_SUCCESSFUL) {
+                        val localUri = it.getString(
+                            it.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_LOCAL_URI)
+                        )
+                        downloadId = -1L
+                        localUri?.let { u ->
+                            val path = android.net.Uri.parse(u).path
+                            if (path != null) {
+                                pendingInstallPath = path
+                                installApk(path)
+                            }
+                        }
+                    } else if (status == android.app.DownloadManager.STATUS_FAILED) {
+                        downloadId = -1L
+                    }
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/api_client.dart';
 import '../../widgets/common.dart';
+import 'accounting_reports_view.dart';
 
 /// الحسابات العامة (للمالك/المدير): دليل الحسابات، ميزان المراجعة، دفتر اليومية.
 /// قراءة فقط من التطبيق — القيود اليدوية بتتعمل من السيرفر.
@@ -77,7 +78,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           appBar: AppBar(
             title: Text(tr('الحسابات العامة')),
@@ -88,16 +89,28 @@ class _AccountingScreenState extends State<AccountingScreen> {
               Tab(text: tr('ميزان المراجعة')),
               Tab(text: tr('دليل الحسابات')),
               Tab(text: tr('دفتر اليومية')),
+              Tab(text: tr('التقارير')),
             ]),
           ),
           body: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
                   ? Padding(padding: const EdgeInsets.all(16), child: ErrorBanner(_error!))
-                  : TabBarView(children: [_trialTab(), _accountsTab(), _entriesTab()]),
+                  : TabBarView(children: [
+                      _trialTab(),
+                      _accountsTab(),
+                      _entriesTab(),
+                      _reportsTab(),
+                    ]),
         ),
       ),
     );
+  }
+
+  Widget _reportsTab() {
+    final api = _api;
+    if (api == null) return Center(child: Text(tr('محتاج اتصال بالسيرفر')));
+    return AccountingReportsView(api: api);
   }
 
   Widget _trialTab() {

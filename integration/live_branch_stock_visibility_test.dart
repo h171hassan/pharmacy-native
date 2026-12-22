@@ -51,9 +51,9 @@ void main() {
 
     var found = 0;
     for (final row in outRows) {
-      final elsewhere = serverStock[row.product.name.trim()];
+      final elsewhere = serverStock[row.product.serverId];
       if (elsewhere != null) {
-        final others = elsewhere.where((e) => e.qty > 0 && e.branch != 'فرع اختبار التطبيق').toList();
+        final others = elsewhere.where((e) => e.qty > 0 && e.branchId != 1004).toList();
         if (others.isNotEmpty) {
           found++;
           // ignore: avoid_print

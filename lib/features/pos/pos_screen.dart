@@ -127,7 +127,7 @@ class _PosScreenState extends State<PosScreen> {
 
   /// رصيد الأصناف في الفروع التانية من السيرفر (بالاسم) — بيستخدمه العرض
   /// لما يكون الصنف مخزونه صفر في الفرع الحالي.
-  Map<String, List<({String branch, double qty})>> _serverBranchStock = const {};
+  Map<int, List<({int branchId, String branch, double qty})>> _serverBranchStock = const {};
 
   ({double box, double strip})? _priceFor(ProductRow row) {
     final serverId = row.product.serverId;
@@ -190,13 +190,15 @@ class _PosScreenState extends State<PosScreen> {
 
   /// أقرب فرع فيه رصيد للصنف + الكمية.
   /// أقرب فرع فيه رصيد من بيانات السيرفر (بالاسم) — لو المحلي مفيهوش.
-  ({String branch, double qty})? _serverElsewhere(String productName) {
-    final rows = _serverBranchStock[productName.trim()];
+  ({String branch, double qty})? _serverElsewhere(ProductRow row) {
+    final p = row.product;
+    final rows = _serverBranchStock[p.serverId ?? 0];
     if (rows == null || rows.isEmpty) return null;
-    final mine = _branchLabel(widget.branchId ?? 0);
-    final others = rows.where((r) => r.qty > 0 && r.branch != mine).toList()
+    final others = rows
+        .where((r) => r.qty > 0 && r.branchId != widget.branchId && r.branch != _branchLabel(widget.branchId ?? 0))
+        .toList()
       ..sort((a, b) => b.qty.compareTo(a.qty));
-    return others.isEmpty ? null : others.first;
+    return others.isEmpty ? null : (branch: others.first.branch, qty: others.first.qty);
   }
 
   ({int branchId, double qty})? _bestOtherBranch(int productId) {
@@ -258,7 +260,7 @@ class _PosScreenState extends State<PosScreen> {
                 final single = p.singleUnitPrice;
                 final out = row.sellable <= 0;
                 final localElsewhere = out && p.id != null ? _bestOtherBranch(p.id!) : null;
-                final serverElsewhere = (out && localElsewhere == null) ? _serverElsewhere(p.name) : null;
+                final serverElsewhere = (out && localElsewhere == null) ? _serverElsewhere(row) : null;
                 final elsewhere = localElsewhere != null || serverElsewhere != null;
                 return InkWell(
                   onTap: out ? null : () => _add(row),

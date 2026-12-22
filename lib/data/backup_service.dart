@@ -34,6 +34,10 @@ class BackupService {
 
   static const String prefix = 'pharmacy_backup_';
 
+  /// بيتنادى قبل نسخ الملف: بيفرّغ الـWAL في الملف الأساسي، وإلا النسخة
+  /// تطلع من غير آخر العمليات.
+  static Future<void> Function()? checkpoint;
+
   String get _stamp {
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -76,6 +80,12 @@ class BackupService {
   Future<BackupInfo> create() async {
     final source = File(databasePath);
     if (!source.existsSync()) throw StateError('ملف قاعدة البيانات مش موجود');
+    // آخر العمليات بتتكتب في -wal — لازم تتفّرغ قبل النسخ.
+    try {
+      await checkpoint?.call();
+    } catch (_) {
+      // لو مفيش اتصال مفتوح، الملف غالبًا متفرّغ أصلًا.
+    }
     final dir = _ensureDir();
     // لو اتنين نسخ اتعملوا في نفس المللي ثانية، بنزود رقم عشان مايتكتبوش فوق بعض.
     var target = File(p.join(dir.path, '$prefix$_stamp.db'));

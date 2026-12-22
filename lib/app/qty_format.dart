@@ -25,8 +25,8 @@ String formatPacks(
   final spb = stripsPerBox > 0 ? stripsPerBox : 0;
   final ups = unitsPerStrip > 0 ? unitsPerStrip : 0;
 
-  if (spb <= 0) {
-    // مفيش علبة معروفة — بنعرض شرائط (وأقراص لو الكسر مش شريط كامل).
+  // علبة = 1 شريط معناها مفيش علب فعليًا — بنعرض شرائط.
+  if (spb <= 1) {
     if (ups > 0 && strips < 1) {
       final units = strips * ups;
       if (units >= 0.99) return '${_num(units)} $unitLabel';

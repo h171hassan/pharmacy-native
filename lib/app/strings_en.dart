@@ -534,4 +534,10 @@ const Map<String, String> kEnglishStrings = {
   'عملية مستنية المزامنة': 'operation waiting to sync',
   'مفيش اتصال — الشغل شغال محلي وهيتزامن أول ما النت يرجع':
       'No connection - working locally, will sync when the network returns',
+  'يتوفر تحديث جديد': 'A new update is available',
+  'تنزيل التحديث': 'Download update',
+  'لاحقًا': 'Later',
+  'بيتنزل…': 'Downloading…',
+  'فعّل «تثبيت تطبيقات غير معروفة» للتطبيق ده، وبعدين اضغط تنزيل تاني':
+      'Enable "Install unknown apps" for this app, then tap download again',
 };

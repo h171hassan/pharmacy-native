@@ -1,0 +1,276 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:share_plus/share_plus.dart';
+
+import '../../app/i18n.dart';
+import '../../app/theme.dart';
+import '../../data/api_client.dart';
+import '../../data/import_service.dart';
+import '../../widgets/common.dart';
+
+/// استيراد أصناف من ملف إكسل/CSV: اختيار الملف → معاينة → رفع بدفعات → تقرير.
+class ImportProductsScreen extends StatefulWidget {
+  const ImportProductsScreen({super.key, this.api, this.service});
+
+  final ApiClient? api;
+  final ImportService? service;
+
+  @override
+  State<ImportProductsScreen> createState() => _ImportProductsScreenState();
+}
+
+class _ImportProductsScreenState extends State<ImportProductsScreen> {
+  late final ImportService _service = widget.service ?? ImportService(api: widget.api);
+  List<ImportRow> _rows = const [];
+  String _fileName = '';
+  bool _busy = false;
+  int _done = 0;
+  int _total = 0;
+  ImportResult? _result;
+  String? _error;
+
+  int get _valid => _rows.where((r) => r.valid).length;
+  int get _invalid => _rows.length - _valid;
+
+  Future<void> _pick() async {
+    setState(() {
+      _error = null;
+      _result = null;
+    });
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['xlsx', 'xls', 'csv'],
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.first;
+      final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
+      if (bytes == null) {
+        setState(() => _error = tr('مش قادر أقرا الملف'));
+        return;
+      }
+      final rows = await _service.parse(bytes, file.name);
+      if (!mounted) return;
+      setState(() {
+        _rows = rows;
+        _fileName = file.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = '${tr('مش قادر أقرا الملف')}: $e');
+    }
+  }
+
+  Future<void> _upload() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _done = 0;
+      _total = _valid;
+    });
+    try {
+      final result = await _service.upload(_rows, onProgress: (done, total) {
+        if (mounted) setState(() => _done = done);
+      });
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _result = result;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  Future<void> _downloadTemplate() async {
+    final text = ImportService.template();
+    final dir = Directory.systemTemp;
+    final file = File(p.join(dir.path, 'قالب_استيراد_الأصناف.csv'));
+    await file.writeAsString(text);
+    await Share.shareXFiles([XFile(file.path)], text: tr('قالب استيراد الأصناف'));
+  }
+
+  Future<void> _shareErrors() async {
+    final result = _result;
+    if (result == null) return;
+    final b = StringBuffer('${tr('تقرير استيراد الأصناف')}\n')
+      ..writeln('${tr('نجح')}: ${result.created + result.updated} · ${tr('فشل')}: ${result.failed}\n');
+    for (final row in _rows.where((r) => !r.valid)) {
+      b.writeln('${tr('سطر')} ${row.line}: ${row.name.isEmpty ? '—' : row.name} — ${row.error}');
+    }
+    for (final e in result.errors) {
+      b.writeln(e);
+    }
+    final file = File(p.join(Directory.systemTemp.path, 'تقرير_أخطاء_الاستيراد.txt'));
+    await file.writeAsString(b.toString());
+    await Share.shareXFiles([XFile(file.path)], text: tr('تقرير أخطاء الاستيراد'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(tr('استيراد أصناف من إكسل')),
+          actions: [
+            IconButton(
+              tooltip: tr('تنزيل القالب'),
+              onPressed: _downloadTemplate,
+              icon: const Icon(Icons.download_rounded),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            PharmCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('الملف يقبل xlsx أو csv — أول سطر عناوين بنفس الأعمدة: '
+                        'name, barcode, active_ingredient, category, form, manufacturer, '
+                        'price_box, price_strip, strips_per_box, min_stock, requires_rx, controlled'),
+                    style: const TextStyle(fontSize: 12, color: PharmColors.muted, height: 1.6),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _pick,
+                        icon: const Icon(Icons.upload_file_rounded, size: 18),
+                        label: Text(tr('اختيار ملف')),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _downloadTemplate,
+                        icon: const Icon(Icons.description_outlined, size: 18),
+                        label: Text(tr('تنزيل قالب')),
+                      ),
+                    ],
+                  ),
+                  if (_fileName.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('$_fileName · ${_rows.length} ${tr('صف')}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    ),
+                ],
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              ErrorBanner(_error!),
+            ],
+            if (_rows.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text('${tr('صالح')}: $_valid', style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 12),
+                  Text('${tr('مرفوض')}: $_invalid', style: const TextStyle(color: PharmColors.danger, fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              for (final row in _rows.take(50)) _rowTile(row),
+              if (_rows.length > 50)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('${tr('وباقي')} ${_rows.length - 50} ${tr('صف')}…',
+                      style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                ),
+              const SizedBox(height: 12),
+              if (_busy)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
+                    const SizedBox(height: 6),
+                    Text('${tr('بيترفع')} $_done / $_total',
+                        style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                  ],
+                )
+              else
+                FilledButton.icon(
+                  onPressed: _valid == 0 ? null : _upload,
+                  icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                  label: Text('${tr('إضافة')} $_valid ${tr('صنف')}'),
+                ),
+            ],
+            if (_result != null) ...[
+              const SizedBox(height: 16),
+              PharmCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('نتيجة الاستيراد'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Text('${tr('جديد')}: ${_result!.created} · ${tr('محدّث')}: ${_result!.updated} · '
+                        '${tr('فشل')}: ${_result!.failed}',
+                        style: const TextStyle(fontSize: 12.5)),
+                    if (_result!.errors.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      for (final e in _result!.errors.take(10))
+                        Text('• $e', style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                    ],
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _shareErrors,
+                      icon: const Icon(Icons.share_outlined, size: 18),
+                      label: Text(tr('مشاركة تقرير الأخطاء')),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _rowTile(ImportRow row) {
+    final ok = row.valid;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: ok ? PharmColors.primary.withValues(alpha: 0.05) : PharmColors.danger.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: ok ? PharmColors.line : PharmColors.danger.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(row.name.isEmpty ? tr('(بدون اسم)') : row.name,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  '${tr('سطر')} ${row.line}'
+                  '${row.barcode.isEmpty ? '' : ' · ${row.barcode}'}'
+                  '${ok ? '' : ' · ${row.error}'}',
+                  style: TextStyle(fontSize: 11, color: ok ? PharmColors.muted : PharmColors.danger),
+                ),
+              ],
+            ),
+          ),
+          Icon(ok ? Icons.check_circle_outline : Icons.error_outline,
+              size: 18, color: ok ? PharmColors.primary : PharmColors.danger),
+        ],
+      ),
+    );
+  }
+}

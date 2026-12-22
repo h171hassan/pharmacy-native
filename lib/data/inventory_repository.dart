@@ -49,6 +49,8 @@ class Transfer {
     this.approvedAt = '',
     this.receivedAt = '',
     this.requestedBy = 0,
+    this.resolvedRole = '',
+    this.rejectReason = '',
   });
 
   final int? id;
@@ -67,6 +69,10 @@ class Transfer {
   final String approvedAt;
   final String receivedAt;
   final int requestedBy;
+
+  /// مين حلّ التحويل (owner/manager) وسبب الرفض من السيرفر.
+  final String resolvedRole;
+  final String rejectReason;
   final String createdAt;
 
   int get strips => items.fold(0, (s, i) => s + i.qtyStrips);
@@ -297,7 +303,11 @@ class InventoryRepository {
         'entity': 'transfer_reject',
         'op': 'create',
         'local_id': transferId,
-        'payload': jsonEncode({'transfer_id': serverId, 'reason': reason}),
+        // السيرفر بيرفض الرفض من غير سبب (400)، فبنبعت السبب دايمًا.
+        'payload': jsonEncode({
+          'transfer_id': serverId,
+          'reason': reason.trim().isEmpty ? 'مرفوض من الفرع' : reason.trim(),
+        }),
         'status': 'pending',
         'attempts': 0,
         'created_at': DateTime.now().toIso8601String(),
@@ -335,6 +345,8 @@ class InventoryRepository {
           'approved_at': '${json['approved_at'] ?? ''}',
           'received_at': '${json['received_at'] ?? ''}',
           'requested_by': (json['requested_by'] as num?)?.toInt() ?? 0,
+          'resolved_role': '${json['resolved_role'] ?? ''}',
+          'reject_reason': '${json['reject_reason'] ?? ''}',
         };
         if (existing.isEmpty) {
           await txn.insert('transfers', values);
@@ -375,6 +387,8 @@ class InventoryRepository {
         approvedAt: (row['approved_at'] ?? '').toString(),
         receivedAt: (row['received_at'] ?? '').toString(),
         requestedBy: (row['requested_by'] as num?)?.toInt() ?? 0,
+        resolvedRole: (row['resolved_role'] ?? '').toString(),
+        rejectReason: (row['reject_reason'] ?? '').toString(),
         items: items
             .map((i) => TransferItem(
                   productId: (i['product_id'] as num).toInt(),

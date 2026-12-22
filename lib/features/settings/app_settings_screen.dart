@@ -24,6 +24,9 @@ class AppSettingsScreen extends StatefulWidget {
 class _AppSettingsScreenState extends State<AppSettingsScreen> {
   AppPrefs get prefs => widget.prefs;
   BackupService? _backups;
+
+  /// عدد العمليات اللي لسه ما اتزامنتش — داخلة في النسخة لأنها في القاعدة.
+  int _pendingOps = 0;
   List<BackupInfo> _list = const [];
   bool _busy = false;
   String? _notice;
@@ -45,8 +48,12 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   Future<void> _loadBackups() async {
     try {
       final service = await _service();
+      final pending = await LocalDb.pendingOutboxCount();
       if (!mounted) return;
-      setState(() => _list = service.list());
+      setState(() {
+        _list = service.list();
+        _pendingOps = pending;
+      });
     } catch (_) {}
   }
 
@@ -274,6 +281,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 ),
           style: const TextStyle(fontSize: 12.5, color: PharmColors.muted),
         ),
+        if (_pendingOps > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              t(
+                'النسخة بتشمل $_pendingOps عملية لسه ما اتزامنتش',
+                'The backup includes $_pendingOps operation(s) not yet synced',
+              ),
+              style: const TextStyle(fontSize: 11.5, color: PharmColors.warn, fontWeight: FontWeight.w600),
+            ),
+          ),
         const SizedBox(height: 8),
         Row(
           children: [

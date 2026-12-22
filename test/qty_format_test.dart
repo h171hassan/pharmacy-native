@@ -23,6 +23,10 @@ void main() {
       expect(formatPacks(7, stripsPerBox: 0, unitsPerStrip: 10), '7 شريط');
     });
 
+    test('علبة = شريط واحد → شرائط', () {
+      expect(formatPacks(47, stripsPerBox: 1, unitsPerStrip: 10), '47 شريط');
+    });
+
     test('صفر', () {
       expect(formatPacks(0, stripsPerBox: 14), '0 شريط');
     });

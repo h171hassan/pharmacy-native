@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 17,
+        version: 18,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -95,6 +95,7 @@ class LocalDb {
           if (from < 15) await _createPurchaseOrderTables(db);
           if (from < 16) await _createSalaryItemTable(db);
           if (from < 17) await _addTransferMetaColumns(db);
+          if (from < 18) await _addResolvedRoleColumn(db);
         },
         ),
       );
@@ -108,6 +109,17 @@ class LocalDb {
 
 
 
+
+  /// v18: مين اللي حلّ التحويل (مالك/مدير) + سبب الرفض من السيرفر.
+  static Future<void> _addResolvedRoleColumn(Database db) async {
+    for (final column in const ['resolved_role', 'reject_reason']) {
+      try {
+        await db.execute('ALTER TABLE transfers ADD COLUMN $column TEXT');
+      } catch (_) {
+        // العمود موجود.
+      }
+    }
+  }
 
   /// v17: بيانات الموافقة والرفض وأسماء الفروع على التحويل.
   static Future<void> _addTransferMetaColumns(Database db) async {
@@ -624,7 +636,9 @@ class LocalDb {
         approved_by INTEGER DEFAULT 0,
         approved_at TEXT,
         received_at TEXT,
-        requested_by INTEGER DEFAULT 0
+        requested_by INTEGER DEFAULT 0,
+        resolved_role TEXT,
+        reject_reason TEXT
       )
     ''');
     await db.execute('''
