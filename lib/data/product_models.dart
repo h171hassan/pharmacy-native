@@ -20,6 +20,11 @@ class Product {
     this.priceUnit = 0,
     this.unitsPerStrip = 0,
     this.minStrips = 0,
+    this.stockStrips = 0,
+    this.stockBoxes = 0,
+    this.stockAllStrips = 0,
+    this.stockAllBoxes = 0,
+    this.otherBranches = const [],
     this.isActive = true,
     this.updatedAt = '',
   });
@@ -46,6 +51,21 @@ class Product {
   /// عدد الوحدات في الشريط (أقراص/شريط).
   final int unitsPerStrip;
   final int minStrips;
+
+  /// رصيد فرع المستخدم من السيرفر بالشريط (`stock_strips`).
+  final double stockStrips;
+
+  /// نفس الرصيد بالعلب (`stock_boxes`) — الوحدة الافتراضية للعرض.
+  final double stockBoxes;
+
+  /// رصيد كل الفروع بالشريط (`stock_all_strips`).
+  final double stockAllStrips;
+
+  /// رصيد كل الفروع بالعلب (`stock_all_boxes`).
+  final double stockAllBoxes;
+
+  /// فروع تانية فيها رصيد (`stock_other_branches`).
+  final List<({int branchId, String name, double qtyStrips, double qtyBoxes})> otherBranches;
   final bool isActive;
   final String updatedAt;
 
@@ -106,6 +126,10 @@ class Product {
         'price_unit': priceUnit,
         'tablets_per_strip': unitsPerStrip,
         'min_strips': minStrips,
+        'stock_strips': stockStrips,
+        'stock_boxes': stockBoxes,
+        'stock_all_strips': stockAllStrips,
+        'stock_all_boxes': stockAllBoxes,
         'is_active': isActive ? 1 : 0,
         'updated_at': updatedAt.isEmpty ? DateTime.now().toIso8601String() : updatedAt,
       };
@@ -127,6 +151,10 @@ class Product {
         priceUnit: (m['price_unit'] as num?)?.toDouble() ?? 0,
         unitsPerStrip: (m['tablets_per_strip'] as num?)?.toInt() ?? 0,
         minStrips: (m['min_strips'] as num?)?.toInt() ?? 0,
+        stockStrips: (m['stock_strips'] as num?)?.toDouble() ?? 0,
+        stockBoxes: (m['stock_boxes'] as num?)?.toDouble() ?? 0,
+        stockAllStrips: (m['stock_all_strips'] as num?)?.toDouble() ?? 0,
+        stockAllBoxes: (m['stock_all_boxes'] as num?)?.toDouble() ?? 0,
         isActive: (m['is_active'] as num?)?.toInt() != 0,
         updatedAt: (m['updated_at'] ?? '').toString(),
       );
@@ -169,29 +197,47 @@ class Product {
         priceUnit: _num(j['price_unit']) > 0 ? _num(j['price_unit']) : _num(j['price_tablet']),
         unitsPerStrip: _int(j['tablets_per_strip']) ?? 0,
         minStrips: _int(j['min_stock']) ?? _int(j['min_qty']) ?? _int(j['min_strips']) ?? 0,
+        stockStrips: _num(j['stock_strips']) > 0 ? _num(j['stock_strips']) : _num(j['stock']),
+        stockBoxes: _num(j['stock_boxes']),
+        stockAllStrips: _num(j['stock_all_strips']) > 0 ? _num(j['stock_all_strips']) : _num(j['stock_all']),
+        stockAllBoxes: _num(j['stock_all_boxes']),
+        otherBranches: [
+          for (final raw in (j['stock_other_branches'] as List? ?? const []))
+            if (raw is Map)
+              (
+                branchId: _int(raw['branch_id']) ?? 0,
+                name: (raw['branch_name'] ?? '').toString(),
+                qtyStrips: _num(raw['qty_strips'] ?? raw['qty']),
+                qtyBoxes: _num(raw['qty_boxes']),
+              ),
+        ],
         isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
       );
 
   // ===== أسعار الوحدات =====
 
+  /// تقريب لقرشين — نفس تقريب السيرفر (نص قرش لفوق).
+  static double round2(double v) => (v * 100).roundToDouble() / 100;
+
   /// سعر الشريط: من السيرفر، أو مشتق من سعر العلبة لو الشريط مش مسجل.
+  /// المشتق بيتقرب لقرشين عشان الفاتورة ما تفرقش عن السيرفر.
   double get stripPrice {
     if (priceStrip > 0) return priceStrip;
-    if (priceBox > 0 && unitsPerBox > 0) return priceBox / unitsPerBox;
+    if (priceBox > 0 && unitsPerBox > 0) return round2(priceBox / unitsPerBox);
     return 0;
   }
 
   /// سعر العلبة: من السيرفر، أو الشريط × عدد الشرايط.
   double get boxPrice {
     if (priceBox > 0) return priceBox;
-    return stripPrice * (unitsPerBox <= 0 ? 1 : unitsPerBox);
+    return round2(stripPrice * (unitsPerBox <= 0 ? 1 : unitsPerBox));
   }
 
   /// سعر الوحدة المفردة (قرص/فيال/زجاجة): من السيرفر، أو الشريط ÷ وحدات الشريط.
   double get singleUnitPrice {
     if (priceUnit > 0) return priceUnit;
-    if (unitsPerStrip > 0 && stripPrice > 0) return stripPrice / unitsPerStrip;
+    if (unitsPerStrip > 0 && stripPrice > 0) return round2(stripPrice / unitsPerStrip);
     return 0;
   }
 
@@ -252,19 +298,30 @@ class Batch {
     required this.batchNo,
     required this.expiryDate,
     required this.qtyStrips,
+    double? exactStrips,
     this.costStrip = 0,
     this.bonusQty = 0,
     this.branchId,
     this.supplierId,
     this.updatedAt = '',
-  });
+    // ignore: prefer_initializing_formals
+  }) : _exactStrips = exactStrips;
 
   final int? id;
   final int? serverId;
   final int productId;
   final String batchNo;
   final String expiryDate;
+
+  /// الكمية المعروضة (عدد شرائط صحيح) — للعرض بس.
   final int qtyStrips;
+
+  /// الكمية الحقيقية بالشريط بكسور (القرص = ١÷أقراص الشريط) — هي المرجع
+  /// في التخصيص والخصم، عشان بيع الأقراص ما يضيّعش كسور من المخزون.
+  final double? _exactStrips;
+
+  /// الكمية الحقيقية بالشريط (بكسور). لو مش محددة بترجع الكمية الصحيحة.
+  double get exactStrips => _exactStrips ?? qtyStrips.toDouble();
   final double costStrip;
   final int bonusQty;
   final int? branchId;
@@ -278,6 +335,7 @@ class Batch {
     String? batchNo,
     String? expiryDate,
     int? qtyStrips,
+    double? exactStrips,
     double? costStrip,
     int? bonusQty,
     int? branchId,
@@ -291,6 +349,7 @@ class Batch {
         batchNo: batchNo ?? this.batchNo,
         expiryDate: expiryDate ?? this.expiryDate,
         qtyStrips: qtyStrips ?? this.qtyStrips,
+        exactStrips: exactStrips ?? (qtyStrips != null ? qtyStrips.toDouble() : this.exactStrips),
         costStrip: costStrip ?? this.costStrip,
         bonusQty: bonusQty ?? this.bonusQty,
         branchId: branchId ?? this.branchId,
@@ -302,7 +361,7 @@ class Batch {
         id: id ?? 0,
         batchNo: batchNo,
         expiryDate: expiryDate,
-        qtyStrips: qtyStrips,
+        qtyStrips: exactStrips,
         costStrip: costStrip,
         bonusQty: bonusQty,
         branchId: branchId,
@@ -313,7 +372,7 @@ class Batch {
         'product_id': productId,
         'batch_no': batchNo,
         'expiry_date': expiryDate,
-        'qty_strips': qtyStrips,
+        'qty_strips': exactStrips,
         'cost_strip': costStrip,
         'bonus_qty': bonusQty,
         'branch_id': branchId,
@@ -327,7 +386,8 @@ class Batch {
         productId: (m['product_id'] as num?)?.toInt() ?? 0,
         batchNo: (m['batch_no'] ?? '').toString(),
         expiryDate: (m['expiry_date'] ?? '').toString(),
-        qtyStrips: (m['qty_strips'] as num?)?.toInt() ?? 0,
+        qtyStrips: ((m['qty_strips'] as num?)?.toDouble() ?? 0).floor(),
+        exactStrips: (m['qty_strips'] as num?)?.toDouble() ?? 0,
         costStrip: (m['cost_strip'] as num?)?.toDouble() ?? 0,
         bonusQty: (m['bonus_qty'] as num?)?.toInt() ?? 0,
         branchId: (m['branch_id'] as num?)?.toInt(),
@@ -340,7 +400,7 @@ class Batch {
         'product_id': productId,
         'batch_no': batchNo,
         'expiry_date': expiryDate,
-        'qty_strips': qtyStrips,
+        'qty_strips': exactStrips,
         'cost_strip': costStrip,
         'bonus_qty': bonusQty,
         if (branchId != null) 'branch_id': branchId,

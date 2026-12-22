@@ -50,7 +50,8 @@ void main() {
   group('١) حساب السطر وتحويل الوحدات', () {
     test('علبة = ٤ شريط = ٤٨ كبسولة، والأسعار متسقة بالقرش', () {
       expect(amox.boxPrice, 400);
-      expect(round2(amox.singleUnitPrice * 48), 400);
+      // سعر القرص بيتقرب لقرشين (زي السيرفر)، فـ٤٨ قرص = ٣٩٩.٨٤ مش ٤٠٠ بالظبط.
+      expect(round2(amox.singleUnitPrice * 48), 399.84);
       expect(round2(amox.stripPrice * 4), amox.boxPrice);
       const box = CartLine(productId: 1, name: 'x', unitPrice: 400, qty: 1, unit: SellUnit.box, unitsPerBox: 4);
       const strip = CartLine(productId: 1, name: 'x', unitPrice: 100, qty: 3, unit: SellUnit.strip);

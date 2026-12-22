@@ -233,7 +233,7 @@ class InventoryRepository {
         }
         for (final alloc in allocation.allocations) {
           final batch = batches.firstWhere((b) => b.id == alloc.batch.id);
-          final remaining = batch.qtyStrips - alloc.qty;
+          final remaining = batch.exactStrips - alloc.qty;
           await txn.update('batches', {'qty_strips': remaining < 0 ? 0 : remaining},
               where: 'id = ?', whereArgs: [batch.id]);
           // تشغيلة جديدة في الفرع الهدف بنفس رقم التشغيلة والصلاحية (زي السيرفر).

@@ -119,6 +119,22 @@ const Map<String, String> kEnglishStrings = {
   'اتحفظت على السيرفر واتأكدت.': 'Saved on the server and confirmed.',
   'السيرفر رفض الفاتورة: {reason}': 'The server rejected the invoice: {reason}',
   'سبب غير معروف': 'unknown reason',
+  'المتاح في فرعك {available} شريط وانت طالب {requested}':
+      'Your branch has {available} and you asked for {requested}',
+  'متوفر في فرع {branch} بكمية {qty}': 'Available in {branch} branch: {qty}',
+  'السيرفر شايف {qty} في فرعك — اعمل تحديث للأصناف':
+      'The server shows {qty} at your branch — refresh the products',
+  'قبل الخصم {amount} ج.م': '{amount} EGP before discount',
+  'خصم عرض {percent}%': 'Offer discount {percent}%',
+  'خصم صنف': 'Item discount',
+  '−{amount} ج.م': '−{amount} EGP',
+  'التقريب': 'Rounding',
+  'غير متوفر في أي فرع': 'Not available in any branch',
+  '{name}: المتاح {available} شريط وانت طالب {requested}':
+      '{name}: only {available} strips available and you requested {requested}',
+  'متبقي': 'Due',
+  'المدفوع أقل من الإجمالي بـ {amount} ج.م — اكمل المبلغ أو حوّل الباقي آجل على عميل.':
+      'Paid is {amount} EGP short of the total — complete the amount or put the rest on customer credit.',
   'كمية {name}': 'Quantity of {name}',
   'الكمية': 'Quantity',
   'الكمية أكبر من المتاح: {name} — متاح {available} شريط':

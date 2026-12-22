@@ -214,6 +214,29 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   'amount': row.total.toStringAsFixed(2),
                 }),
                 style: TextStyle(color: PharmColors.mutedOf(context))),
+            if (row.discount > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                      child: Text(tr('إجمالي الخصم'),
+                          style: const TextStyle(fontSize: 12, color: PharmColors.danger))),
+                  Text('−${row.discount.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          color: PharmColors.danger,
+                          fontWeight: FontWeight.w700)),
+                ],
+              ),
+              if (row.subtotal > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    trf('قبل الخصم {amount} ج.م', {'amount': row.subtotal.toStringAsFixed(2)}),
+                    style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
+                  ),
+                ),
+            ],
             const Divider(),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 260),

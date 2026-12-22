@@ -67,6 +67,13 @@ class CashMath {
     return SplitPayment(cash: _round2(c + remainder), card: k, wallet: w, credit: 0);
   }
 
+  /// الناقص من الإجمالي بعد الأجزاء المدفوعة (0 لو المدفوع غطّى الإجمالي).
+  static double shortfall({required double total, required Map<String, double> parts}) {
+    final covered = parts.values.fold<double>(0, (a, b) => a + (b > 0 ? b : 0));
+    final missing = _round2(total - covered);
+    return missing > 0.005 ? missing : 0;
+  }
+
   static double _round2(double v) => (v * 100).roundToDouble() / 100;
 }
 

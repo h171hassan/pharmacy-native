@@ -6,12 +6,23 @@ import 'windows_print.dart';
 
 /// سطر في الفاتورة المطبوعة.
 class ReceiptLine {
-  const ReceiptLine({required this.name, required this.qty, required this.unitPrice, required this.total});
+  const ReceiptLine({
+    required this.name,
+    required this.qty,
+    required this.unitPrice,
+    required this.total,
+    this.discount = 0,
+    this.discountLabel = '',
+  });
 
   final String name;
   final num qty;
   final double unitPrice;
   final double total;
+
+  /// خصم السطر (عرض/خصم صنف) — بيطبع تحته بسطر واضح.
+  final double discount;
+  final String discountLabel;
 }
 
 /// بيانات الفاتورة للطباعة.
@@ -276,6 +287,10 @@ String _formatReceiptText(ReceiptData data, int width) {
     final left = '${line.qty} × ${line.name}';
     final right = line.total.toStringAsFixed(2);
     b.writeln(_pair(left, right, width));
+    if (line.discount > 0) {
+      final label = line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel;
+      b.writeln(_pair('  $label', '−${line.discount.toStringAsFixed(2)}', width));
+    }
   }
   b.writeln('-' * width);
   if (data.discount > 0) b.writeln(_pair(tr('الخصم'), data.discount.toStringAsFixed(2), width));
@@ -285,7 +300,12 @@ String _formatReceiptText(ReceiptData data, int width) {
   }
   if (data.paid > 0) {
     b.writeln(_pair(tr('المدفوع'), data.paid.toStringAsFixed(2), width));
-    b.writeln(_pair(tr('الباقي'), data.change.toStringAsFixed(2), width));
+    final due = data.total - data.paid;
+    if (due > 0.005) {
+      b.writeln(_pair(tr('متبقي'), due.toStringAsFixed(2), width));
+    } else {
+      b.writeln(_pair(tr('الباقي'), data.change.toStringAsFixed(2), width));
+    }
   }
   return b.toString();
 }

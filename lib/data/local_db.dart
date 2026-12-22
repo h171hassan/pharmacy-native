@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 20,
+        version: 21,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -98,6 +98,7 @@ class LocalDb {
           if (from < 18) await _addResolvedRoleColumn(db);
           if (from < 19) await _mergeDuplicateSaleItems(db);
           if (from < 20) await _addSalePaymentColumns(db);
+          if (from < 21) await _addProductStockColumns(db);
         },
         ),
       );
@@ -111,6 +112,22 @@ class LocalDb {
 
 
 
+
+  /// v21: أرصدة الصنف من السيرفر (فرعي / كل الفروع) بالشريط والعلبة.
+  static Future<void> _addProductStockColumns(Database db) async {
+    for (final column in const [
+      'stock_strips',
+      'stock_boxes',
+      'stock_all_strips',
+      'stock_all_boxes',
+    ]) {
+      try {
+        await db.execute('ALTER TABLE products ADD COLUMN $column REAL DEFAULT 0');
+      } catch (_) {
+        // العمود موجود.
+      }
+    }
+  }
 
   /// v20: توزيع المدفوع على طرق الدفع في الفاتورة (كاش/كارت/محفظة/آجل).
   /// لازم للدرج والوردية: الدرج بيتحسب من الجزء الكاش بس.
@@ -414,6 +431,10 @@ class LocalDb {
         price_unit REAL DEFAULT 0,
         tablets_per_strip INTEGER DEFAULT 0,
         min_strips INTEGER DEFAULT 0,
+        stock_strips REAL DEFAULT 0,
+        stock_boxes REAL DEFAULT 0,
+        stock_all_strips REAL DEFAULT 0,
+        stock_all_boxes REAL DEFAULT 0,
         is_active INTEGER DEFAULT 1,
         updated_at TEXT
       )

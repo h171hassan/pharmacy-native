@@ -114,6 +114,21 @@ class CartTotals {
   double get discountApplied => discountTotal2 ?? discountTotal;
 }
 
+/// أفضل عرض مطابق لسطر واحد (أعلى نسبة) — للعرض في الفاتورة.
+AppliedOffer? bestOfferFor(PricingLine line, List<Offer> offers) {
+  Offer? best;
+  for (final offer in offers) {
+    if (!offer.usable) continue;
+    final matches = (offer.productId != null && offer.productId == line.productId) ||
+        (offer.category.isNotEmpty && offer.category == line.category);
+    if (!matches) continue;
+    if (best == null || offer.discountPercent > best.discountPercent) best = offer;
+  }
+  if (best == null) return null;
+  final amount = round2(line.qty * line.unitPrice * best.discountPercent / 100);
+  return AppliedOffer(title: best.title, percent: best.discountPercent, amount: amount);
+}
+
 /// نفس معادلة السيرفر: لكل بند، أفضل عرض مطابق (صنف أو فئة) بيتحسب على البند.
 OfferResult offerDiscountFor(List<PricingLine> lines, List<Offer> offers) {
   var total = 0.0;

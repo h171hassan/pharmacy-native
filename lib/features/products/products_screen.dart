@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 import 'import_products_screen.dart';
 
+import '../../app/qty_format.dart';
 import '../../app/theme.dart';
 import '../../data/product_repository.dart';
 import '../../data/stock_math.dart';
@@ -290,7 +291,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      _stockPill(row.state, row.sellable.round()),
+                      _stockPill(row),
                       SizedBox(width: 8),
                       Text(trf('شريط {price}', {'price': p.priceStrip.toStringAsFixed(2)}),
                           style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
@@ -306,7 +307,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-  Widget _stockPill(StockState state, int sellable) {
+  Widget _stockPill(ProductRow row) {
+    final state = row.state;
+    final sellable = formatPacks(row.sellable,
+        stripsPerBox: row.product.unitsPerBox.toDouble(),
+        unitsPerStrip: row.product.unitsPerStrip.toDouble(),
+        unitLabel: row.product.unitKindLabel);
     late String label;
     late Color color;
     switch (state) {

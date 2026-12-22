@@ -19,6 +19,12 @@ class InvoiceRow {
   String get invoiceNo => (row['invoice_no'] ?? '').toString();
   String get status => (row['status'] ?? '').toString();
   double get total => (row['total'] as num?)?.toDouble() ?? 0;
+
+  /// إجمالي الخصم على الفاتورة (عرض + يدوي + كوبون + نقاط).
+  double get discount => (row['discount'] as num?)?.toDouble() ?? 0;
+
+  /// الإجمالي قبل الخصم.
+  double get subtotal => (row['subtotal'] as num?)?.toDouble() ?? 0;
   String get createdAt => (row['created_at'] ?? '').toString();
   String get paymentMethod => (row['payment_method'] ?? '').toString();
 

@@ -336,6 +336,15 @@ class SyncEngine {
     }
   }
 
+  /// رقم من رد السيرفر (بييجي string أو num أو فاضي).
+  static double? _numOrNull(Object? v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    final text = v.toString().trim();
+    if (text.isEmpty) return null;
+    return double.tryParse(text);
+  }
+
   Future<void> _markDone(
     Database db,
     int outboxId,
@@ -353,14 +362,25 @@ class SyncEngine {
       case 'batch':
         await db.update('batches', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'sale':
-        // السيرفر بيرجع {id, code} — بنخزن رقم الفاتورة الرسمي مكان المؤقت.
+        // السيرفر بيرجع {id, code, total, subtotal, discount, offer_discount,
+        // rounding_amount} — أرقامه هي المرجع، فبنكتبها فوق المحسوب محليًا.
         final code = (response['code'] ?? '').toString();
         await db.update('sales', {
           'server_id': newServerId,
           if (code.isNotEmpty) 'invoice_no': code,
+          if (_numOrNull(response['total']) != null) 'total': _numOrNull(response['total']),
+          if (_numOrNull(response['subtotal']) != null) 'subtotal': _numOrNull(response['subtotal']),
+          if (_numOrNull(response['discount']) != null) 'discount': _numOrNull(response['discount']),
         }, where: 'id = ?', whereArgs: [localId]);
       case 'return':
-        await db.update('returns', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+        // مبلغ المرتجع من رد السيرفر (price_after) مش بحساب محلي.
+        final amount = _numOrNull(response['amount']) ??
+            _numOrNull(response['refund']) ??
+            _numOrNull(response['total']);
+        await db.update('returns', {
+          'server_id': newServerId,
+          if (amount != null) 'total': amount,
+        }, where: 'id = ?', whereArgs: [localId]);
       case 'shift_open':
         await db.update('shifts', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'expense':

@@ -198,6 +198,12 @@ class _PosScreenState extends State<PosScreen> {
   /// أقرب فرع فيه رصيد من بيانات السيرفر (بالاسم) — لو المحلي مفيهوش.
   ({String branch, double qty})? _serverElsewhere(ProductRow row) {
     final p = row.product;
+    // السيرفر بيرجّع فروع الرصيد مع كل صنف — هي المرجع الأول.
+    if (p.otherBranches.isNotEmpty) {
+      final best = [...p.otherBranches]..sort((a, b) => b.qtyStrips.compareTo(a.qtyStrips));
+      final first = best.first;
+      if (first.qtyStrips > 0) return (branch: first.name, qty: first.qtyStrips);
+    }
     final rows = _serverBranchStock[p.serverId ?? 0];
     if (rows == null || rows.isEmpty) return null;
     final others = rows
@@ -287,9 +293,10 @@ class _PosScreenState extends State<PosScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   [
-                                    trf('شريط {price}', {'price': strip.toStringAsFixed(2)}),
+                                    // الوحدة الافتراضية علبة — سعرها الأول.
                                     if (box > 0)
                                       trf('علبة {price}', {'price': box.toStringAsFixed(2)}),
+                                    trf('شريط {price}', {'price': strip.toStringAsFixed(2)}),
                                     if (single > 0 && p.canSellUnit)
                                       trf('{unit} {price}', {
                                         'unit': p.unitKindLabel,
@@ -311,17 +318,62 @@ class _PosScreenState extends State<PosScreen> {
                                         : (out ? PharmColors.danger : PharmColors.mutedOf(context)),
                                   ),
                                 ),
+                                if (out && p.stockStrips > 0)
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: PharmColors.warn.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: PharmColors.warn.withValues(alpha: 0.5)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.sync_problem_rounded, size: 14, color: PharmColors.warn),
+                                        const SizedBox(width: 5),
+                                        Expanded(
+                                          child: Text(
+                                            trf('السيرفر شايف {qty} في فرعك — اعمل تحديث للأصناف',
+                                                {
+                                                  'qty': formatPacks(p.stockStrips,
+                                                      stripsPerBox: p.unitsPerBox.toDouble(),
+                                                      unitsPerStrip: p.unitsPerStrip.toDouble(),
+                                                      unitLabel: p.unitKindLabel),
+                                                }),
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: PharmColors.warn,
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 if (elsewhere)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: PharmColors.warn.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: PharmColors.warn.withValues(alpha: 0.5)),
+                                    ),
                                     child: Row(
                                       children: [
                                         const Icon(Icons.swap_horiz_rounded, size: 14, color: PharmColors.warn),
                                         const SizedBox(width: 4),
                                         Flexible(
                                           child: Text(
-                                            '${tr('متوفر في')}: ${localElsewhere != null ? _branchLabel(localElsewhere.branchId) : serverElsewhere!.branch}'
-                                            ' (${formatPacks(localElsewhere?.qty ?? serverElsewhere!.qty, stripsPerBox: p.unitsPerBox.toDouble(), unitsPerStrip: p.unitsPerStrip.toDouble(), unitLabel: p.unitKindLabel)})',
+                                            trf('متوفر في فرع {branch} بكمية {qty}', {
+                                              'branch': localElsewhere != null
+                                                  ? _branchLabel(localElsewhere.branchId)
+                                                  : serverElsewhere!.branch,
+                                              'qty': formatPacks(
+                                                  localElsewhere?.qty ?? serverElsewhere!.qty,
+                                                  stripsPerBox: p.unitsPerBox.toDouble(),
+                                                  unitsPerStrip: p.unitsPerStrip.toDouble(),
+                                                  unitLabel: p.unitKindLabel),
+                                            }),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
@@ -342,6 +394,27 @@ class _PosScreenState extends State<PosScreen> {
                                           ),
                                           child: Text(tr('طلب تحويل'), style: const TextStyle(fontSize: 11)),
                                         ),
+                                      ],
+                                    ),
+                                  )
+                                else if (out)
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: PharmColors.danger.withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: PharmColors.danger.withValues(alpha: 0.4)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.block_rounded, size: 14, color: PharmColors.danger),
+                                        const SizedBox(width: 5),
+                                        Text(tr('غير متوفر في أي فرع'),
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: PharmColors.danger,
+                                                fontWeight: FontWeight.w600)),
                                       ],
                                     ),
                                   ),
@@ -530,12 +603,15 @@ class _PosScreenState extends State<PosScreen> {
         couponCode: result.couponCode,
         loyaltyPoints: result.loyaltyPoints,
         paidParts: result.paidParts,
+        totals: result.totals,
       );
       if (!mounted) return;
+      // سطور الفاتورة بخصوماتها — قبل ما السلة تتفضّى.
+      final receiptLines = _receiptLinesOf(_cart);
       setState(() => _cart = const Cart());
       final state = await _syncNow(sale);
       if (!mounted) return;
-      await _showReceipt(sale, result, state);
+      await _showReceipt(sale, result, state, receiptLines);
     } on SaleException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -555,8 +631,39 @@ class _PosScreenState extends State<PosScreen> {
     return widget.sales.syncState(sale.saleId);
   }
 
+  /// سطور الإيصال بخصم كل سطر (عرض/خصم صنف) — بتتعرض وتتطبع تحت الصنف.
+  List<ReceiptLine> _receiptLinesOf(Cart cart) {
+    final lines = <ReceiptLine>[];
+    for (final l in cart.lines) {
+      final pricing = PricingLine(
+        productId: l.productId,
+        category: l.category,
+        unitPrice: l.unitPrice,
+        qty: l.qty.toDouble(),
+      );
+      final offer = bestOfferFor(pricing, _offers);
+      final discount = round2(l.discount + (offer?.amount ?? 0));
+      final label = offer != null && offer.percent > 0
+          ? trf('خصم عرض {percent}%', {'percent': _pct(offer.percent)})
+          : (l.discount > 0 ? tr('خصم صنف') : '');
+      lines.add(ReceiptLine(
+        name: l.name,
+        qty: l.strips,
+        unitPrice: l.stripUnitPrice,
+        total: round2(l.gross),
+        discount: discount,
+        discountLabel: label,
+      ));
+    }
+    return lines;
+  }
+
+  static String _pct(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
   Future<void> _showReceipt(
-      SaleResult sale, _CheckoutResult payment, SaleSyncState sync) async {
+      SaleResult sale, _CheckoutResult payment, SaleSyncState sync,
+      [List<ReceiptLine>? receiptLines]) async {
     final items = await widget.sales.itemsOf(sale.saleId);
     if (!mounted) return;
     // رقم الفاتورة الرسمي من السيرفر لو المزامنة نجحت.
@@ -586,23 +693,67 @@ class _PosScreenState extends State<PosScreen> {
               children: [
                 _receiptLine(tr('رقم الفاتورة'), invoiceNo),
                 _receiptLine(tr('طريقة الدفع'), _methodText(payment.method)),
+                if ((payment.totals?.discountApplied ?? 0) > 0)
+                  _receiptLine(tr('الخصم'),
+                      trf('−{amount} ج.م', {'amount': payment.totals!.discountApplied.toStringAsFixed(2)})),
+                if ((payment.totals?.taxAmount ?? 0) > 0)
+                  _receiptLine(tr('الضريبة'),
+                      trf('{amount} ج.م', {'amount': payment.totals!.taxAmount.toStringAsFixed(2)})),
+                if ((payment.totals?.roundingAmount ?? 0) != 0)
+                  _receiptLine(tr('التقريب'),
+                      trf('{amount} ج.م', {'amount': payment.totals!.roundingAmount.toStringAsFixed(2)})),
                 _receiptLine(tr('الإجمالي'),
                     trf('{amount} ج.م', {'amount': sale.total.toStringAsFixed(2)})),
                 _receiptLine(tr('المدفوع'),
                     trf('{amount} ج.م', {'amount': payment.paid.toStringAsFixed(2)})),
-                _receiptLine(
-                    tr('الباقي'),
-                    trf('{amount} ج.م', {
-                      'amount': (payment.paid - sale.total)
-                          .clamp(0, double.infinity)
-                          .toStringAsFixed(2),
-                    })),
-                const Divider(),
-                for (final item in _groupItems(items))
+                if (payment.paid < sale.total - 0.005)
                   _receiptLine(
-                    '${item.name} × ${item.strips}',
-                    item.total.toStringAsFixed(2),
+                      tr('متبقي'),
+                      trf('{amount} ج.م', {
+                        'amount': (sale.total - payment.paid).toStringAsFixed(2),
+                      }))
+                else
+                  _receiptLine(
+                      tr('الباقي'),
+                      trf('{amount} ج.م', {
+                        'amount': (payment.paid - sale.total)
+                            .clamp(0, double.infinity)
+                            .toStringAsFixed(2),
+                      })),
+                const Divider(),
+                for (final line in (receiptLines ?? const <ReceiptLine>[]))
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _receiptLine('${line.name} × ${line.qty}',
+                          line.total.toStringAsFixed(2)),
+                      if (line.discount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel} · ${line.name}',
+                                  style: const TextStyle(fontSize: 11, color: PharmColors.danger),
+                                ),
+                              ),
+                              Text('−${line.discount.toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: PharmColors.danger,
+                                      fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
+                if (receiptLines == null)
+                  for (final item in _groupItems(items))
+                    _receiptLine(
+                      '${item.name} × ${item.strips}',
+                      item.total.toStringAsFixed(2),
+                    ),
                 const Divider(),
                 _syncNote(sync),
               ],
@@ -625,7 +776,7 @@ class _PosScreenState extends State<PosScreen> {
             TextButton(
               onPressed: () async {
                 try {
-                  await widget.printService!.print(_receiptFor(shown, payment, items));
+                  await widget.printService!.print(_receiptFor(shown, payment, items, receiptLines ?? const []));
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(content: Text(trf('اتبعتت للطباعة — {printer}', {'printer': widget.printService!.label}))),
@@ -714,24 +865,28 @@ class _PosScreenState extends State<PosScreen> {
     return [for (final id in order) map[id]!];
   }
 
-  ReceiptData _receiptFor(SaleResult sale, _CheckoutResult payment, List<Map<String, Object?>> items) {
+  ReceiptData _receiptFor(SaleResult sale, _CheckoutResult payment,
+      List<Map<String, Object?>> items, List<ReceiptLine> receiptLines) {
     return ReceiptData(
       pharmacyName: widget.pharmacyName.isEmpty ? tr('نظام الصيدلية') : widget.pharmacyName,
       invoiceNo: sale.invoiceNo,
       dateTime: DateTime.now(),
       cashierName: widget.userName,
       paymentMethod: payment.method,
-      lines: [
-        for (final item in _groupItems(items))
-          ReceiptLine(
-            name: item.name,
-            qty: item.strips,
-            unitPrice: item.strips <= 0 ? 0 : item.total / item.strips,
-            total: item.total,
-          )
-      ],
+      lines: receiptLines.isNotEmpty
+          ? receiptLines
+          : [
+              for (final item in _groupItems(items))
+                ReceiptLine(
+                  name: item.name,
+                  qty: item.strips,
+                  unitPrice: item.strips <= 0 ? 0 : item.total / item.strips,
+                  total: item.total,
+                )
+            ],
       total: sale.total,
       paid: payment.paid,
+      discount: payment.totals?.discountApplied ?? 0,
       change: (payment.paid - sale.total).clamp(0, double.infinity),
     );
   }
@@ -896,6 +1051,27 @@ class _PosScreenState extends State<PosScreen> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                                  if (line.overStock)
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 4),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: PharmColors.danger.withValues(alpha: 0.10),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: PharmColors.danger.withValues(alpha: 0.4)),
+                                      ),
+                                      child: Text(
+                                        trf('المتاح في فرعك {available} شريط وانت طالب {requested}',
+                                            {
+                                              'available': formatPacks(line.availableStrips.toDouble()),
+                                              'requested': formatPacks(line.strips),
+                                            }),
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: PharmColors.danger,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
                                   Text(
                                     line.overStock
                                         ? trf('{price} ج.م × {qty} {unit} · المتاح {available} شريط', {
@@ -1004,6 +1180,7 @@ class _CheckoutResult {
     this.couponCode = '',
     this.loyaltyPoints = 0,
     this.paidParts,
+    this.totals,
   });
 
   final String method;
@@ -1011,6 +1188,9 @@ class _CheckoutResult {
 
   /// توزيع المدفوع على طرق الدفع (كاش/كارت/محفظة/آجل) لو الدفع مقسّم.
   final Map<String, double>? paidParts;
+
+  /// إجمالي الفاتورة بمعادلة السيرفر (عروض/خصم/ضريبة/تقريب).
+  final CartTotals? totals;
 
   /// الإجمالي المحسوب (نفس إجمالي السيرفر) — هو اللي بيتبعت في الفاتورة.
   final double total;
@@ -1338,9 +1518,12 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   Map<String, double> _partsFor(double total) {
     final t = _round2(total);
     if (!_split) {
-      // غير المقسّم: الإجمالي كله على طريقة الدفع المختارة (الباقي كاش للعميل).
       if (_method == 'credit') return {'credit': t};
-      return {_method: t};
+      // غير المقسّم: اللي اتكتب في «المدفوع» هو اللي بيتحسب على الطريقة دي.
+      // لو الخانة فاضية بنعتبره الإجمالي بالظبط، والزيادة بترد باقي للعميل.
+      final entered = _round2(_paidValue);
+      final applied = entered <= 0 ? t : (entered > t ? t : entered);
+      return {_method: applied};
     }
     return CashMath.split(
       total: t,
@@ -1625,6 +1808,15 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                       tr('الجزء الآجل محتاج عميل — اختار عميل أو اكمل المبلغ.'));
                   return;
                 }
+                // المدفوع لازم يغطي الإجمالي: الناقص يا إما آجل على عميل،
+                // يا إما الفاتورة ماتتمّش (مفيش فاتورة بمدفوع أقل من الإجمالي).
+                final missing = CashMath.shortfall(total: total, parts: parts);
+                if (missing > 0) {
+                  setState(() => _payError = trf(
+                      'المدفوع أقل من الإجمالي بـ {amount} ج.م — اكمل المبلغ أو حوّل الباقي آجل على عميل.',
+                      {'amount': missing.toStringAsFixed(2)}));
+                  return;
+                }
                 setState(() => _payError = null);
                 final method = _split
                     ? (credit > 0
@@ -1649,6 +1841,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     couponCode: _coupon.text.trim(),
                     loyaltyPoints: _pointsToUse,
                     paidParts: _split || _method == 'credit' ? parts : null,
+                    totals: _totals,
                   ),
                 );
               },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 
+import '../../app/qty_format.dart';
 import '../../app/theme.dart';
 import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
@@ -191,7 +192,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final avgCost = StockMath.averageCost(_likes);
     return Row(
       children: [
-        _stat(tr('صالح للصرف'), '$sellable', PharmColors.primary),
+        _stat(
+            tr('صالح للصرف'),
+            formatPacks(sellable.toDouble(),
+                stripsPerBox: _product?.unitsPerBox.toDouble() ?? 0,
+                unitsPerStrip: _product?.unitsPerStrip.toDouble() ?? 0,
+                unitLabel: _product?.unitKindLabel),
+            PharmColors.primary),
         const SizedBox(width: 10),
         _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.danger : PharmColors.mutedOf(context)),
         const SizedBox(width: 10),

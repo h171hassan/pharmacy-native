@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'cart_math.dart';
+import 'pricing_math.dart';
 import 'pharmacy_code.dart';
 import 'local_db.dart';
 import 'product_models.dart';
@@ -54,6 +55,10 @@ class SaleRepository {
     int loyaltyPoints = 0,
     /// توزيع المدفوع على طرق الدفع (كاش/كارت/محفظة/آجل) — للدفع المقسّم.
     Map<String, double>? paidParts,
+
+    /// إجمالي الفاتورة بمعادلة السيرفر (عروض + خصم + ضريبة + تقريب) —
+    /// هو المرجع: الإجمالي اللي بيتخزن واللي بيتحسب عليه الباقي.
+    CartTotals? totals,
   }) async {
     final db = await _db;
     final when = now ?? DateTime.now();
@@ -68,11 +73,21 @@ class SaleRepository {
 
       for (final line in cart.lines) {
         final rows = await txn.query('batches', where: 'product_id = ?', whereArgs: [line.productId]);
-        final batches = rows.map(Batch.fromDb).toList();
+        final all = rows.map(Batch.fromDb).toList();
+        // رصيد الفرع الحالي بس (زائد التشغيلات من غير فرع) — زي الكارت في الكاشير.
+        final batches = branchId == null
+            ? all
+            : all.where((b) => b.branchId == null || b.branchId == branchId).toList();
         final allocation = StockMath.allocate(batches.map((b) => b.toLike()), line.strips, today: when);
         if (!allocation.fulfilled) {
-          shortages.add(trf('{name} (ناقص {count} شريط)',
-              {'name': line.name, 'count': allocation.shortfall}));
+          final available = StockMath.sellableStrips(batches.map((b) => b.toLike()), now: when);
+          shortages.add(trf(
+              '{name}: المتاح {available} شريط وانت طالب {requested}',
+              {
+                'name': line.name,
+                'available': _qty(available),
+                'requested': _qty(line.strips),
+              }));
           continue;
         }
         // الخصم من المخزون بيتم لكل تشغيلة (batch) على حدة،
@@ -117,8 +132,9 @@ class SaleRepository {
       // رقم الفاتورة: <كود الصيدلية>-<تسلسل ٦ أرقام> (بيتولّد أوفلاين).
       final invoiceNo = await PharmacyCode.nextInvoiceNo(txn);
       final clientUuid = _uuid();
-      final payment = CheckoutMath.settle(cart.total, paid);
-      final applied = totalOverride ?? payment.total;
+      final invoiceTotal = totalOverride ?? totals?.total ?? cart.total;
+      final payment = CheckoutMath.settle(invoiceTotal, paid);
+      final applied = invoiceTotal;
       // توزيع المدفوع على طرق الدفع — الدرج والوردية بيتحسبوا منه.
       final parts = <String, double>{
         'cash': _paidPart(paidParts, 'cash', paymentMethod, applied),
@@ -131,9 +147,9 @@ class SaleRepository {
         'client_uuid': clientUuid,
         'status': 'completed',
         'payment_method': paymentMethod,
-        'subtotal': cart.subtotal,
-        'discount': cart.linesDiscount + cart.invoiceDiscount,
-        'total': payment.total,
+        'subtotal': totals?.subtotal ?? cart.subtotal,
+        'discount': totals?.discountApplied ?? (cart.linesDiscount + cart.invoiceDiscount),
+        'total': invoiceTotal,
         'paid': payment.paid,
         'change_due': payment.change,
         'paid_cash': parts['cash'],
@@ -335,6 +351,12 @@ class SaleRepository {
       invoiceNo: invoiceNo,
       error: error.isEmpty ? null : error,
     );
+  }
+
+  /// رقم مختصر من غير كسور زيادة (٤ بدل ٤.٠، و٤.٥ زي ما هي).
+  static String _qty(double v) {
+    if ((v - v.roundToDouble()).abs() < 0.0001) return v.round().toString();
+    return v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
   }
 
   /// قيمة طريقة دفع واحدة: من التوزيع لو موجود، وإلا الإجمالي على الطريقة المختارة.

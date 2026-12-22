@@ -73,7 +73,7 @@ class CartLine {
 
   double get gross => unitPrice * qty;
 
-  double get total => (gross - discount).clamp(0, double.infinity);
+  double get total => Cart.round2((gross - discount).clamp(0, double.infinity));
 
   CartLine copyWith({int? qty, double? discount, SellUnit? unit, double? unitPrice}) => CartLine(
         productId: productId,
