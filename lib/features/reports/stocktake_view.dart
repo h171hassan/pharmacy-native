@@ -19,6 +19,8 @@ class _StocktakeViewState extends State<StocktakeView> {
   List<StocktakeLine> _lines = const [];
   final Map<int, TextEditingController> _controllers = {};
   bool _busy = false;
+  // اعتماد الجرد على السيرفر بطيء (لحد ٣ دقايق) — بنوضّح للمستخدم إنه شغال.
+  bool _applying = false;
   String? _error;
   String? _notice;
   int _savedDrafts = 0;
@@ -150,6 +152,7 @@ class _StocktakeViewState extends State<StocktakeView> {
     if (ok != true) return;
     setState(() {
       _busy = true;
+      _applying = true;
       _error = null;
       _notice = null;
     });
@@ -158,15 +161,21 @@ class _StocktakeViewState extends State<StocktakeView> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _applying = false;
         _lines = lines;
         _savedDrafts = 0;
         _notice = 'تم اعتماد الجرد وتسوية المخزون ($changed بند بفرق).';
       });
     } catch (e) {
       if (!mounted) return;
+      final text = _short(e);
+      final maybeApplied = text.contains('تعذر الاتصال') || text.contains('Timeout') || text.contains('timeout');
       setState(() {
         _busy = false;
-        _error = 'مش قادر أعتمد الجرد (${_short(e)}). العد لسه موجود، جرّب تاني أو احفظه محليًا.';
+        _applying = false;
+        _error = maybeApplied
+            ? 'الاعتماد خد وقت أطول من المتوقع. السيرفر ممكن يكون سجّل الجرد فعلًا — اضغط «تحديث البنود» واتأكد قبل ما تعيد الاعتماد.'
+            : 'مش قادر أعتمد الجرد ($text). العد لسه موجود، جرّب تاني أو احفظه محليًا.';
       });
     }
   }
@@ -223,9 +232,19 @@ class _StocktakeViewState extends State<StocktakeView> {
                   ],
                 ],
               ),
-              if (_busy) const Padding(
-                padding: EdgeInsets.only(top: 10),
-                child: LinearProgressIndicator(minHeight: 3),
+              if (_busy) Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const LinearProgressIndicator(minHeight: 3),
+                    if (_applying) const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد ٣ دقايق. سيب الشاشة مفتوحة.',
+                          style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

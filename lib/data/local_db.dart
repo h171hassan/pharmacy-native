@@ -15,6 +15,14 @@ class LocalDb {
   static Database? _db;
   static bool _tried = false;
 
+  /// بيقفل القاعدة المفتوحة (لازم قبل استعادة نسخة احتياطية).
+  static Future<void> close() async {
+    final db = _db;
+    _db = null;
+    _tried = false;
+    if (db != null) await db.close();
+  }
+
   static Future<Database?> instance() async {
     if (_db != null) return _db;
     if (_tried) return null;
@@ -25,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 11,
+        version: 13,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -78,6 +86,8 @@ class LocalDb {
           if (from < 9) await _createReportTables(db);
           if (from < 10) await _createBranchPriceTables(db);
           if (from < 11) await _createOfferTables(db);
+          if (from < 12) await _addProductUnitColumns(db);
+          if (from < 13) await _addSaleItemUnitFactor(db);
         },
         ),
       );
@@ -87,6 +97,30 @@ class LocalDb {
       _db = null;
       return null;
     }
+  }
+
+  /// v13: معامل الوحدة على سطر البيع (علبة = عدد الشرايط، قرص = ١÷أقراص الشريط).
+  static Future<void> _addSaleItemUnitFactor(Database db) async {
+    try {
+      await db.execute('ALTER TABLE sale_items ADD COLUMN unit_factor REAL DEFAULT 1');
+    } catch (_) {
+      // العمود موجود بالفعل.
+    }
+  }
+
+  /// v12: وحدات العد — نوع الوحدة وسعرها وعدد الوحدات في الشريط.
+  static Future<void> _addProductUnitColumns(Database db) async {
+    Future<void> add(String sql) async {
+      try {
+        await db.execute(sql);
+      } catch (_) {
+        // العمود موجود بالفعل — بنكمل.
+      }
+    }
+
+    await add("ALTER TABLE products ADD COLUMN unit_kind TEXT DEFAULT ''");
+    await add('ALTER TABLE products ADD COLUMN price_unit REAL DEFAULT 0');
+    await add('ALTER TABLE products ADD COLUMN tablets_per_strip INTEGER DEFAULT 0');
   }
 
   /// المصنع المناسب لكل منصة: أندرويد/iOS بيستخدموا sqflite،
@@ -158,6 +192,9 @@ class LocalDb {
         price_box REAL DEFAULT 0,
         price_strip REAL DEFAULT 0,
         units_per_box INTEGER DEFAULT 1,
+        unit_kind TEXT DEFAULT '',
+        price_unit REAL DEFAULT 0,
+        tablets_per_strip INTEGER DEFAULT 0,
         min_strips INTEGER DEFAULT 0,
         is_active INTEGER DEFAULT 1,
         updated_at TEXT
@@ -235,8 +272,9 @@ class LocalDb {
         product_id INTEGER NOT NULL,
         product_name TEXT,
         batch_id INTEGER,
-        qty_strips INTEGER DEFAULT 0,
+        qty_strips REAL DEFAULT 0,
         unit TEXT,
+        unit_factor REAL DEFAULT 1,
         qty INTEGER DEFAULT 0,
         price REAL DEFAULT 0,
         discount REAL DEFAULT 0,

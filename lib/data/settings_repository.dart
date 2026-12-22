@@ -231,9 +231,71 @@ class SettingsRepository {
     await api.raw('POST', '/api/users', body: body);
   }
 
+  /// تعديل عضو فريق.
+  ///
+  /// السيرفر بيعتبر أي حقل مش مبعوت = صفر، فلو بعتنا شاشة ناقصة (زي
+  /// تعديل من غير راتب) الراتب بيتصفّر. عشان كده بنقرا صف المستخدم من
+  /// السيرفر ونبني الطلب من الحقول الحالية + التغييرات بس.
   Future<void> updateUser(int id, Map<String, dynamic> body) async {
     final api = await _client();
-    await api.raw('PUT', '/api/users/$id', body: body);
+    Map<String, dynamic> current = const {};
+    try {
+      final res = await api.raw('GET', '/api/users');
+      final rows = ((res['rows'] as List?) ?? const []).whereType<Map>();
+      final row = rows.firstWhere((r) => _num(r['id']).toInt() == id, orElse: () => const {});
+      if (row.isNotEmpty) current = Map<String, dynamic>.from(row);
+    } catch (_) {
+      // لو القراءة فشلت بنبعت اللي معانا بس، والسيرفر هو اللي بيقرر.
+    }
+    final merged = <String, dynamic>{
+      if (current.isNotEmpty) ...{
+        'name': _str(current['name']),
+        'email': _str(current['email']),
+        'role': _str(current['role']),
+        'phone': _str(current['phone']),
+        'job_title': _str(current['job_title']),
+        'salary': _num(current['salary']),
+        'commission_percent': _num(current['commission_percent']),
+        'branch_id': current['branch_id'] == null || '${current['branch_id']}'.isEmpty
+            ? null
+            : _num(current['branch_id']).toInt(),
+        'active': _num(current['active']).toInt(),
+      },
+      // التغييرات من الشاشة بتغلب القيم الحالية.
+      for (final entry in body.entries)
+        if (entry.value != null) entry.key: entry.value,
+    };
+    await api.raw('PUT', '/api/users/$id', body: merged);
+  }
+
+  /// ربط تليجرام: اكتشاف Chat ID و/أو إرسال رسالة اختبار.
+  /// بيرجع اسم البوت و Chat ID ونتيجة الإرسال، من غير ما يخزّن أي سر محليًا.
+  Future<TelegramTestResult> telegramTest({
+    required String action,
+    String token = '',
+    String phone = '',
+    String chatId = '',
+  }) async {
+    final api = await _client();
+    final res = await api.raw('POST', '/api/settings/telegram/test', body: {
+      'action': action,
+      'notify_telegram_bot_token': token,
+      'notify_telegram_phone': phone,
+      'notify_telegram_chat_id': chatId,
+    });
+    return TelegramTestResult.fromJson(res);
+  }
+
+  /// اختبار تنبيهات الفروع/تليجرام: بيرجع هل اتبعت ونص الرسالة نفسه كمعاينة.
+  Future<({bool sent, String text, String note, String error})> alertsTest() async {
+    final api = await _client();
+    final res = await api.raw('POST', '/api/settings/alerts/test', body: const {});
+    return (
+      sent: res['sent'] == true || _num(res['sent']) == 1,
+      text: _str(res['text']),
+      note: _str(res['note']),
+      error: _str(res['error']),
+    );
   }
 
   /// تقرير اليوم النصي من السيرفر (زرار «تقرير اليوم»).
@@ -241,5 +303,42 @@ class SettingsRepository {
     final api = await _client();
     final res = await api.raw('POST', '/api/settings/report', body: const {});
     return _str(res['text']);
+  }
+}
+
+
+/// نتيجة اختبار تليجرام (اكتشاف / إرسال رسالة).
+class TelegramTestResult {
+  const TelegramTestResult({
+    required this.ok,
+    this.botUsername = '',
+    this.chatId = '',
+    this.error = '',
+    this.sent = false,
+    this.note = '',
+    this.settings = const {},
+  });
+
+  final bool ok;
+  final String botUsername;
+  final String chatId;
+  final String error;
+  final bool sent;
+  final String note;
+  final Map<String, dynamic> settings;
+
+  factory TelegramTestResult.fromJson(Map<String, dynamic> j) {
+    final test = j['test'];
+    final map = test is Map ? Map<String, dynamic>.from(test) : const <String, dynamic>{};
+    final rawSettings = j['settings'];
+    return TelegramTestResult(
+      ok: j['ok'] == true || _num(j['ok']) == 1,
+      botUsername: _str(j['bot_username']),
+      chatId: _str(j['chat_id']),
+      error: _str(j['error']),
+      sent: map['sent'] == true || _num(map['sent']) == 1,
+      note: _str(map['note']),
+      settings: rawSettings is Map ? Map<String, dynamic>.from(rawSettings) : const {},
+    );
   }
 }

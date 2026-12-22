@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../app/i18n.dart';
 import 'package:flutter/services.dart';
 
+import '../app/app_prefs.dart';
 import '../app/theme.dart';
 import '../data/models.dart';
 import '../data/product_repository.dart';
@@ -9,11 +11,15 @@ import '../data/print_service.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
 import '../data/api_client.dart';
+import '../data/branch_admin_repository.dart';
 import '../data/catalog_sync.dart';
 import '../data/insurance_repository.dart';
 import '../data/shift_repository.dart';
 import '../features/shifts/shifts_screen.dart';
 import '../features/reports/reports_screen.dart';
+import '../features/branches/branches_screen.dart';
+import '../features/hr/attendance_card.dart';
+import '../features/hr/payroll_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../data/inventory_repository.dart';
 import '../features/insurance/insurance_screen.dart';
@@ -22,6 +28,9 @@ import '../features/parties/parties_screen.dart';
 import '../features/inventory/inventory_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/settings/printer_settings_screen.dart';
+import '../features/settings/app_settings_screen.dart';
+import '../features/alerts/alerts_bell.dart';
+import '../features/settings/license_status_screen.dart';
 import '../features/pos/pos_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
@@ -35,9 +44,11 @@ class HomeScreen extends StatelessWidget {
     required this.settings,
     required this.onLogout,
     required this.bootstrapKeys,
+    this.versionLabel = '—',
     this.onSync,
     this.api,
     this.pullNote,
+    required this.prefs,
   });
 
   final SessionUser user;
@@ -48,26 +59,32 @@ class HomeScreen extends StatelessWidget {
   /// أقسام البيانات اللي رجعت من /api/bootstrap — بتأكد إن الجلسة محمّلة بالكامل.
   final List<String> bootstrapKeys;
 
+  /// إصدار التطبيق (بيتقري من package_info مش مكتوب باليد).
+  final String versionLabel;
+
   /// مزامنة طابور العمليات مع السيرفر (بترجع ملخص للعرض).
   final Future<String> Function()? onSync;
 
   /// رسالة آخر سحب بيانات (نجاح أو فشل) — بتظهر فوق لو فيها مشكلة.
   final String? pullNote;
 
+  /// إعدادات التطبيق (وضع/لغة/ثيم/إشعارات).
+  final AppPrefs prefs;
+
   /// عميل الـAPI — بتستخدمه الشاشات اللي بتسحب من السيرفر مباشرة.
   final ApiClient? api;
 
-  static const List<_Module> _modules = [
-    _Module('التفعيل والدخول', Icons.verified_user_outlined, 1, done: true),
-    _Module('الأصناف والتشغيلات والبدائل', Icons.medication_outlined, 2 , done: true),
-    _Module('الكاشير (POS)', Icons.point_of_sale_outlined, 3 , done: true),
-    _Module('الفواتير والمرتجعات', Icons.receipt_long_outlined, 4 , done: true),
-    _Module('المخزون والتحويلات والنواقص', Icons.inventory_2_outlined, 5 , done: true),
-    _Module('الموردون والعملاء والآجل', Icons.local_shipping_outlined, 6 , done: true),
-    _Module('التأمين والمطالبات والمزمنة', Icons.health_and_safety_outlined, 7 , done: true),
-    _Module('الورديات والخزنة والمصروفات', Icons.account_balance_wallet_outlined, 8 , done: true),
-    _Module('التقارير والجرد', Icons.insights_outlined, 9 , done: true),
-    _Module('الإعدادات والفريق والصلاحيات', Icons.settings_outlined, 10 , done: true),
+  static final List<_Module> _modules = [
+    _Module(tr('التفعيل والدخول'), Icons.verified_user_outlined, 1, done: true),
+    _Module(tr('الأصناف والتشغيلات والبدائل'), Icons.medication_outlined, 2 , done: true),
+    _Module(tr('الكاشير (POS)'), Icons.point_of_sale_outlined, 3 , done: true),
+    _Module(tr('الفواتير والمرتجعات'), Icons.receipt_long_outlined, 4 , done: true),
+    _Module(tr('المخزون والتحويلات والنواقص'), Icons.inventory_2_outlined, 5 , done: true),
+    _Module(tr('الموردون والعملاء والآجل'), Icons.local_shipping_outlined, 6 , done: true),
+    _Module(tr('التأمين والمطالبات والمزمنة'), Icons.health_and_safety_outlined, 7 , done: true),
+    _Module(tr('الورديات والخزنة والمصروفات'), Icons.account_balance_wallet_outlined, 8 , done: true),
+    _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9 , done: true),
+    _Module(tr('الإعدادات والفريق والصلاحيات'), Icons.settings_outlined, 10 , done: true),
   ];
 
   @override
@@ -77,14 +94,14 @@ class HomeScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(user.pharmacyName.isNotEmpty ? user.pharmacyName : (license?.clientName ?? 'نظام الصيدلية')),
-            const Text('نظام إدارة الصيدلية',
+            Text(user.pharmacyName.isNotEmpty ? user.pharmacyName : (license?.clientName ?? tr('نظام الصيدلية'))),
+            Text(tr('نظام إدارة الصيدلية'),
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, color: Colors.white70)),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'إعدادات الطباعة',
+            tooltip: tr('إعدادات الطباعة'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => PrinterSettingsScreen(
                 settings: settings,
@@ -97,7 +114,7 @@ class HomeScreen extends StatelessWidget {
           ),
           if (onSync != null)
             IconButton(
-              tooltip: 'مزامنة مع السيرفر',
+              tooltip: tr('مزامنة مع السيرفر'),
               onPressed: () async {
                 final message = await onSync!();
                 if (context.mounted) {
@@ -106,8 +123,16 @@ class HomeScreen extends StatelessWidget {
               },
               icon: const Icon(Icons.sync_rounded),
             ),
+          AlertsBell(prefs: prefs),
           IconButton(
-            tooltip: 'تسجيل الخروج',
+            tooltip: tr('إعدادات التطبيق'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => AppSettingsScreen(prefs: prefs),
+            )),
+            icon: const Icon(Icons.tune_rounded),
+          ),
+          IconButton(
+            tooltip: tr('تسجيل الخروج'),
             onPressed: () => _confirmLogout(context),
             icon: const Icon(Icons.logout_rounded),
           ),
@@ -128,11 +153,19 @@ class HomeScreen extends StatelessWidget {
               ErrorBanner(pullNote!),
               const SizedBox(height: 12),
             ],
+            // كارت الحضور أول حاجة فوق زي ما حسن طلب.
+            AttendanceCard(
+              role: user.role,
+              userId: user.id,
+              userName: user.name,
+              branchId: user.branchId,
+            ),
+            const SizedBox(height: 4),
             _phaseBanner(),
             const SizedBox(height: 18),
             Row(
               children: [
-                const Text('أقسام النظام',
+                Text(tr('أقسام النظام'),
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 const Spacer(),
                 Text('${_modules.length} أقسام — المراحل الجاية',
@@ -152,13 +185,112 @@ class HomeScreen extends StatelessWidget {
               ),
               itemBuilder: (context, i) => _moduleTile(context, _modules[i]),
             ),
+            if (canManageBranches(user.role)) ...[
+              const SizedBox(height: 12),
+              _branchesTile(context),
+            ],
+            if (const {'owner', 'manager'}.contains(user.role)) ...[
+              const SizedBox(height: 10),
+              _ownerTile(
+                context,
+                title: tr('الموظفون والرواتب'),
+                subtitle: tr('توليد رواتب الشهر، مكافأة/خصم، وصرف — للمالك والمدير'),
+                icon: Icons.badge_outlined,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PayrollScreen(role: user.role),
+                )),
+              ),
+            ],
             const SizedBox(height: 18),
-            _sessionCard(),
+  
             const SizedBox(height: 14),
             Center(
-              child: Text('إصدار 1.0.0 — التطبيق الكامل',
+              child: Text('إصدار $versionLabel',
                   style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// كارت الفروع — للمالك بس (الكاشير والصيدلي مايشوفوهوش).
+  Widget _branchesTile(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => BranchesScreen(role: user.role),
+      )),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: PharmColors.mintSoft,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: PharmColors.line),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: PharmColors.primary, borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.storefront_outlined, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('الفروع'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  SizedBox(height: 2),
+                  Text(tr('إضافة وتعديل فروع، مخزون كل فرع، وربط المستخدمين — للمالك'),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left, color: PharmColors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// كارت إداري (المالك/المدير).
+  Widget _ownerTile(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: PharmColors.mintSoft,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: PharmColors.line),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: PharmColors.primary, borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left, color: PharmColors.muted),
           ],
         ),
       ),
@@ -199,7 +331,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(user.name.isEmpty ? 'مستخدم' : user.name,
+                    Text(user.name.isEmpty ? tr('مستخدم') : user.name,
                         style: const TextStyle(
                             color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
@@ -228,7 +360,7 @@ class HomeScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   user.branches.isEmpty
-                      ? 'الفرع الرئيسي'
+                      ? tr('الفرع الرئيسي')
                       : 'الفروع: ${user.branches.take(3).join(' · ')}',
                   style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                   overflow: TextOverflow.ellipsis,
@@ -252,18 +384,18 @@ class HomeScreen extends StatelessWidget {
             children: [
               const Icon(Icons.verified_user_outlined, color: PharmColors.primary, size: 20),
               const SizedBox(width: 8),
-              const Text('الترخيص والجهاز',
+              Text(tr('الترخيص والجهاز'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
               const Spacer(),
-              InfoPill(text: lic?.statusLabel ?? 'مفعّل', icon: Icons.check_circle, filled: true),
+              InfoPill(text: lic?.statusLabel ?? tr('مفعّل'), icon: Icons.check_circle, filled: true),
             ],
           ),
           const Divider(),
-          _row('الصيدلية', lic?.clientName.isNotEmpty == true ? lic!.clientName : '—'),
-          _row('الخطة', lic?.planLabel ?? '—'),
-          _row('الانتهاء', lic?.expiryLabel ?? '—'),
-          _row('اسم الجهاز', settings.deviceName.isEmpty ? 'غير محدد' : settings.deviceName),
-          _row('معرّف التثبيت', settings.installId, mono: true),
+          _row(tr('الصيدلية'), lic?.clientName.isNotEmpty == true ? lic!.clientName : '—'),
+          _row(tr('الخطة'), lic?.planLabel ?? '—'),
+          _row(tr('الانتهاء'), lic?.expiryLabel ?? '—'),
+          _row(tr('اسم الجهاز'), settings.deviceName.isEmpty ? tr('غير محدد') : settings.deviceName),
+          _row(tr('معرّف التثبيت'), settings.installId, mono: true),
         ],
       ),
     );
@@ -313,11 +445,11 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('التطبيق كامل: كل الأقسام شغالة',
+                Text(tr('التطبيق كامل: كل الأقسام شغالة'),
                     style: TextStyle(fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
                 const SizedBox(height: 4),
                 Text(
-                  'التفعيل والدخول، الأصناف، الكاشير، الفواتير والمرتجعات، المخزون والتحويلات، الموردون والعملاء، التأمين، الورديات والخزنة، التقارير والجرد، والإعدادات والفريق — كلها على نفس القاعدة المحلية.',
+                  tr('التفعيل والدخول، الأصناف، الكاشير، الفواتير والمرتجعات، المخزون والتحويلات، الموردون والعملاء، التأمين، الورديات والخزنة، التقارير والجرد، والإعدادات والفريق — كلها على نفس القاعدة المحلية.'),
                   style: TextStyle(color: PharmColors.muted.withValues(alpha: 0.95), fontSize: 12.5, height: 1.6),
                 ),
               ],
@@ -343,6 +475,12 @@ class HomeScreen extends StatelessWidget {
                       return report.summary;
                     },
             ),
+          ));
+          return;
+        }
+        if (m.phase == 1) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LicenseStatusScreen(user: user, license: license, version: versionLabel),
           ));
           return;
         }
@@ -411,7 +549,7 @@ class HomeScreen extends StatelessWidget {
               sales: SaleRepository(),
               branchId: user.branchId,
               userName: user.name,
-              pharmacyName: user.pharmacyName.isEmpty ? 'نظام الصيدلية' : user.pharmacyName,
+              pharmacyName: user.pharmacyName.isEmpty ? tr('نظام الصيدلية') : user.pharmacyName,
               printService: PrintService(
                 settings,
                 onSystemText: (text) async {
@@ -423,7 +561,7 @@ class HomeScreen extends StatelessWidget {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${m.title} — المرحلة ${m.phase}، قريبًا')),
+          SnackBar(content: Text('${m.title} — الشاشة دي مش متاحة على الجهاز ده')),
         );
       },
       child: Container(
@@ -446,19 +584,6 @@ class HomeScreen extends StatelessWidget {
                   ),
                   child: Icon(m.icon, color: PharmColors.primary, size: 20),
                 ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: m.done ? PharmColors.primary : PharmColors.mintSoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(m.done ? 'مكتملة' : 'مرحلة ${m.phase}',
-                      style: TextStyle(
-                          color: m.done ? Colors.white : PharmColors.muted,
-                          fontSize: 10.5,
-                          fontWeight: m.done ? FontWeight.w700 : FontWeight.w400)),
-                ),
               ],
             ),
             const Spacer(),
@@ -472,41 +597,16 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _sessionCard() {
-    return PharmCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.cloud_done_outlined, color: PharmColors.primary, size: 19),
-              const SizedBox(width: 8),
-              const Text('الجلسة محمّلة من النظام',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            bootstrapKeys.isEmpty
-                ? 'مفيش بيانات جلسة.'
-                : 'الأقسام اللي رجعت من الخادم: ${bootstrapKeys.take(8).join(' · ')}',
-            style: const TextStyle(color: PharmColors.muted, fontSize: 12, height: 1.6),
-          ),
-        ],
-      ),
-    );
-  }
 
   Future<void> _confirmLogout(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text('الموظف اللي بعده هيدخل ببياناته. الجهاز هيفضل مفعّل.'),
+        title: Text(tr('تسجيل الخروج')),
+        content: Text(tr('الموظف اللي بعده هيدخل ببياناته. الجهاز هيفضل مفعّل.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('خروج')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('خروج'))),
         ],
       ),
     );

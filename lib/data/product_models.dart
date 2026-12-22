@@ -15,6 +15,9 @@ class Product {
     this.priceBox = 0,
     this.priceStrip = 0,
     this.unitsPerBox = 1,
+    this.unitKind = '',
+    this.priceUnit = 0,
+    this.unitsPerStrip = 0,
     this.minStrips = 0,
     this.isActive = true,
     this.updatedAt = '',
@@ -32,6 +35,15 @@ class Product {
   final double priceBox;
   final double priceStrip;
   final int unitsPerBox;
+
+  /// نوع الوحدة المفردة: tablet / capsule / vial / ampoule / bottle / tube / sachet / piece
+  final String unitKind;
+
+  /// سعر الوحدة المفردة (قرص/فيال/زجاجة…).
+  final double priceUnit;
+
+  /// عدد الوحدات في الشريط (أقراص/شريط).
+  final int unitsPerStrip;
   final int minStrips;
   final bool isActive;
   final String updatedAt;
@@ -49,6 +61,9 @@ class Product {
     double? priceBox,
     double? priceStrip,
     int? unitsPerBox,
+    String? unitKind,
+    double? priceUnit,
+    int? unitsPerStrip,
     int? minStrips,
     bool? isActive,
     String? updatedAt,
@@ -66,6 +81,9 @@ class Product {
         priceBox: priceBox ?? this.priceBox,
         priceStrip: priceStrip ?? this.priceStrip,
         unitsPerBox: unitsPerBox ?? this.unitsPerBox,
+        unitKind: unitKind ?? this.unitKind,
+        priceUnit: priceUnit ?? this.priceUnit,
+        unitsPerStrip: unitsPerStrip ?? this.unitsPerStrip,
         minStrips: minStrips ?? this.minStrips,
         isActive: isActive ?? this.isActive,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -83,6 +101,9 @@ class Product {
         'price_box': priceBox,
         'price_strip': priceStrip,
         'units_per_box': unitsPerBox,
+        'unit_kind': unitKind,
+        'price_unit': priceUnit,
+        'tablets_per_strip': unitsPerStrip,
         'min_strips': minStrips,
         'is_active': isActive ? 1 : 0,
         'updated_at': updatedAt.isEmpty ? DateTime.now().toIso8601String() : updatedAt,
@@ -101,6 +122,9 @@ class Product {
         priceBox: (m['price_box'] as num?)?.toDouble() ?? 0,
         priceStrip: (m['price_strip'] as num?)?.toDouble() ?? 0,
         unitsPerBox: (m['units_per_box'] as num?)?.toInt() ?? 1,
+        unitKind: (m['unit_kind'] ?? '').toString(),
+        priceUnit: (m['price_unit'] as num?)?.toDouble() ?? 0,
+        unitsPerStrip: (m['tablets_per_strip'] as num?)?.toInt() ?? 0,
         minStrips: (m['min_strips'] as num?)?.toInt() ?? 0,
         isActive: (m['is_active'] as num?)?.toInt() != 0,
         updatedAt: (m['updated_at'] ?? '').toString(),
@@ -119,6 +143,9 @@ class Product {
         'price_box': priceBox,
         'price_strip': priceStrip,
         'strips_per_box': unitsPerBox,
+        'unit_kind': unitKind,
+        'price_unit': priceUnit,
+        'tablets_per_strip': unitsPerStrip,
         'min_stock': minStrips,
         'active': isActive ? 1 : 0,
       };
@@ -134,11 +161,73 @@ class Product {
         requiresRx: _int(j['requires_rx']) == 1,
         priceBox: _num(j['price_box']),
         priceStrip: _num(j['price_strip']),
+        // units_per_box عند السيرفر = عدد الوحدات المفردة في العلبة (مش شرايط)،
+        // وعدد الشرايط في العلبة هو strips_per_box.
         unitsPerBox: _int(j['strips_per_box']) ?? 1,
+        unitKind: (j['unit_kind'] ?? '').toString(),
+        priceUnit: _num(j['price_unit']) > 0 ? _num(j['price_unit']) : _num(j['price_tablet']),
+        unitsPerStrip: _int(j['tablets_per_strip']) ?? 0,
         minStrips: _int(j['min_stock']) ?? _int(j['min_qty']) ?? _int(j['min_strips']) ?? 0,
         isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
       );
+
+  // ===== أسعار الوحدات =====
+
+  /// سعر الشريط: من السيرفر، أو مشتق من سعر العلبة لو الشريط مش مسجل.
+  double get stripPrice {
+    if (priceStrip > 0) return priceStrip;
+    if (priceBox > 0 && unitsPerBox > 0) return priceBox / unitsPerBox;
+    return 0;
+  }
+
+  /// سعر العلبة: من السيرفر، أو الشريط × عدد الشرايط.
+  double get boxPrice {
+    if (priceBox > 0) return priceBox;
+    return stripPrice * (unitsPerBox <= 0 ? 1 : unitsPerBox);
+  }
+
+  /// سعر الوحدة المفردة (قرص/فيال/زجاجة): من السيرفر، أو الشريط ÷ وحدات الشريط.
+  double get singleUnitPrice {
+    if (priceUnit > 0) return priceUnit;
+    if (unitsPerStrip > 0 && stripPrice > 0) return stripPrice / unitsPerStrip;
+    return 0;
+  }
+
+  /// هل البيع بالوحدة المفردة متاح (فيه سعر ومقاس).
+  bool get canSellUnit => singleUnitPrice > 0 && (unitsPerStrip > 0 || unitKind.isNotEmpty) && unitKind != 'piece';
+
+  /// اسم الوحدة المفردة بالعربي حسب نوعها.
+  String get unitKindLabel => unitKindLabelOf(unitKind);
+
+  /// معامل الوحدة الواحدة بالشرائط.
+  double get unitFactor {
+    if (unitsPerStrip > 0) return 1 / unitsPerStrip;
+    return 1;
+  }
+
+  static String unitKindLabelOf(String kind) {
+    switch (kind) {
+      case 'tablet':
+        return 'قرص';
+      case 'capsule':
+        return 'كبسولة';
+      case 'vial':
+        return 'فيال';
+      case 'ampoule':
+        return 'أمبول';
+      case 'bottle':
+        return 'زجاجة';
+      case 'tube':
+        return 'أنبوبة';
+      case 'sachet':
+        return 'كيس';
+      case 'piece':
+        return 'قطعة';
+      default:
+        return 'وحدة';
+    }
+  }
 
   static int? _int(Object? v) {
     if (v == null || v == '') return null;

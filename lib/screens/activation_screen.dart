@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app/i18n.dart';
 
 import '../app/theme.dart';
 import '../data/api_client.dart';
@@ -103,12 +104,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
       return;
     }
     if (_device.text.trim().isEmpty) {
-      setState(() => _error = 'أدخل اسم الجهاز/المكان');
+      setState(() => _error = tr('أدخل اسم الجهاز/المكان'));
       return;
     }
     final slug = _target == LicenseTarget.owner ? '' : (_selected?.slug ?? '');
     if (_target == LicenseTarget.pharmacy && slug.isEmpty) {
-      setState(() => _error = 'اختار الصيدلية الأول');
+      setState(() => _error = tr('اختار الصيدلية الأول'));
       return;
     }
     setState(() {
@@ -134,7 +135,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
           // كود الصيدلية غلط — نرجع لشاشة الاختيار ومفيش أي تفعيل بيتخزن.
           _selected = null;
           _target = LicenseTarget.pharmacy;
-          _error = 'كود الصيدلية غير صحيح — اختار الصيدلية من القائمة تاني.';
+          _error = tr('كود الصيدلية غير صحيح — اختار الصيدلية من القائمة تاني.');
         } else {
           _error = e.message;
         }
@@ -156,10 +157,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
           children: [
             const BrandMark(size: 76),
             const SizedBox(height: 16),
-            const Text('نظام الصيدلية',
+            Text(tr('نظام الصيدلية'),
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
             const SizedBox(height: 4),
-            const Text('تفعيل الجهاز — مرة واحدة بس',
+            Text(tr('تفعيل الجهاز — مرة واحدة بس'),
                 style: TextStyle(color: PharmColors.muted, fontSize: 13.5)),
             const SizedBox(height: 22),
             PharmCard(
@@ -177,15 +178,15 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         child: const Icon(Icons.key_rounded, color: PharmColors.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text('تفعيل السيستم',
+                      Expanded(
+                        child: Text(tr('تفعيل السيستم'),
                             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    widget.reason ?? 'اختار الصيدلية، وأدخل مفتاح الترخيص واسم الجهاز عشان تفعّل السيستم.',
+                    widget.reason ?? tr('اختار الصيدلية، وأدخل مفتاح الترخيص واسم الجهاز عشان تفعّل السيستم.'),
                     style: const TextStyle(color: PharmColors.muted, height: 1.6, fontSize: 13.5),
                   ),
                   const SizedBox(height: 16),
@@ -195,7 +196,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     _pharmacyPicker(),
                     const SizedBox(height: 16),
                   ],
-                  const FieldLabel('مفتاح الترخيص', hint: 'يبدأ بـ PHARM2'),
+                  FieldLabel(tr('مفتاح الترخيص'), hint: tr('يبدأ بـ PHARM2')),
                   TextField(
                     controller: _key,
                     minLines: 3,
@@ -205,7 +206,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     decoration: InputDecoration(
                       hintText: 'PHARM2.xxxxxxxx.xxxxxxxx',
                       suffixIcon: IconButton(
-                        tooltip: _obscureKey ? 'إظهار' : 'إخفاء',
+                        tooltip: _obscureKey ? tr('إظهار') : tr('إخفاء'),
                         icon: Icon(_obscureKey ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                             color: PharmColors.muted),
                         onPressed: () => setState(() => _obscureKey = !_obscureKey),
@@ -228,10 +229,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  const FieldLabel('اسم الجهاز/المكان', hint: 'مثال: كاشير الفرع الرئيسي'),
+                  FieldLabel(tr('اسم الجهاز/المكان'), hint: tr('مثال: كاشير الفرع الرئيسي')),
                   TextField(
                     controller: _device,
-                    decoration: const InputDecoration(hintText: 'كاشير الفرع الرئيسي'),
+                    decoration: InputDecoration(hintText: tr('كاشير الفرع الرئيسي')),
                   ),
                   const SizedBox(height: 10),
                   InkWell(
@@ -244,14 +245,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           Icon(_showAdvanced ? Icons.expand_less : Icons.expand_more,
                               color: PharmColors.muted, size: 20),
                           const SizedBox(width: 6),
-                          const Text('إعدادات متقدمة',
+                          Text(tr('إعدادات متقدمة'),
                               style: TextStyle(color: PharmColors.muted, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
                   ),
                   if (_showAdvanced) ...[
-                    const FieldLabel('عنوان الخادم'),
+                    FieldLabel(tr('عنوان الخادم')),
                     TextField(
                       controller: _server,
                       textDirection: TextDirection.ltr,
@@ -262,7 +263,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   if (_error != null) ErrorBanner(_error!),
                   const SizedBox(height: 18),
                   PrimaryButton(
-                    label: 'تفعيل السيستم',
+                    label: tr('تفعيل السيستم'),
                     icon: Icons.verified_user_outlined,
                     busy: _busy,
                     onPressed: _submit,
@@ -287,7 +288,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            const Text('التفعيل مرة واحدة على كل جهاز، وبيتفضل محفوظ عليه.',
+            Text(tr('التفعيل مرة واحدة على كل جهاز، وبيتفضل محفوظ عليه.'),
                 style: TextStyle(color: PharmColors.muted, fontSize: 12)),
           ],
         ),
@@ -305,8 +306,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
       ),
       child: Row(
         children: [
-          _targetTab('صيدلية', Icons.local_pharmacy_outlined, LicenseTarget.pharmacy),
-          _targetTab('مالك عام', Icons.admin_panel_settings_outlined, LicenseTarget.owner),
+          _targetTab(tr('صيدلية'), Icons.local_pharmacy_outlined, LicenseTarget.pharmacy),
+          _targetTab(tr('مالك عام'), Icons.admin_panel_settings_outlined, LicenseTarget.owner),
         ],
       ),
     );
@@ -379,7 +380,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 _searchNote = null;
                 _search.clear();
               }),
-              child: const Text('تغيير'),
+              child: Text(tr('تغيير')),
             ),
           ],
         ),
@@ -388,12 +389,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const FieldLabel('الصيدلية', hint: 'ابحث بالاسم'),
+        FieldLabel(tr('الصيدلية'), hint: tr('ابحث بالاسم')),
         TextField(
           controller: _search,
           onChanged: _onSearchChanged,
           decoration: InputDecoration(
-            hintText: 'اسم الصيدلية…',
+            hintText: tr('اسم الصيدلية…'),
             prefixIcon: const Icon(Icons.search_rounded, color: PharmColors.muted),
             suffixIcon: _searching
                 ? const Padding(
@@ -442,11 +443,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             onPressed: () => setState(() => _manualSlug = !_manualSlug),
-            child: Text(_manualSlug ? 'إلغاء الإدخال اليدوي' : 'إدخال كود الصيدلية يدويًا'),
+            child: Text(_manualSlug ? tr('إلغاء الإدخال اليدوي') : tr('إدخال كود الصيدلية يدويًا')),
           ),
         ),
         if (_manualSlug) ...[
-          const FieldLabel('كود الصيدلية', hint: 'slug'),
+          FieldLabel(tr('كود الصيدلية'), hint: 'slug'),
           TextField(
             textDirection: TextDirection.ltr,
             decoration: const InputDecoration(hintText: 'test-pharmacy'),

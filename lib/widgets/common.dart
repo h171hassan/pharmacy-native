@@ -78,13 +78,15 @@ class PharmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = dark ? const Color(0xFF1B2724) : Colors.white;
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: dark ? const Color(0xFF2C3B37) : PharmColors.line),
         boxShadow: [
           BoxShadow(
             color: PharmColors.primaryDark.withValues(alpha: 0.06),

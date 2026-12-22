@@ -1,35 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'app/app_prefs.dart';
+import 'app/i18n.dart';
 import 'app/root_gate.dart';
 import 'app/theme.dart';
 
-void main() {
-  runApp(const PharmacyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await AppPrefs.load();
+  runApp(PharmacyApp(prefs: prefs));
 }
 
-/// نظام الصيدلية — تطبيق أصلي (Flutter) للأندرويد وويندوز، عربي من اليمين للشمال.
+/// نظام الصيدلية — تطبيق أصلي (Flutter) للأندرويد وويندوز.
+///
+/// إعدادات التطبيق (الوضع الليلي، اللغة، الثيم اللوني) بتتحفظ على الجهاز
+/// وبتتطبق فورًا من غير إعادة تشغيل.
 class PharmacyApp extends StatelessWidget {
-  const PharmacyApp({super.key});
+  const PharmacyApp({super.key, required this.prefs});
+
+  final AppPrefs prefs;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Pharmacy Management',
-      debugShowCheckedModeBanner: false,
-      theme: buildPharmacyTheme(),
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
-      ),
-      home: const RootGate(),
+    return AnimatedBuilder(
+      animation: prefs,
+      builder: (context, _) {
+        final palette = prefs.palette;
+        final isEnglish = prefs.languageId == 'en';
+        return MaterialApp(
+          title: isEnglish ? 'Pharmacy Management' : 'نظام الصيدلية',
+          debugShowCheckedModeBanner: false,
+          theme: buildPharmacyTheme(palette: palette),
+          darkTheme: buildPharmacyTheme(palette: palette, brightness: Brightness.dark),
+          themeMode: prefs.themeMode,
+          locale: prefs.locale,
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) {
+            // اللغة الحالية للترجمة — بتتغير مع الإعدادات فورًا.
+            I18n.setFromCode(prefs.languageId);
+            return Directionality(
+              textDirection: prefs.direction,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: RootGate(prefs: prefs),
+        );
+      },
     );
   }
 }

@@ -25,7 +25,7 @@ class SaleResult {
   final List<String> shortages;
 
   /// كل تشغيلة اتخصم منها كام: (batchId, qty).
-  final Map<int, int> deducted;
+  final Map<int, double> deducted;
 
   bool get ok => shortages.isEmpty;
 }
@@ -59,7 +59,7 @@ class SaleRepository {
 
     return db.transaction((txn) async {
       final shortages = <String>[];
-      final deducted = <int, int>{};
+      final deducted = <int, double>{};
       final itemRows = <Map<String, Object?>>[];
 
       for (final line in cart.lines) {
@@ -82,8 +82,14 @@ class SaleRepository {
             'batch_id': batch.id,
             'qty_strips': alloc.qty,
             'unit': line.unit.name,
+            'unit_factor': line.unit == SellUnit.box
+                ? (line.unitsPerBox <= 0 ? 1 : line.unitsPerBox)
+                : line.unit == SellUnit.unit
+                    ? (line.unitsPerStrip <= 0 ? 1 : 1 / line.unitsPerStrip)
+                    : 1,
             'qty': line.qty,
-            'price': line.unitPrice,
+            // سعر الشريط (زي السيرفر) — التقارير والمرتجع بيحسبوا بيه.
+            'price': line.stripUnitPrice,
             'discount': line.discount,
             'total': line.total,
           });
@@ -144,9 +150,20 @@ class SaleRepository {
                 'local_product_id': l.productId,
                 'product_id': null,
                 'name': l.name,
+                // الوحدة اللي المستخدم اختارها + الكمية بيها.
+                'unit': sellUnitCode(l.unit),
+                'qty_units': l.qty,
+                'unit_factor': l.unit == SellUnit.box
+                    ? (l.unitsPerBox <= 0 ? 1 : l.unitsPerBox)
+                    : l.unit == SellUnit.unit
+                        ? (l.unitsPerStrip <= 0 ? 1 : 1 / l.unitsPerStrip)
+                        : 1,
                 'qty_strips': l.strips,
+                // السيرفر بيستقبل سعر الوحدة المختارة (علبة/شريط/قرص) ويخزّن
+                // بنفسه سعر الشريط = السعر ÷ unit_factor.
                 'unit_price': l.unitPrice,
-                'price_box': l.unit == SellUnit.box ? l.unitPrice : l.unitPrice * l.unitsPerBox,
+                // سعر العلبة = سعر الشريط × شرايط العلبة (مش سعر الوحدة المفردة).
+                'price_box': l.unit == SellUnit.box ? l.unitPrice : l.stripUnitPrice * l.unitsPerBox,
                 'strips_per_box': l.unitsPerBox,
               }
           ],

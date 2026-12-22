@@ -18,8 +18,8 @@ class StockLine {
   final List<Batch> batches;
   final int? branchId;
 
-  int get strips => StockMath.sellableStrips(batches.map((b) => b.toLike()));
-  int get expired => StockMath.totalStrips(batches.map((b) => b.toLike())) - strips;
+  double get strips => StockMath.sellableStrips(batches.map((b) => b.toLike()));
+  double get expired => StockMath.totalStrips(batches.map((b) => b.toLike())) - strips;
   bool get nearExpiry => batches.any((b) => StockMath.isNearExpiry(b.toLike()));
   bool get isShortage => strips <= product.minStrips;
   ShortageInput toShortage() => ShortageInput(

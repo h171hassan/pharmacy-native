@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
@@ -22,7 +23,7 @@ class PosScreen extends StatefulWidget {
     required this.sales,
     this.userName = '',
     this.printService,
-    this.pharmacyName = 'نظام الصيدلية',
+    this.pharmacyName = '',
     this.branchId,
   });
 
@@ -141,9 +142,14 @@ class _PosScreenState extends State<PosScreen> {
   void _add(ProductRow row, {SellUnit unit = SellUnit.strip}) {
     final p = row.product;
     final branch = _priceFor(row);
-    final boxPrice = (branch != null && branch.box > 0) ? branch.box : p.priceBox;
-    final stripPrice = (branch != null && branch.strip > 0) ? branch.strip : p.priceStrip;
-    final price = unit == SellUnit.box ? boxPrice : stripPrice;
+    final boxPrice = (branch != null && branch.box > 0) ? branch.box : p.boxPrice;
+    final stripPrice = (branch != null && branch.strip > 0) ? branch.strip : p.stripPrice;
+    final singlePrice = p.singleUnitPrice;
+    final price = switch (unit) {
+      SellUnit.box => boxPrice,
+      SellUnit.strip => stripPrice,
+      SellUnit.unit => singlePrice,
+    };
     setState(() {
       _cart = _cart.add(CartLine(
         productId: p.id!,
@@ -152,7 +158,9 @@ class _PosScreenState extends State<PosScreen> {
         qty: 1,
         unit: unit,
         unitsPerBox: p.unitsPerBox,
-        availableStrips: row.sellable,
+        unitsPerStrip: p.unitsPerStrip,
+        unitLabel: p.unitKindLabel,
+        availableStrips: row.sellable.round(),
       ));
       _search.clear();
       _results = const [];
@@ -206,7 +214,7 @@ class _PosScreenState extends State<PosScreen> {
           children: [
             const Icon(Icons.check_circle_rounded, color: PharmColors.primary),
             const SizedBox(width: 8),
-            const Text('تمت الفاتورة'),
+            Text(tr('تمت الفاتورة')),
           ],
         ),
         content: SizedBox(
@@ -215,10 +223,10 @@ class _PosScreenState extends State<PosScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _receiptLine('رقم الفاتورة', sale.invoiceNo),
-                _receiptLine('الإجمالي', '${sale.total.toStringAsFixed(2)} ج.م'),
-                _receiptLine('المدفوع', '${payment.paid.toStringAsFixed(2)} ج.م'),
-                _receiptLine('الباقي',
+                _receiptLine(tr('رقم الفاتورة'), sale.invoiceNo),
+                _receiptLine(tr('الإجمالي'), '${sale.total.toStringAsFixed(2)} ج.م'),
+                _receiptLine(tr('المدفوع'), '${payment.paid.toStringAsFixed(2)} ج.م'),
+                _receiptLine(tr('الباقي'),
                     '${(payment.paid - sale.total).clamp(0, double.infinity).toStringAsFixed(2)} ج.م'),
                 const Divider(),
                 for (final item in items)
@@ -227,7 +235,7 @@ class _PosScreenState extends State<PosScreen> {
                     (item['total'] as num).toStringAsFixed(2),
                   ),
                 const Divider(),
-                const Text('اتحفظت على الجهاز وهتتزامن لما النت يرجع.',
+                Text(tr('اتحفظت على الجهاز وهتتزامن لما النت يرجع.'),
                     style: TextStyle(color: PharmColors.muted, fontSize: 11.5)),
               ],
             ),
@@ -240,7 +248,7 @@ class _PosScreenState extends State<PosScreen> {
                   text: 'فاتورة ${sale.invoiceNo} — ${sale.total.toStringAsFixed(2)} ج.م'));
               Navigator.pop(ctx);
             },
-            child: const Text('نسخ'),
+            child: Text(tr('نسخ')),
           ),
           if (widget.printService != null)
             TextButton(
@@ -260,9 +268,9 @@ class _PosScreenState extends State<PosScreen> {
                   }
                 }
               },
-              child: const Text('طباعة'),
+              child: Text(tr('طباعة')),
             ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تمام'))),
         ],
       ),
     );
@@ -270,7 +278,7 @@ class _PosScreenState extends State<PosScreen> {
 
   ReceiptData _receiptFor(SaleResult sale, _CheckoutResult payment, List<Map<String, Object?>> items) {
     return ReceiptData(
-      pharmacyName: widget.pharmacyName,
+      pharmacyName: widget.pharmacyName.isEmpty ? tr('نظام الصيدلية') : widget.pharmacyName,
       invoiceNo: sale.invoiceNo,
       dateTime: DateTime.now(),
       cashierName: widget.userName,
@@ -303,7 +311,7 @@ class _PosScreenState extends State<PosScreen> {
     final held = await widget.sales.heldSales();
     if (!mounted) return;
     if (held.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مفيش فواتير معلّقة')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('مفيش فواتير معلّقة'))));
       return;
     }
     await showModalBottomSheet<void>(
@@ -318,7 +326,7 @@ class _PosScreenState extends State<PosScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('الفواتير المعلّقة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Text(tr('الفواتير المعلّقة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             for (final row in held)
               ListTile(
@@ -334,7 +342,7 @@ class _PosScreenState extends State<PosScreen> {
                         if (cart != null) setState(() => _cart = cart);
                         Navigator.pop(ctx);
                       },
-                      child: const Text('استكمال'),
+                      child: Text(tr('استكمال')),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: PharmColors.danger),
@@ -360,7 +368,7 @@ class _PosScreenState extends State<PosScreen> {
     setState(() => _cart = const Cart());
     _loadHeld();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتعلّقت الفاتورة')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('اتعلّقت الفاتورة'))));
     }
   }
 
@@ -368,12 +376,12 @@ class _PosScreenState extends State<PosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الكاشير'),
+        title: Text(tr('الكاشير')),
         actions: [
           Stack(
             children: [
               IconButton(
-                  tooltip: 'الفواتير المعلّقة',
+                  tooltip: tr('الفواتير المعلّقة'),
                   onPressed: _openHeld,
                   icon: const Icon(Icons.pause_circle_outline)),
               if (_heldCount > 0)
@@ -399,7 +407,7 @@ class _PosScreenState extends State<PosScreen> {
               autofocus: true,
               onChanged: _runSearch,
               decoration: InputDecoration(
-                hintText: 'امسح الباركود أو ابحث باسم الصنف',
+                hintText: tr('امسح الباركود أو ابحث باسم الصنف'),
                 prefixIcon: const Icon(Icons.qr_code_scanner_rounded, color: PharmColors.primary),
                 suffixIcon: _searching
                     ? const Padding(
@@ -427,11 +435,20 @@ class _PosScreenState extends State<PosScreen> {
                       dense: true,
                       title: Text(row.product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
-                        '${row.sellable} شريط · ${(() {
+                        () {
                           final branch = _priceFor(row);
-                          final price = (branch != null && branch.strip > 0) ? branch.strip : row.product.priceStrip;
-                          return price.toStringAsFixed(2);
-                        })()} ج.م للشريط',
+                          final strip = (branch != null && branch.strip > 0) ? branch.strip : row.product.stripPrice;
+                          final box = (branch != null && branch.box > 0) ? branch.box : row.product.boxPrice;
+                          final single = row.product.singleUnitPrice;
+                          final parts = <String>[
+                            '${row.sellable} شريط',
+                            'شريط ${strip.toStringAsFixed(2)}',
+                            if (box > 0) 'علبة ${box.toStringAsFixed(2)}',
+                            if (single > 0 && row.product.canSellUnit)
+                              '${row.product.unitKindLabel} ${single.toStringAsFixed(2)}',
+                          ];
+                          return parts.join(' · ');
+                        }(),
                         style: const TextStyle(fontSize: 11.5),
                       ),
                       trailing: Row(
@@ -439,12 +456,18 @@ class _PosScreenState extends State<PosScreen> {
                         children: [
                           TextButton(
                             onPressed: row.sellable > 0 ? () => _add(row) : null,
-                            child: const Text('شريط'),
+                            child: Text(tr('شريط')),
                           ),
                           TextButton(
                             onPressed: row.sellable > 0 ? () => _add(row, unit: SellUnit.box) : null,
-                            child: const Text('علبة'),
+                            child: Text(tr('علبة')),
                           ),
+                          // الوحدة المفردة (قرص/كبسولة/فيال…) لو ليها سعر ومقاس
+                          if (row.product.canSellUnit)
+                            TextButton(
+                              onPressed: row.sellable > 0 ? () => _add(row, unit: SellUnit.unit) : null,
+                              child: Text(row.product.unitKindLabel),
+                            ),
                         ],
                       ),
                     ),
@@ -459,7 +482,7 @@ class _PosScreenState extends State<PosScreen> {
                       children: [
                         const Icon(Icons.point_of_sale_outlined, size: 54, color: PharmColors.line),
                         const SizedBox(height: 12),
-                        const Text('السلة فاضية — ابدأ بمسح صنف',
+                        Text(tr('السلة فاضية — ابدأ بمسح صنف'),
                             style: TextStyle(color: PharmColors.muted)),
                       ],
                     ),
@@ -488,7 +511,7 @@ class _PosScreenState extends State<PosScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                                   Text(
-                                    '${line.unitPrice.toStringAsFixed(2)} ج.م × ${line.qty} ${line.unit == SellUnit.box ? 'علبة' : 'شريط'}',
+                                    '${line.unitPrice.toStringAsFixed(2)} ج.م × ${line.qty} ${line.unitName}',
                                     style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
                                   ),
                                 ],
@@ -544,14 +567,14 @@ class _PosScreenState extends State<PosScreen> {
             ],
           ),
           const Spacer(),
-          TextButton(onPressed: _hold, child: const Text('تعليق')),
+          TextButton(onPressed: _hold, child: Text(tr('تعليق'))),
           const SizedBox(width: 6),
           SizedBox(
             width: 130,
             child: FilledButton(
               onPressed: _checkout,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              child: const Text('الدفع'),
+              child: Text(tr('الدفع')),
             ),
           ),
         ],
@@ -741,9 +764,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             if (widget.customers.isNotEmpty) ...[
               DropdownButtonFormField<int?>(
                 initialValue: _customerId,
-                decoration: const InputDecoration(labelText: 'العميل (للآجل ونقاط الولاء)', isDense: true),
+                decoration: InputDecoration(labelText: tr('العميل (للآجل ونقاط الولاء)'), isDense: true),
                 items: [
-                  const DropdownMenuItem<int?>(value: null, child: Text('بدون عميل')),
+                  DropdownMenuItem<int?>(value: null, child: Text(tr('بدون عميل'))),
                   for (final c in widget.customers)
                     DropdownMenuItem<int?>(
                       value: c.id,
@@ -763,7 +786,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     child: TextField(
                       controller: _coupon,
                       decoration: InputDecoration(
-                        labelText: 'كود خصم',
+                        labelText: tr('كود خصم'),
                         isDense: true,
                         errorText: _couponError,
                         suffixIcon: _checkingCoupon
@@ -771,7 +794,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                             : IconButton(
                                 icon: const Icon(Icons.check_circle_outline, size: 18),
                                 onPressed: _previewCoupon,
-                                tooltip: 'تحقق من الكود',
+                                tooltip: tr('تحقق من الكود'),
                               ),
                       ),
                       onSubmitted: (_) => _previewCoupon(),
@@ -797,14 +820,14 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   ],
                 ],
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
             ],
             Row(
               children: [
-                for (final m in const [
-                  ('cash', 'كاش', Icons.payments_outlined),
-                  ('card', 'كارت', Icons.credit_card),
-                  ('wallet', 'محفظة', Icons.phone_android),
+                for (final m in [
+                  ('cash', tr('كاش'), Icons.payments_outlined),
+                  ('card', tr('كارت'), Icons.credit_card),
+                  ('wallet', tr('محفظة'), Icons.phone_android),
                 ])
                   Expanded(
                     child: Padding(
@@ -835,7 +858,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            const FieldLabel('المدفوع'),
+            FieldLabel(tr('المدفوع')),
             TextField(
               controller: _paid,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -859,7 +882,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             ),
             const SizedBox(height: 16),
             PrimaryButton(
-              label: 'تأكيد الدفع',
+              label: tr('تأكيد الدفع'),
               icon: Icons.check_rounded,
               onPressed: () => Navigator.pop(
                 context,

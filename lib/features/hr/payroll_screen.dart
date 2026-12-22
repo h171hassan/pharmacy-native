@@ -1,0 +1,409 @@
+import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../app/theme.dart';
+import '../../data/payroll_repository.dart';
+import '../../widgets/common.dart';
+
+/// الموظفون والرواتب — للمالك والمدير فقط.
+///
+/// اختيار الشهر → توليد رواتب الشهر على السيرفر → جدول (أساسي، عمولة، مكافأة،
+/// خصم، صافي، الحالة) → تعديل مكافأة/خصم → صرف. الحساب كله على السيرفر.
+class PayrollScreen extends StatefulWidget {
+  const PayrollScreen({super.key, required this.role, this.repository});
+
+  final String role;
+  final PayrollRepository? repository;
+
+  @override
+  State<PayrollScreen> createState() => _PayrollScreenState();
+}
+
+class _PayrollScreenState extends State<PayrollScreen> {
+  late final PayrollRepository _repo = widget.repository ?? PayrollRepository();
+  DateTime _month = DateTime.now();
+  List<PayrollRow> _rows = const [];
+  List<HrEmployee> _employees = const [];
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+  String? _notice;
+
+  bool get _allowed => const {'owner', 'manager'}.contains(widget.role);
+  String get _period => PayrollRepository.monthOf(_month);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_allowed) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await _repo.month(_period);
+      if (!mounted) return;
+      setState(() {
+        _rows = data.payrolls;
+        _employees = data.employees;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = _short(e);
+      });
+    }
+  }
+
+  String _short(Object e) {
+    final text = e.toString();
+    return text.startsWith('Exception: ') ? text.substring(11) : text;
+  }
+
+  String _money(double v) => '${v.toStringAsFixed(2)} ج.م';
+
+  Future<void> _generate() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await _repo.generate(_period);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = 'اتولدت رواتب $_period على السيرفر.';
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'مش قادر أولّد الرواتب (${_short(e)}).';
+      });
+    }
+  }
+
+  Future<void> _adjust(PayrollRow row) async {
+    final bonus = TextEditingController(text: row.bonus.toStringAsFixed(2));
+    final deductions = TextEditingController(text: row.deductions.toStringAsFixed(2));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('مكافأة/خصم — ${row.userName}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: bonus,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: tr('مكافأة')),
+            ),
+            TextField(
+              controller: deductions,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: tr('خصومات')),
+            ),
+            const SizedBox(height: 6),
+            Text('الأساسي ${_money(row.baseSalary)} + عمولة ${_money(row.commission)}',
+                style: const TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حفظ'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await _repo.adjust(
+        row.id,
+        bonus: double.tryParse(bonus.text.trim()) ?? row.bonus,
+        deductions: double.tryParse(deductions.text.trim()) ?? row.deductions,
+      );
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = 'اتعدّل مرتب ${row.userName}.';
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'مش قادر أعدّل المرتب (${_short(e)}).';
+      });
+    }
+  }
+
+  Future<void> _pay(PayrollRow row) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('صرف مرتب ${row.userName}؟'),
+        content: Text('الصافي ${_money(row.net)} — الحالة هتتحول لمدفوع والسيرفر هيسجل قيد الصرف.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('صرف'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await _repo.pay(row.id);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = 'اتصرف مرتب ${row.userName}.';
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'مش قادر أصرف المرتب (${_short(e)}).';
+      });
+    }
+  }
+
+  Future<void> _showSlip(PayrollRow row) async {
+    setState(() => _busy = true);
+    try {
+      final slip = await _repo.slip(row.id);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('كشف مرتب ${slip.employeeName}'),
+          content: SingleChildScrollView(
+            child: Text(slip.toText(), style: const TextStyle(fontSize: 12.5, height: 1.7)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Share.share(slip.toText()),
+              child: Text(tr('مشاركة')),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إغلاق'))),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'مش قادر أجيب كشف المرتب (${_short(e)}).';
+      });
+    }
+  }
+
+  void _shiftMonth(int delta) {
+    setState(() => _month = DateTime(_month.year, _month.month + delta));
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_allowed) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: Text(tr('الموظفون والرواتب'))),
+          body: Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: Text(tr('الموظفون والرواتب للمالك أو المدير فقط.'), textAlign: TextAlign.center),
+            ),
+          ),
+        ),
+      );
+    }
+    final total = _rows.fold<double>(0, (sum, r) => sum + r.net);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: Text(tr('الموظفون والرواتب'))),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(14),
+                children: [
+                  if (_error != null) ...[ErrorBanner(_error!), const SizedBox(height: 8)],
+                  if (_notice != null) ...[
+                    PharmCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(children: [
+                        const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_notice!, style: const TextStyle(fontSize: 12))),
+                      ]),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    children: [
+                      IconButton(onPressed: () => _shiftMonth(-1), icon: const Icon(Icons.chevron_right)),
+                      Expanded(
+                        child: Text('شهر $_period',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      ),
+                      IconButton(onPressed: () => _shiftMonth(1), icon: const Icon(Icons.chevron_left)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _busy ? null : _generate,
+                          icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                          label: Text(tr('توليد رواتب الشهر')),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _load,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: Text(tr('تحديث')),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_rows.isEmpty)
+                    Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Center(child: Text(tr('مفيش رواتب متولدة للشهر ده — اضغط «توليد رواتب الشهر».'))),
+                    ),
+                  for (final r in _rows) _payrollCard(r),
+                  if (_rows.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    PharmCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(tr('إجمالي كشف الرواتب'), style: TextStyle(fontWeight: FontWeight.w700))),
+                          Text(_money(total), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (_employees.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(tr('الموظفون'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    const SizedBox(height: 6),
+                    for (final e in _employees)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: PharmCard(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                    Text(
+                                      '${e.jobTitle.isNotEmpty ? e.jobTitle : e.role}'
+                                      '${e.branchName.isEmpty ? '' : ' · ${e.branchName}'}'
+                                      ' · مبيعات الشهر ${_money(e.salesMonth)}',
+                                      style: const TextStyle(fontSize: 11, color: PharmColors.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text('${_money(e.salary)}\n${e.commissionPercent.toStringAsFixed(0)}%',
+                                  textAlign: TextAlign.left,
+                                  style: const TextStyle(fontSize: 11.5)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 20),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _payrollCard(PayrollRow r) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: PharmCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(r.userName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: r.paid ? PharmColors.primary : PharmColors.mintSoft,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(r.paid ? tr('مدفوع') : tr('مسودة'),
+                      style: TextStyle(color: r.paid ? Colors.white : PharmColors.muted, fontSize: 10.5)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              children: [
+                Text('أساسي ${_money(r.baseSalary)}', style: const TextStyle(fontSize: 12)),
+                Text('عمولة ${_money(r.commission)}', style: const TextStyle(fontSize: 12)),
+                Text('مكافأة ${_money(r.bonus)}', style: const TextStyle(fontSize: 12)),
+                Text('خصم ${_money(r.deductions)}', style: const TextStyle(fontSize: 12)),
+                if (!r.absenceKnown)
+                  Text(tr('خصم غياب غير متاح'), style: TextStyle(fontSize: 12, color: PharmColors.muted))
+                else if (r.absenceDeduction > 0)
+                  Text('خصم غياب ${_money(r.absenceDeduction)}',
+                      style: const TextStyle(fontSize: 12, color: Colors.red)),
+                Text('الصافي ${_money(r.net)}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _showSlip(r),
+                  icon: const Icon(Icons.description_outlined, size: 15),
+                  label: Text(tr('كشف المرتب'), style: TextStyle(fontSize: 11.5)),
+                ),
+                const SizedBox(width: 8),
+                if (!r.paid) ...[
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _adjust(r),
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: Text(tr('مكافأة/خصم'), style: TextStyle(fontSize: 11.5)),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : () => _pay(r),
+                    icon: const Icon(Icons.payments_outlined, size: 15),
+                    label: Text(tr('صرف'), style: TextStyle(fontSize: 11.5)),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

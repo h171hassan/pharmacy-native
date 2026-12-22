@@ -1,7 +1,14 @@
 import 'stock_math.dart';
 
-/// وحدة البيع: شريط أو علبة.
-enum SellUnit { strip, box }
+/// وحدة البيع: علبة، شريط، أو وحدة مفردة (قرص/كبسولة/فيال/أمبول/زجاجة…).
+enum SellUnit { strip, box, unit }
+
+/// الاسم اللي بيتبعت للسيرفر لكل وحدة.
+String sellUnitCode(SellUnit unit) => switch (unit) {
+      SellUnit.box => 'box',
+      SellUnit.strip => 'strip',
+      SellUnit.unit => 'unit',
+    };
 
 /// سطر في سلة الكاشير.
 class CartLine {
@@ -12,6 +19,8 @@ class CartLine {
     required this.qty,
     this.unit = SellUnit.strip,
     this.unitsPerBox = 1,
+    this.unitsPerStrip = 0,
+    this.unitLabel = '',
     this.discount = 0,
     this.availableStrips = 0,
   });
@@ -25,14 +34,34 @@ class CartLine {
   final SellUnit unit;
   final int unitsPerBox;
 
+  /// عدد الوحدات المفردة في الشريط (أقراص/شريط) — للتحويل لشرائط.
+  final int unitsPerStrip;
+
+  /// اسم الوحدة المفردة (قرص/فيال…) للعرض في السلة والفاتورة.
+  final String unitLabel;
+
   /// خصم السطر بالجنيه.
   final double discount;
 
   /// الرصيد الصالح وقت الإضافة (للتحقق).
   final int availableStrips;
 
-  /// الكمية بالشريط — هي وحدة التخزين والتشغيلات.
-  int get strips => unit == SellUnit.box ? qty * (unitsPerBox <= 0 ? 1 : unitsPerBox) : qty;
+  /// الكمية بالشريط — هي وحدة التخزين والتشغيلات (بكسور للوحدات المفردة).
+  double get strips => switch (unit) {
+        SellUnit.box => (qty * (unitsPerBox <= 0 ? 1 : unitsPerBox)).toDouble(),
+        SellUnit.strip => qty.toDouble(),
+        SellUnit.unit => unitsPerStrip <= 0 ? qty.toDouble() : qty / unitsPerStrip,
+      };
+
+  /// الاسم العربي للوحدة المختارة.
+  String get unitName => switch (unit) {
+        SellUnit.box => 'علبة',
+        SellUnit.strip => 'شريط',
+        SellUnit.unit => unitLabel.isEmpty ? 'وحدة' : unitLabel,
+      };
+
+  /// سعر الوحدة بالشريط (اللي السيرفر بيخزنه في unit_price).
+  double get stripUnitPrice => strips <= 0 ? unitPrice : unitPrice / strips * qty;
 
   double get gross => unitPrice * qty;
 
@@ -45,6 +74,8 @@ class CartLine {
         qty: qty ?? this.qty,
         unit: unit ?? this.unit,
         unitsPerBox: unitsPerBox,
+        unitsPerStrip: unitsPerStrip,
+        unitLabel: unitLabel,
         discount: discount ?? this.discount,
         availableStrips: availableStrips,
       );
@@ -75,7 +106,7 @@ class Cart {
 
   int get itemCount => lines.fold(0, (sum, l) => sum + l.qty);
 
-  int get stripsCount => lines.fold(0, (sum, l) => sum + l.strips);
+  double get stripsCount => lines.fold(0.0, (sum, l) => sum + l.strips);
 
   /// إضافة صنف — لو موجود بيزود الكمية.
   Cart add(CartLine line) {

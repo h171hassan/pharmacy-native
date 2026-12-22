@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_prefs.dart';
+
 /// هوية نظام الصيدلية — نفس ألوان الواجهة الحالية (styles.css).
 class PharmColors {
   static const primary = Color(0xFF0A7C5C);
@@ -17,18 +19,21 @@ class PharmColors {
 
 const String kFontFamily = 'Tajawal';
 
-ThemeData buildPharmacyTheme() {
-  final base = ThemeData.light(useMaterial3: true);
-  final scheme = ColorScheme.fromSeed(seedColor: PharmColors.primary).copyWith(
-    primary: PharmColors.primary,
+ThemeData buildPharmacyTheme({PharmPalette? palette, Brightness brightness = Brightness.light}) {
+  final pal = palette ?? PharmPalette.all.first;
+  final dark = brightness == Brightness.dark;
+  final base = dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
+  final surface = dark ? const Color(0xFF15201D) : Colors.white;
+  final ink = dark ? const Color(0xFFE7F1ED) : PharmColors.ink;
+  final scheme = ColorScheme.fromSeed(seedColor: pal.primary, brightness: brightness).copyWith(
+    primary: pal.primary,
     onPrimary: Colors.white,
-    secondary: PharmColors.accent,
-    surface: Colors.white,
-    onSurface: PharmColors.ink,
+    secondary: pal.accent,
+    surface: surface,
+    onSurface: ink,
     error: PharmColors.danger,
   );
-  final text = base.textTheme
-      .apply(fontFamily: kFontFamily, bodyColor: PharmColors.ink, displayColor: PharmColors.ink);
+  final text = base.textTheme.apply(fontFamily: kFontFamily, bodyColor: ink, displayColor: ink);
 
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -37,14 +42,14 @@ ThemeData buildPharmacyTheme() {
 
   return base.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: PharmColors.bg,
+    scaffoldBackgroundColor: dark ? const Color(0xFF0E1715) : PharmColors.bg,
     textTheme: text,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: PharmColors.primary,
+    appBarTheme: AppBarTheme(
+      backgroundColor: pal.primary,
       foregroundColor: Colors.white,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(
+      titleTextStyle: const TextStyle(
         fontFamily: kFontFamily,
         fontSize: 20,
         fontWeight: FontWeight.w700,
@@ -53,19 +58,21 @@ ThemeData buildPharmacyTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: border(PharmColors.line),
       enabledBorder: border(PharmColors.line),
       focusedBorder: border(PharmColors.primary, 2),
       errorBorder: border(PharmColors.danger),
       focusedErrorBorder: border(PharmColors.danger, 2),
-      labelStyle: const TextStyle(fontFamily: kFontFamily, color: PharmColors.muted),
-      hintStyle: TextStyle(fontFamily: kFontFamily, color: PharmColors.muted.withValues(alpha: 0.8)),
+      labelStyle: TextStyle(fontFamily: kFontFamily, color: dark ? const Color(0xFF9FB5AC) : PharmColors.muted),
+      hintStyle: TextStyle(
+          fontFamily: kFontFamily,
+          color: (dark ? const Color(0xFF9FB5AC) : PharmColors.muted).withValues(alpha: 0.8)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: PharmColors.primary,
+        backgroundColor: pal.primary,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(54),
         textStyle: const TextStyle(fontFamily: kFontFamily, fontSize: 17, fontWeight: FontWeight.w700),
@@ -74,14 +81,27 @@ ThemeData buildPharmacyTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: PharmColors.primary,
+        foregroundColor: pal.primary,
         textStyle: const TextStyle(fontFamily: kFontFamily, fontWeight: FontWeight.w600),
       ),
     ),
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: PharmColors.primaryDark,
-      contentTextStyle: TextStyle(fontFamily: kFontFamily, color: Colors.white),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: pal.primaryDark,
+      contentTextStyle: const TextStyle(fontFamily: kFontFamily, color: Colors.white),
       behavior: SnackBarBehavior.floating,
+    ),
+    tabBarTheme: TabBarThemeData(
+      // التبويب المفتوح: خلفية فاتحة واضحة + نص أبيض عريض، وغير المفتوح شفاف وباهت.
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white.withValues(alpha: 0.62),
+      indicator: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      dividerColor: Colors.transparent,
+      labelStyle: const TextStyle(fontFamily: kFontFamily, fontWeight: FontWeight.w800, fontSize: 14),
+      unselectedLabelStyle: const TextStyle(fontFamily: kFontFamily, fontWeight: FontWeight.w500, fontSize: 13.5),
     ),
     dividerTheme: const DividerThemeData(color: PharmColors.line, thickness: 1, space: 24),
   );

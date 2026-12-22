@@ -77,6 +77,12 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
     }
   }
 
+  /// رقم مختصر: من غير كسور لما يكون صحيح.
+  String _qty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  /// عدد العلب (بيتقرب لخانتين عشريتين).
+  String _boxes(double v) => v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -359,7 +365,10 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                                Text('المخزون ${s.stockStrips} · الحد ${s.minStockStrips}',
+                                Text(
+                                    // النواقص بالعلبة زي ما النظام بيعرضها، ومعاها الشريط.
+                                    'المخزون ${_boxes(s.stockBoxes)} علبة (${_qty(s.stockStrips)} شريط)'
+                                    ' · الحد ${_boxes(s.minStockBoxes)} علبة',
                                     style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
                               ],
                             ),

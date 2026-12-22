@@ -127,10 +127,15 @@ class StocktakeRepository {
   /// اعتماد الجرد: بيبعت العد للسيرفر ويسوّي المخزون، وبعد النجاح بيمسح المسودة.
   Future<void> apply(int sessionId, List<StocktakeLine> lines) async {
     final api = await _client();
-    await api.raw('POST', '/api/stocktake/apply', body: {
-      'id': sessionId,
-      'items': lines.map((l) => {'id': l.id, 'counted_qty': l.counted}).toList(),
-    });
+    // اعتماد الجرد على السيرفر بطيء (مقيس: ١١٩ بند بياخد من ٦٠ لـ١٢٠ ثانية)،
+    // فبنستنى لحد ٣ دقايق بدل ٢٥ ثانية — وإلا الشاشة تقول «تعذر الاتصال»
+    // والمخزون يكون اتسوّى فعلًا على السيرفر.
+    await api.raw('POST', '/api/stocktake/apply',
+        body: {
+          'id': sessionId,
+          'items': lines.map((l) => {'id': l.id, 'counted_qty': l.counted}).toList(),
+        },
+        timeout: const Duration(minutes: 3));
     final db = await _database();
     await db.delete('stocktake_drafts', where: 'session_id = ?', whereArgs: [sessionId]);
   }

@@ -191,6 +191,39 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     await _load();
   }
 
+  Widget _taxLine(ReportData d) {
+    final s = d.summary;
+    return PharmCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('الضريبة والتقريب', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          const SizedBox(height: 6),
+          _kv('الإجمالي قبل الخصم', _money(s.subtotal)),
+          _kv('خصم العروض', _money(s.offers)),
+          _kv('إجمالي الخصم', _money(s.discount)),
+          _kv('الضريبة', _money(s.tax)),
+          _kv('فرق التقريب', _money(s.rounding)),
+          _kv('الإجمالي المدفوع', _money(s.total), bold: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _kv(String label, String value, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5))),
+          Text(value,
+              style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _reportBody(ReportData d) {
     return [
       GridView.count(
@@ -203,10 +236,14 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         children: [
           _stat('المبيعات', d.summary.total, '${d.summary.invoices} فاتورة'),
           _stat('مجمل الربح', d.grossProfit, 'تكلفة ${_money(d.cogs)}'),
-          _stat('المصروفات', d.expenses, ''),
+          _stat('المصروفات', d.expenses,
+              _allBranches ? '' : 'المصروفات غير المسندة لفرع مش داخلة في فلتر الفرع'),
           _stat('صافي تقريبي', d.net, '', accent: true),
         ],
       ),
+      const SizedBox(height: 10),
+      // الضريبة والتقريب وخصم العروض — نفس أرقام السيرفر بالظبط.
+      _taxLine(d),
       const SizedBox(height: 12),
       _methodBreakdown(d.summary),
       const SizedBox(height: 12),

@@ -79,7 +79,9 @@ class ApiClient {
     Map<String, dynamic>? body,
     Map<String, String>? query,
     bool withSession = true,
+    Duration? timeout,
   }) async {
+    final limit = timeout ?? _timeout;
     final headers = <String, String>{
       'content-type': 'application/json; charset=utf-8',
       'accept': 'application/json',
@@ -96,19 +98,39 @@ class ApiClient {
       final payload = body == null ? null : jsonEncode(body);
       switch (method) {
         case 'GET':
-          res = await _http.get(uri, headers: headers).timeout(_timeout);
+          res = await _http.get(uri, headers: headers).timeout(limit);
         case 'PUT':
-          res = await _http.put(uri, headers: headers, body: payload).timeout(_timeout);
+          res = await _http.put(uri, headers: headers, body: payload).timeout(limit);
         case 'DELETE':
-          res = await _http.delete(uri, headers: headers, body: payload).timeout(_timeout);
+          res = await _http.delete(uri, headers: headers, body: payload).timeout(limit);
         default:
-          res = await _http.post(uri, headers: headers, body: payload ?? '{}').timeout(_timeout);
+          res = await _http.post(uri, headers: headers, body: payload ?? '{}').timeout(limit);
       }
     } catch (_) {
       throw ApiException('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.', code: 'network');
     }
 
     _captureCookie(res);
+
+    // D1 بيتأخر في القراءة بعد الكتابة: لو كتابة رجّعت 404 بنعيدها مرة واحدة
+    // بعد ثانية قبل ما نعرض خطأ للمستخدم.
+    if (res.statusCode == 404 && method != 'GET') {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      try {
+        final uri = _uri(path, query);
+        final payload = body == null ? null : jsonEncode(body);
+        if (method == 'PUT') {
+          res = await _http.put(uri, headers: headers, body: payload).timeout(limit);
+        } else if (method == 'DELETE') {
+          res = await _http.delete(uri, headers: headers, body: payload).timeout(limit);
+        } else {
+          res = await _http.post(uri, headers: headers, body: payload ?? '{}').timeout(limit);
+        }
+        _captureCookie(res);
+      } catch (_) {
+        // لو المحاولة التانية فشلت، بنكمل بالرد الأول.
+      }
+    }
 
     Map<String, dynamic> data;
     try {
@@ -172,8 +194,9 @@ class ApiClient {
   Future<Map<String, dynamic>> bootstrap() => _send('GET', '/api/bootstrap');
 
   /// طلب خام لأي مسار — بتستخدمه طبقة المزامنة (POST/PUT/DELETE).
-  Future<Map<String, dynamic>> raw(String method, String path, {Map<String, dynamic>? body}) =>
-      _send(method, path, body: body);
+  Future<Map<String, dynamic>> raw(String method, String path,
+          {Map<String, dynamic>? body, Duration? timeout}) =>
+      _send(method, path, body: body, timeout: timeout);
 
   /// POST /api/logout
   Future<void> logout() async {

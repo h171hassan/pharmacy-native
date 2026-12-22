@@ -143,8 +143,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           const Divider(),
           _row('الباركود', p.barcode.isEmpty ? '—' : p.barcode, mono: true),
           _row('الشركة', p.company.isEmpty ? '—' : p.company),
-          _row('سعر العلبة', '${p.priceBox.toStringAsFixed(2)} ج.م'),
-          _row('سعر الشريط', '${p.priceStrip.toStringAsFixed(2)} ج.م'),
+          _row('سعر العلبة', p.boxPrice > 0
+              ? '${p.boxPrice.toStringAsFixed(2)} ج.م${p.unitsPerBox > 1 ? ' (${p.unitsPerBox} شريط)' : ''}'
+              : '—'),
+          _row('سعر الشريط', p.stripPrice > 0 ? '${p.stripPrice.toStringAsFixed(2)} ج.م' : '—'),
+          if (p.canSellUnit)
+            _row('سعر ${p.unitKindLabel}',
+                '${p.singleUnitPrice.toStringAsFixed(2)} ج.م${p.unitsPerStrip > 0 ? ' (${p.unitsPerStrip} ${p.unitKindLabel}/شريط)' : ''}'),
+          if (p.unitKind.isNotEmpty) _row('نوع الوحدة', p.unitKindLabel),
           _row('شريط في العلبة', '${p.unitsPerBox}'),
         ],
       ),

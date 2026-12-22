@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app/i18n.dart';
 
 import '../app/theme.dart';
 import '../data/api_client.dart';
@@ -43,11 +44,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (_email.text.trim().isEmpty) {
-      setState(() => _error = 'أدخل البريد');
+      setState(() => _error = tr('أدخل البريد'));
       return;
     }
     if (_usePin ? _pin.text.trim().isEmpty : _password.text.isEmpty) {
-      setState(() => _error = _usePin ? 'أدخل الـPIN' : 'أدخل كلمة المرور');
+      setState(() => _error = _usePin ? tr('أدخل الـPIN') : tr('أدخل كلمة المرور'));
       return;
     }
     setState(() {
@@ -81,11 +82,11 @@ class _LoginScreenState extends State<LoginScreen> {
             const BrandMark(size: 72),
             const SizedBox(height: 14),
             Text(
-              lic?.clientName.isNotEmpty == true ? lic!.clientName : 'نظام الصيدلية',
+              lic?.clientName.isNotEmpty == true ? lic!.clientName : tr('نظام الصيدلية'),
               style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: PharmColors.primaryDark),
             ),
             const SizedBox(height: 4),
-            const Text('دخول فريق الصيدلية',
+            Text(tr('دخول فريق الصيدلية'),
                 style: TextStyle(color: PharmColors.muted, fontSize: 13.5)),
             if (lic != null)
               Padding(
@@ -137,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const FieldLabel('البريد'),
+                  FieldLabel(tr('البريد')),
                   TextField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
@@ -147,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 14),
                   if (!_usePin) ...[
-                    const FieldLabel('كلمة المرور'),
+                    FieldLabel(tr('كلمة المرور')),
                     TextField(
                       controller: _password,
                       obscureText: _obscure,
@@ -163,7 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       onSubmitted: (_) => _submit(),
                     ),
                   ] else ...[
-                    const FieldLabel('PIN السريع', hint: '4-8 أرقام'),
+                    FieldLabel(tr('PIN السريع'), hint: tr('4-8 أرقام')),
                     TextField(
                       controller: _pin,
                       keyboardType: TextInputType.number,
@@ -175,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (_error != null) ErrorBanner(_error!),
                   const SizedBox(height: 18),
                   PrimaryButton(
-                    label: 'تسجيل الدخول',
+                    label: tr('تسجيل الدخول'),
                     icon: Icons.login_rounded,
                     busy: _busy,
                     onPressed: _submit,
@@ -186,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       _usePin = !_usePin;
                       _error = null;
                     }),
-                    child: Text(_usePin ? 'الدخول بكلمة المرور بدل الـPIN' : 'الدخول بـPIN سريع'),
+                    child: Text(_usePin ? tr('الدخول بكلمة المرور بدل الـPIN') : tr('الدخول بـPIN سريع')),
                   ),
                 ],
               ),

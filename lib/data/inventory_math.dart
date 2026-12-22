@@ -1,18 +1,19 @@
 /// حساب النواقص واقتراح الشراء — دوال خالصة قابلة للاختبار.
 class ShortageInput {
-  const ShortageInput({
+  ShortageInput({
     required this.productId,
     required this.name,
-    required this.stockStrips,
-    required this.minStockStrips,
+    required num stockStrips,
+    required num minStockStrips,
     this.stripsPerBox = 1,
     this.sold30 = 0,
-  });
+  })  : stockStrips = stockStrips.toDouble(),
+        minStockStrips = minStockStrips.toDouble();
 
   final int productId;
   final String name;
-  final int stockStrips;
-  final int minStockStrips;
+  final double stockStrips;
+  final double minStockStrips;
   final int stripsPerBox;
   final int sold30;
 
@@ -27,10 +28,16 @@ class ShortageInput {
   }
 
   /// الأولوية: الأشد نقصًا والأكثر مبيعًا الأول.
-  int get priorityScore {
+  double get priorityScore {
     final gap = minStockStrips - stockStrips;
     return gap * 10 + sold30;
   }
+
+  /// الرصيد بالعلب (زي ما السيرفر بيعرضها).
+  double get stockBoxes => stripsPerBox <= 0 ? stockStrips : stockStrips / stripsPerBox;
+
+  /// حد الطلب بالعلب.
+  double get minStockBoxes => stripsPerBox <= 0 ? minStockStrips : minStockStrips / stripsPerBox;
 }
 
 class InventoryMath {

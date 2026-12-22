@@ -98,10 +98,20 @@ const List<_Group> _schema = [
   _Group('النسخ والإشعارات', [
     _Field('backup_auto', 'نسخة تلقائية يومية', type: 'bool'),
     _Field('backup_retention_days', 'الاحتفاظ بآخر (نسخة يومية)', type: 'number'),
-    _Field('notify_expiry', 'تنبيه صلاحية على تليجرام', type: 'bool'),
-    _Field('notify_shortages', 'تنبيه نواقص على تليجرام', type: 'bool'),
+    _Field('notify_channel', 'قناة التنبيهات', type: 'select', options: [
+      ['internal', 'داخل السيستم'],
+      ['telegram', 'تليجرام مباشرة بالبوت'],
+      ['whatsapp', 'واتساب عبر مزود Webhook'],
+    ]),
+    _Field('notify_expiry', 'تنبيه صلاحية', type: 'bool'),
+    _Field('notify_shortages', 'تنبيه نواقص', type: 'bool'),
     _Field('notify_daily_report', 'تقرير يومي تلقائي', type: 'bool'),
     _Field('notify_telegram_phone', 'رقم موبايل تليجرام المستلم'),
+    _Field('notify_telegram_bot_token', 'توكن بوت تليجرام (سر، للمدير فقط)', type: 'password'),
+    _Field('notify_telegram_chat_id', 'Telegram Chat ID (يتكتشف تلقائيًا)'),
+    _Field('notify_branch_alerts', 'تنبيهات مجمّعة باسم الفرع', type: 'bool'),
+    _Field('notify_branch_ids', 'فروع التنبيهات (فاضي = كل الفروع النشطة) — مثال: 1003,1004'),
+    _Field('notify_shift_variance', 'تنبيه فروق عهدة الورديات', type: 'bool'),
   ]),
 ];
 
@@ -325,6 +335,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
           ),
         for (final group in _schema) _groupCard(group),
+        _telegramCard(),
+        _branchAlertsCard(),
         _roleLimitsCard(),
         _warehousesCard(),
         const SizedBox(height: 10),
@@ -347,6 +359,167 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         ),
         const SizedBox(height: 20),
       ],
+    );
+  }
+
+  // ===== تليجرام =====
+  bool _tgBusy = false;
+  String? _tgNote;
+
+  Future<void> _telegramTest(String action) async {
+    setState(() {
+      _tgBusy = true;
+      _tgNote = null;
+    });
+    try {
+      // السر المخفي (••••) مش بيتبعت — السيرفر بيرفضه أصلًا وبيرجع المحفوظ.
+      final rawToken = _draft['notify_telegram_bot_token'] ?? '';
+      final result = await _repo.telegramTest(
+        action: action,
+        token: rawToken.contains('•') ? '' : rawToken,
+        phone: _draft['notify_telegram_phone'] ?? '',
+        chatId: _draft['notify_telegram_chat_id'] ?? '',
+      );
+      if (!mounted) return;
+      if (result.settings.isNotEmpty) {
+        _draft['notify_telegram_chat_id'] = result.chatId.isNotEmpty
+            ? result.chatId
+            : '${result.settings['notify_telegram_chat_id'] ?? _draft['notify_telegram_chat_id'] ?? ''}';
+      }
+      setState(() {
+        _tgBusy = false;
+        _tgNote = result.ok
+            ? '✅ اتربط البوت @${result.botUsername} — Chat ID: ${result.chatId}'
+                '${action == 'test' ? (result.sent ? ' — رسالة الاختبار وصلت ✅' : ' — الاختبار فشل: ${result.note}') : ''}'
+            : 'تعذر الربط: ${result.error.isEmpty ? 'رد غير متوقع من السيرفر' : result.error}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _tgBusy = false;
+        _tgNote = 'تعذر الربط (${_short(e)}). اتأكد إن النت شغال وإن التوكن صح.';
+      });
+    }
+  }
+
+  Widget _telegramCard() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PharmCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('ربط تليجرام', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            const SizedBox(height: 6),
+            const Text('حط التوكن ورقم الموبايل، وبعدين اكتشف الـChat ID. التوكن بيتخزن على السيرفر ومش بيرجع للقراءة أبدًا.',
+                style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _tgBusy ? null : () => _telegramTest('test'),
+                    icon: _tgBusy
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send_outlined, size: 16),
+                    label: const Text('اكتشاف Chat ID وإرسال رسالة اختبار', style: TextStyle(fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: _tgBusy ? null : () => _telegramTest('discover'),
+                  child: const Text('اكتشاف بس', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            if (_tgNote != null) ...[
+              const SizedBox(height: 8),
+              Text(_tgNote!, style: const TextStyle(fontSize: 12)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===== تنبيهات الفروع =====
+  bool _alertsBusy = false;
+  String? _alertsText;
+  String? _alertsError;
+
+  Future<void> _alertsTest() async {
+    setState(() {
+      _alertsBusy = true;
+      _alertsText = null;
+      _alertsError = null;
+    });
+    try {
+      final result = await _repo.alertsTest();
+      if (!mounted) return;
+      setState(() {
+        _alertsBusy = false;
+        // المعاينة بتتعرض دايمًا (حتى لو الإرسال مش ممكن)، والسبب في سطر تحتها.
+        _alertsText = result.text.isEmpty ? null : result.text;
+        if (!result.sent) {
+          _alertsError = result.note.isNotEmpty
+              ? 'الرسالة اتبنت بس ما اتبعتتش: ${result.note}'
+              : (result.error.isNotEmpty ? result.error : 'الرسالة اتبنت بس ما اتبعتتش.');
+        } else if (result.text.isEmpty) {
+          _alertsError = 'اتبعتت بس السيرفر مرجّعش نص الرسالة.';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _alertsBusy = false;
+        _alertsError = 'تعذر إرسال الاختبار (${_short(e)}).';
+      });
+    }
+  }
+
+  Widget _branchAlertsCard() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PharmCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('تنبيهات الفروع', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            const SizedBox(height: 6),
+            const Text('التنبيهات بتتجمع باسم الفرع في رسالة واحدة للمالك. حدد الفروع فوق أو سيبها فاضية لكل الفروع النشطة.',
+                style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _alertsBusy ? null : _alertsTest,
+              icon: _alertsBusy
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.notifications_active_outlined, size: 16),
+              label: const Text('ابعت اختبار', style: TextStyle(fontSize: 12)),
+            ),
+            if (_alertsText != null) ...[
+              const SizedBox(height: 10),
+              const Text('معاينة الرسالة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: PharmColors.mintSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: PharmColors.line),
+                ),
+                child: Text(_alertsText!, style: const TextStyle(fontSize: 12, height: 1.5)),
+              ),
+            ],
+            if (_alertsError != null) ...[
+              const SizedBox(height: 8),
+              Text(_alertsError!, style: const TextStyle(fontSize: 12, color: Colors.red)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -417,8 +590,16 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       child: TextFormField(
         key: ValueKey('field-${f.key}'),
         initialValue: value,
+        obscureText: f.type == 'password',
+        enableSuggestions: f.type != 'password',
+        autocorrect: f.type != 'password',
         keyboardType: f.type == 'number' ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-        decoration: InputDecoration(labelText: f.label, isDense: true, border: const OutlineInputBorder()),
+        decoration: InputDecoration(
+          labelText: f.label,
+          hintText: f.type == 'password' ? 'من BotFather — بيتخزن على السيرفر ومش بيرجع للقراءة' : null,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
         onChanged: (v) => _draft[f.key] = v,
       ),
     );

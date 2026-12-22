@@ -1,37 +1,74 @@
 /// سطر فاتورة قابل للمرتجع.
 class ReturnableLine {
-  const ReturnableLine({
+  ReturnableLine({
     required this.productId,
     required this.productName,
-    required this.soldStrips,
-    required this.returnedStrips,
+    required num soldStrips,
+    required num returnedStrips,
     required this.pricePerStrip,
     this.batchId,
-  });
+    this.unit = '',
+    this.unitFactor = 1,
+  })  : soldStrips = soldStrips.toDouble(),
+        returnedStrips = returnedStrips.toDouble();
 
   final int productId;
   final String productName;
-  final int soldStrips;
-  final int returnedStrips;
+  final double soldStrips;
+  final double returnedStrips;
   final double pricePerStrip;
   final int? batchId;
 
-  int get remaining => (soldStrips - returnedStrips).clamp(0, soldStrips);
+  /// الوحدة اللي اتباع بيها السطر (box/strip/unit) ومعاملها بالشرائط.
+  final String unit;
+  final double unitFactor;
+
+  /// الكمية بالوحدة اللي اتباعت بيها (لو مش شريط).
+  double get soldUnits => unitFactor <= 0 ? soldStrips.toDouble() : soldStrips / unitFactor;
+
+  String get unitLabel => switch (unit) {
+        'box' => 'علبة',
+        'unit' => 'وحدة',
+        _ => 'شريط',
+      };
+
+  /// رقم مختصر من غير كسور زيادة.
+  static String _qtyText(double v) {
+    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+    final text = v.toStringAsFixed(2);
+    return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  /// نص العرض: «١٠ شريط» أو «١٠ شريط (١٠٠ قرص)».
+  String get display {
+    if (unit.isEmpty || unit == 'strip' || unitFactor <= 0 || unitFactor == 1) {
+      return '${_qtyText(soldStrips)} شريط';
+    }
+    return '${_qtyText(soldStrips)} شريط (${_qtyText(soldUnits)} $unitLabel)';
+  }
+
+  double get remaining {
+    final r = soldStrips - returnedStrips;
+    return r < 0 ? 0 : (r > soldStrips ? soldStrips : r);
+  }
+
+  /// الكمية المتبقية بالوحدة اللي اتباع بيها السطر.
+  double get remainingUnits => unitFactor <= 0 ? remaining : remaining / unitFactor;
 }
 
 /// سطر مرتجع بعد الحساب.
 class ReturnLine {
-  const ReturnLine({
+  ReturnLine({
     required this.productId,
     required this.productName,
-    required this.qtyStrips,
+    required num qtyStrips,
     required this.total,
     this.batchId,
-  });
+  }) : qtyStrips = qtyStrips.toDouble();
 
   final int productId;
   final String productName;
-  final int qtyStrips;
+  final double qtyStrips;
   final double total;
   final int? batchId;
 }
@@ -44,7 +81,7 @@ class ReturnPlan {
 
   double get total => lines.fold(0, (sum, l) => sum + l.total);
 
-  int get strips => lines.fold(0, (sum, l) => sum + l.qtyStrips);
+  double get strips => lines.fold<double>(0, (sum, l) => sum + l.qtyStrips);
 
   bool get ok => errors.isEmpty && lines.isNotEmpty;
 
@@ -54,7 +91,7 @@ class ReturnPlan {
 
 class ReturnMath {
   /// يبني خطة مرتجع من الكميات المطلوبة لكل صنف.
-  static ReturnPlan plan(Map<int, int> requestedByProduct, List<ReturnableLine> sold) {
+  static ReturnPlan plan(Map<int, num> requestedByProduct, List<ReturnableLine> sold) {
     final lines = <ReturnLine>[];
     final errors = <String>[];
 
@@ -65,16 +102,17 @@ class ReturnMath {
         return;
       }
       final merged = line.first;
-      if (qty <= 0) return;
-      if (qty > merged.remaining) {
+      final qtyValue = qty.toDouble();
+      if (qtyValue <= 0) return;
+      if (qtyValue > merged.remaining + 0.0001) {
         errors.add('${merged.productName}: الكمية المطلوبة أكبر من المتبقي (${merged.remaining})');
         return;
       }
-      final total = _round2(merged.pricePerStrip * qty);
+      final total = _round2(merged.pricePerStrip * qtyValue);
       lines.add(ReturnLine(
         productId: productId,
         productName: merged.productName,
-        qtyStrips: qty,
+        qtyStrips: qtyValue,
         total: total,
         batchId: merged.batchId,
       ));
@@ -88,8 +126,10 @@ class ReturnMath {
   static bool isFullReturn(ReturnPlan plan, List<ReturnableLine> sold) {
     if (!plan.ok) return false;
     for (final line in sold) {
-      final planned = plan.lines.where((l) => l.productId == line.productId).fold(0, (s, l) => s + l.qtyStrips);
-      if (line.remaining != planned) return false;
+      final planned = plan.lines
+          .where((l) => l.productId == line.productId)
+          .fold<double>(0, (s, l) => s + l.qtyStrips);
+      if ((line.remaining - planned).abs() > 0.0001) return false;
     }
     return true;
   }

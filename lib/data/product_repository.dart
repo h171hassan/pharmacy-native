@@ -15,8 +15,8 @@ class ProductRow {
   final Product product;
   final List<Batch> batches;
 
-  int get sellable => StockMath.sellableStrips(batches.map((b) => b.toLike()));
-  int get total => StockMath.totalStrips(batches.map((b) => b.toLike()));
+  double get sellable => StockMath.sellableStrips(batches.map((b) => b.toLike()));
+  double get total => StockMath.totalStrips(batches.map((b) => b.toLike()));
   StockState get state =>
       StockMath.stateOf(batches.map((b) => b.toLike()), minStrips: product.minStrips);
   List<Batch> get fefo =>

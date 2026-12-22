@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
@@ -45,12 +46,36 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     });
   }
 
+  /// سطر البند: الوحدة والكمية بيها، والسعر اللي المستخدم شافه.
+  /// السيرفر بيخزن unit_price لكل شريط، فبنضربه في unit_factor لعرض سعر الوحدة.
+  String _itemLine(Map<String, dynamic> item) {
+    String trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+    final strips = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+    final units = (item['qty_units'] as num?)?.toDouble();
+    final factor = (item['unit_factor'] as num?)?.toDouble() ?? 1;
+    final unit = (item['unit'] ?? '').toString();
+    final total = (item['total'] as num?)?.toDouble();
+    final unitLabel = switch (unit) {
+      'box' => tr('علبة'),
+      'unit' => tr('وحدة'),
+      'strip' => tr('شريط'),
+      _ => tr('شريط'),
+    };
+    final qtyText = units != null && unit.isNotEmpty && unit != 'strip'
+        ? '${trim(units)} $unitLabel (${trim(strips)} شريط)'
+        : '${trim(strips)} شريط';
+    final price = (item['unit_price'] as num?)?.toDouble() ?? 0;
+    final shownPrice = unit.isNotEmpty && unit != 'strip' ? price * factor : price;
+    final totalText = total != null ? total.toStringAsFixed(2) : (shownPrice * (units ?? strips)).toStringAsFixed(2);
+    return '$qtyText · $totalText';
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = _rows.where((r) => r.status == 'completed').fold<double>(0, (s, r) => s + r.total);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الفواتير والمرتجعات'),
+        title: Text(tr('الفواتير والمرتجعات')),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: Column(
@@ -60,8 +85,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: TextField(
               controller: _search,
               onChanged: (_) => _load(),
-              decoration: const InputDecoration(
-                hintText: 'ابحث برقم الفاتورة',
+              decoration: InputDecoration(
+                hintText: tr('ابحث برقم الفاتورة'),
                 prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
               ),
             ),
@@ -71,7 +96,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: Row(
               children: [
                 ChoiceChip(
-                  label: const Text('النهارده'),
+                  label: Text(tr('النهارده')),
                   selected: _todayOnly,
                   onSelected: (_) {
                     setState(() => _todayOnly = true);
@@ -83,7 +108,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
-                  label: const Text('كل الفواتير'),
+                  label: Text(tr('كل الفواتير')),
                   selected: !_todayOnly,
                   onSelected: (_) {
                     setState(() => _todayOnly = false);
@@ -104,7 +129,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
                 : _rows.isEmpty
-                    ? const Center(child: Text('مفيش فواتير', style: TextStyle(color: PharmColors.muted)))
+                    ? Center(child: Text(tr('مفيش فواتير'), style: TextStyle(color: PharmColors.muted)))
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: _rows.length,
@@ -197,7 +222,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         children: [
                           Expanded(child: Text((item['product_name'] ?? '').toString(),
                               style: const TextStyle(fontSize: 13))),
-                          Text('${item['qty_strips']} شريط · ${(item['total'] as num).toStringAsFixed(2)}',
+                          Text(_itemLine(item),
                               style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
                         ],
                       ),
@@ -215,15 +240,15 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       await _openReturn(row);
                     },
                     icon: const Icon(Icons.assignment_return_outlined, size: 18),
-                    label: const Text('مرتجع'),
+                    label: Text(tr('مرتجع')),
                   ),
                 ),
               ],
             ),
             if (!row.synced)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.',
+                child: Text(tr('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.'),
                     style: TextStyle(color: PharmColors.warn, fontSize: 11.5)),
               ),
           ],
@@ -236,7 +261,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final lines = await widget.returns.returnableLines(row.id);
     if (!mounted) return;
     if (lines.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مفيش سطور قابلة للمرتجع')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('مفيش سطور قابلة للمرتجع'))));
       return;
     }
     final result = await showModalBottomSheet<_ReturnInput>(
@@ -262,7 +287,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم المرتجع: ${done.total.toStringAsFixed(2)} ج.م (${done.strips} شريط)')),
+        SnackBar(content: Text('تم المرتجع: ${done.total.toStringAsFixed(2)} ج.م (${done.stripsLabel} شريط)')),
       );
       _load();
     } catch (e) {
@@ -275,7 +300,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
 class _ReturnInput {
   const _ReturnInput({required this.qtyByProduct, required this.reason});
 
-  final Map<int, int> qtyByProduct;
+  final Map<int, double> qtyByProduct;
   final String reason;
 }
 
@@ -303,16 +328,30 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     super.dispose();
   }
 
-  Map<int, int> get _qty => {
-        for (final e in _controllers.entries)
-          if ((int.tryParse(e.value.text.trim()) ?? 0) > 0) e.key: int.parse(e.value.text.trim())
+  /// الوحدة المختارة لكل سطر (شريط دايمًا متاح، والوحدة اللي اتباع بيها السطر كمان).
+  final Map<int, String> _unitChoice = {};
+
+  String _unitOf(ReturnableLine line) => _unitChoice[line.productId] ?? (line.unit.isEmpty ? 'strip' : line.unit);
+
+  /// معامل الوحدة المختارة بالشرائط.
+  double _factorOf(ReturnableLine line) {
+    final unit = _unitOf(line);
+    if (unit == 'strip') return 1;
+    return line.unitFactor <= 0 ? 1 : line.unitFactor;
+  }
+
+  /// الكمية المدخلة (بالوحدة المختارة) → شرائط.
+  Map<int, double> get _qty => {
+        for (final line in widget.lines)
+          if ((double.tryParse(_controllers[line.productId]?.text.trim() ?? '') ?? 0) > 0)
+            line.productId: (double.tryParse(_controllers[line.productId]!.text.trim()) ?? 0) * _factorOf(line)
       };
 
   double get _preview {
     var total = 0.0;
     for (final l in widget.lines) {
-      final q = int.tryParse(_controllers[l.productId]?.text.trim() ?? '') ?? 0;
-      total += l.pricePerStrip * q;
+      final q = double.tryParse(_controllers[l.productId]?.text.trim() ?? '') ?? 0;
+      total += l.pricePerStrip * q * _factorOf(l);
     }
     return total;
   }
@@ -331,9 +370,10 @@ class _ReturnSheetState extends State<_ReturnSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('تنفيذ مرتجع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              Text(tr('تنفيذ مرتجع'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              const Text('حدد الكميات المرتجعة بالشريط', style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+              Text(tr('اختار الوحدة (علبة/شريط/قرص) واكتب الكمية بيها — التحويل للشرائط تلقائي.'),
+                  style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
               const SizedBox(height: 12),
               for (final line in widget.lines)
                 Padding(
@@ -345,8 +385,33 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(line.productName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                            Text('مباع ${line.soldStrips} · متبقي ${line.remaining}',
+                            Text('مباع ${line.display} · متبقي ${line.remaining == line.remaining.roundToDouble() ? line.remaining.toStringAsFixed(0) : line.remaining.toStringAsFixed(2)} شريط',
                                 style: const TextStyle(color: PharmColors.muted, fontSize: 11)),
+                            if (line.unit.isNotEmpty && line.unit != 'strip')
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Wrap(
+                                  spacing: 6,
+                                  children: [
+                                    for (final option in ['strip', line.unit])
+                                      ChoiceChip(
+                                        label: Text(
+                                          option == 'strip'
+                                              ? tr('شريط')
+                                              : option == 'box'
+                                                  ? tr('علبة')
+                                                  : line.unitLabel,
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        selected: _unitOf(line) == option,
+                                        onSelected: (_) => setState(() {
+                                          _unitChoice[line.productId] = option;
+                                          _controllers[line.productId]?.clear();
+                                        }),
+                                      ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -366,20 +431,20 @@ class _ReturnSheetState extends State<_ReturnSheet> {
               const SizedBox(height: 8),
               TextField(
                 controller: _reason,
-                decoration: const InputDecoration(hintText: 'سبب المرتجع'),
+                decoration: InputDecoration(hintText: tr('سبب المرتجع')),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   InfoPill(text: 'الإجمالي ${_preview.toStringAsFixed(2)} ج.م', color: PharmColors.primary),
                   const Spacer(),
-                  Text('${_qty.values.fold(0, (a, b) => a + b)} شريط',
+                  Text('${_qty.values.fold<double>(0, (a, b) => a + b).toStringAsFixed(2)} شريط',
                       style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
                 ],
               ),
               const SizedBox(height: 14),
               PrimaryButton(
-                label: 'تنفيذ المرتجع',
+                label: tr('تنفيذ المرتجع'),
                 icon: Icons.assignment_return_rounded,
                 onPressed: () => Navigator.pop(
                   context,

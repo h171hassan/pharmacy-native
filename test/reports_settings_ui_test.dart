@@ -110,7 +110,9 @@ void main() {
 
     expect(find.text('التقارير والجرد'), findsOneWidget);
     expect(find.text('المبيعات'), findsOneWidget);
-    expect(find.text('1223.90 ج.م'), findsOneWidget);
+    // الرقم بيظهر مرتين: في كارت المبيعات وفي سطر «الإجمالي المدفوع» بالضريبة.
+    expect(find.text('1223.90 ج.م'), findsWidgets);
+    expect(find.text('الضريبة والتقريب'), findsOneWidget);
     expect(find.text('12 فاتورة'), findsOneWidget);
     expect(find.text('مجمل الربح'), findsOneWidget);
     expect(find.text('الأصناف وتصنيف ABC'), findsOneWidget);

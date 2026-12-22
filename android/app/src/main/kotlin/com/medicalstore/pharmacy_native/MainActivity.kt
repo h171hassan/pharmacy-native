@@ -5,7 +5,11 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.pm.PackageManager
+import android.os.Build.VERSION_CODES
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -28,6 +32,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "pharmacy_native/printer"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val io = Executors.newSingleThreadExecutor()
+    private val REQ_NOTIFICATIONS = 2002
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -57,6 +62,68 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, notificationsChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "notify.permission" -> result.success(ensureNotificationPermission())
+                    "notify.show" -> {
+                        val title = call.argument<String>("title") ?: "نظام الصيدلية"
+                        val body = call.argument<String>("body") ?: ""
+                        val id = call.argument<Int>("id") ?: 1
+                        showNotification(title, body, id)
+                        result.success(true)
+                    }
+                    "notify.cancelAll" -> {
+                        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        manager.cancelAll()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private val notificationsChannel = "pharmacy_native/notifications"
+    private val channelId = "pharmacy_alerts"
+
+    /** بيطلب إذن الإشعارات (أندرويد ١٣+) ويرجّع الحالة النهائية. */
+    private fun ensureNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        val granted = ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf("android.permission.POST_NOTIFICATIONS"),
+                REQ_NOTIFICATIONS
+            )
+        }
+        return granted
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showNotification(title: String, body: String, id: Int) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= VERSION_CODES.O) {
+            val channel = NotificationChannel(channelId, "تنبيهات الصيدلية", NotificationManager.IMPORTANCE_DEFAULT)
+            channel.description = "نواقص، صلاحيات، فروق عهدة، ومزامنة"
+            manager.createNotificationChannel(channel)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            Notification.Builder(this)
+        }
+        builder.setContentTitle(title)
+            .setContentText(body)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setAutoCancel(true)
+        try {
+            manager.notify(id, builder.build())
+        } catch (e: SecurityException) {
+            // الإذن مش ممنوح — التنبيه لسه بيظهر جوه التطبيق
+        }
     }
 
     private fun hasBluetoothPermission(): Boolean {

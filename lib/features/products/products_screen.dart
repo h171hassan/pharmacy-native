@@ -280,7 +280,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      _stockPill(row.state, row.sellable),
+                      _stockPill(row.state, row.sellable.round()),
                       const SizedBox(width: 8),
                       Text('شريط ${p.priceStrip.toStringAsFixed(2)}',
                           style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),

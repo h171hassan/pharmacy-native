@@ -18,6 +18,10 @@ class ReportSummary {
   const ReportSummary({
     required this.invoices,
     required this.total,
+    required this.subtotal,
+    required this.tax,
+    required this.rounding,
+    required this.offers,
     required this.discount,
     required this.cash,
     required this.card,
@@ -28,6 +32,10 @@ class ReportSummary {
 
   final int invoices;
   final double total;
+  final double subtotal;
+  final double tax;
+  final double rounding;
+  final double offers;
   final double discount;
   final double cash;
   final double card;
@@ -38,6 +46,10 @@ class ReportSummary {
   factory ReportSummary.fromJson(Map<String, dynamic> j) => ReportSummary(
         invoices: _num(j['n']).toInt(),
         total: _num(j['total']),
+        subtotal: _num(j['subtotal']),
+        tax: _num(j['tax']),
+        rounding: _num(j['rounding']),
+        offers: _num(j['offers']),
         discount: _num(j['discount']),
         cash: _num(j['cash']),
         card: _num(j['card']),
@@ -178,6 +190,10 @@ class ReportData {
         'summary': {
           'n': summary.invoices,
           'total': summary.total,
+          'subtotal': summary.subtotal,
+          'tax': summary.tax,
+          'rounding': summary.rounding,
+          'offers': summary.offers,
           'discount': summary.discount,
           'cash': summary.cash,
           'card': summary.card,

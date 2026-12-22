@@ -41,11 +41,20 @@ class InvoiceRow {
 }
 
 class ReturnResult {
-  const ReturnResult({required this.returnId, required this.total, required this.strips});
+  ReturnResult({required this.returnId, required this.total, required num strips})
+      : strips = strips.toDouble();
 
   final int returnId;
   final double total;
-  final int strips;
+
+  /// إجمالي الشرائط المرتجعة (ممكن يكون كسر لمرتجع القرص).
+  final double strips;
+
+  String get stripsLabel {
+    if (strips == strips.roundToDouble()) return strips.toStringAsFixed(0);
+    final text = strips.toStringAsFixed(2);
+    return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
 }
 
 /// مستودع المرتجعات — بترجّع الكميات للتشغيلات الأصلية.
@@ -101,7 +110,7 @@ class ReturnRepository {
       GROUP BY ri.product_id
     ''', [saleId]);
     final returnedMap = {
-      for (final r in returned) (r['product_id'] as num).toInt(): (r['qty'] as num?)?.toInt() ?? 0
+      for (final r in returned) (r['product_id'] as num).toInt(): (r['qty'] as num?)?.toDouble() ?? 0
     };
     final result = <ReturnableLine>[];
     for (final item in items) {
@@ -109,10 +118,12 @@ class ReturnRepository {
       result.add(ReturnableLine(
         productId: productId,
         productName: (item['product_name'] ?? '').toString(),
-        soldStrips: (item['qty_strips'] as num?)?.toInt() ?? 0,
+        soldStrips: (item['qty_strips'] as num?)?.toDouble() ?? 0,
         returnedStrips: returnedMap[productId] ?? 0,
         pricePerStrip: (item['price'] as num?)?.toDouble() ?? 0,
         batchId: (item['batch_id'] as num?)?.toInt(),
+        unit: (item['unit'] ?? '').toString(),
+        unitFactor: (item['unit_factor'] as num?)?.toDouble() ?? 1,
       ));
     }
     return result;
@@ -204,11 +215,31 @@ class ReturnRepository {
     final detail = await client.raw('GET', '/api/sales/${invoice.serverId}');
     final sale = (detail['sale'] as Map?)?.cast<String, dynamic>();
     final remoteItems = (sale?['items'] as List?) ?? const [];
+
+    // السيرفر بيرجّع product_id بمعرّف السيرفر، وسطورنا المحلية بمعرّف محلي —
+    // فبنحوّل بينهم عن طريق جدول الأصناف.
+    final db = _injected ?? await _db;
+    final localProducts = db == null ? const <Map<String, Object?>>[] : await db.query('products');
+    final localToServer = <int, int>{};
+    final serverToLocal = <int, int>{};
+    for (final row in localProducts) {
+      final localId = (row['id'] as num?)?.toInt();
+      final serverId = (row['server_id'] as num?)?.toInt();
+      if (localId == null || serverId == null) continue;
+      localToServer[localId] = serverId;
+      serverToLocal[serverId] = localId;
+    }
     for (final raw in remoteItems) {
       if (raw is! Map) continue;
       final itemId = (raw['id'] as num?)?.toInt();
       final productId = (raw['product_id'] as num?)?.toInt();
-      if (itemId != null && productId != null) result[productId] = itemId;
+      if (itemId == null || productId == null) continue;
+      final localId = serverToLocal[productId];
+      if (localId != null) {
+        result[localId] = itemId;
+      } else {
+        result[productId] = itemId;
+      }
     }
     // خزّنهم محليًا عشان المرات الجاية.
     for (final entry in result.entries) {

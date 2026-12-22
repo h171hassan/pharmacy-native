@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/api_client.dart';
+import 'dart:io';
+
 import '../data/auto_sync.dart';
+import '../data/backup_service.dart';
+import 'app_prefs.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
@@ -19,7 +24,9 @@ enum _Stage { boot, bootError, activation, login, home }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
-  const RootGate({super.key});
+  const RootGate({super.key, required this.prefs});
+
+  final AppPrefs prefs;
 
   @override
   State<RootGate> createState() => _RootGateState();
@@ -37,6 +44,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   String? _bootError;
   String? _offlineNote;
   bool _ready = false;
+  String _versionLabel = '—';
 
   @override
   void initState() {
@@ -62,6 +70,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 
   Future<void> _start() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      _versionLabel = '${info.version} (${info.buildNumber})';
+    } catch (_) {
+      _versionLabel = '—';
+    }
     _settings = await AppSettings.load();
     _rebuildApi();
     _ready = true;
@@ -231,6 +245,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       // الشاشات بتفتح فاضية. لو النت قطع بنكمل باللي محفوظ محليًا.
       await _pullCatalog();
       AutoSync.instance.start(_api);
+      _autoBackup();
       if (mounted) setState(() {});
       if (!mounted) return;
       setState(() {
@@ -249,6 +264,20 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         return;
       }
       rethrow;
+    }
+  }
+
+  /// نسخة احتياطية تلقائية يومية (مرة واحدة في اليوم، بتحتفظ بآخر ٧).
+  Future<void> _autoBackup() async {
+    try {
+      final dbPath = await LocalDb.databasePathForPlatform();
+      final service = BackupService(
+        databasePath: dbPath,
+        backupDir: '${File(dbPath).parent.path}${Platform.pathSeparator}backups',
+      );
+      await service.autoDailyIfNeeded();
+    } catch (_) {
+      // النسخة التلقائية مش حرجة — لو فشلت المستخدم يقدر يعملها يدويًا.
     }
   }
 
@@ -318,6 +347,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           onSync: _sync,
           api: _api,
           pullNote: _lastPull?.error == null ? null : 'مش قادر أسحب بيانات النظام: ${_lastPull!.error}',
+          prefs: widget.prefs,
+          versionLabel: _versionLabel,
         );
     }
   }
