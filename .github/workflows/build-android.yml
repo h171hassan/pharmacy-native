@@ -14,6 +14,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Compute version
+        id: ver
+        run: |
+          set -e
+          BASE=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | cut -d+ -f1 | tr -d '\r')
+          [ -z "$BASE" ] && BASE="0.1.0"
+          NAME="${BASE}.${{ github.run_number }}"
+          CODE=$(( 1000 + ${{ github.run_number }} ))
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Building versionName=$NAME versionCode=$CODE"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -52,16 +64,17 @@ jobs:
         run: flutter test || true
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
 
       - name: Build split APKs (per ABI)
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
 
       - name: Build release AAB
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
 
       - name: Show outputs
         run: |
+          echo "versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }}"
           ls -lh build/app/outputs/flutter-apk/ || true
           ls -lh build/app/outputs/bundle/release/ || true
 
