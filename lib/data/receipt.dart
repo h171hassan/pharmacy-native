@@ -1,9 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'dart:typed_data';
-
 import 'windows_print.dart';
 
 /// سطر في الفاتورة المطبوعة.

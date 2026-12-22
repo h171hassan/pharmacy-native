@@ -83,7 +83,7 @@ class TransferItem {
 
 /// مستودع المخزون والتحويلات — أوفلاين-فرست: كل خطوة محلية + سطر في الطابور.
 class InventoryRepository {
-  InventoryRepository({Database? db, ApiClient? api}) : _injected = db, api = api;
+  InventoryRepository({Database? db, this.api}) : _injected = db;
 
   final Database? _injected;
   final ApiClient? api;

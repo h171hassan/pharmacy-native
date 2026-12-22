@@ -14,6 +14,11 @@ analyzer:
     - build/**
     - android/**
     - windows/**
+  errors:
+    # إشعارات إهمال جاية من الـSDK نفسه (Flutter 3.50 بيعتبر package:flutter/material.dart
+    # deprecated لصالح material_ui). الترحيل مش في نطاق التسليم، وبنتابع مع تحديثات Flutter.
+    deprecated_member_use: ignore
+    deprecated_member_use_from_same_package: ignore
 
 linter:
   # The lint rules applied to this project can be customized in the

@@ -6,7 +6,6 @@ import '../data/models.dart';
 import '../data/product_repository.dart';
 import '../data/storage.dart';
 import '../data/print_service.dart';
-import '../data/receipt.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
 import '../data/api_client.dart';

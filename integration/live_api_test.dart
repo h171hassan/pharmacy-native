@@ -29,7 +29,6 @@ void main() {
   late ApiClient api;
   final suffix = Random().nextInt(999999).toString();
   int? saleId;
-  int? productId;
 
   setUpAll(() {
     api = ApiClient(baseUrl: _base, tenantSlug: _tenant, deviceId: _device);
@@ -69,7 +68,7 @@ void main() {
       'active': 1,
     });
     expect(created['ok'], isTrue);
-    productId = (created['id'] as num?)?.toInt();
+    expect((created['id'] as num?)?.toInt(), greaterThan(0));
 
     final list = await api.raw('GET', '/api/products');
     final rows = (list['rows'] ?? list['products'] ?? const []) as List;

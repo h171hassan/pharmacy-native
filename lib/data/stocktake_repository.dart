@@ -55,22 +55,22 @@ class StocktakeLine {
 /// الجرد: بيبدأ جلسة على السيرفر، بيجيب بنودها، بيحفظ العد محليًا (عشان لو
 /// النت قطع مايضيعش)، وبعدين بيعتمد الجرد ويسوّي المخزون.
 class StocktakeRepository {
-  StocktakeRepository({Database? db, ApiClient? api}) : _db = db, _api = api;
+  StocktakeRepository({this.db, this.api});
 
-  Database? _db;
-  ApiClient? _api;
+  Database? db;
+  ApiClient? api;
 
   Future<Database> _database() async {
-    final db = _db ?? await LocalDb.instance();
-    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
-    _db = db;
-    return db;
+    final existing = db ?? await LocalDb.instance();
+    if (existing == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    db = existing;
+    return existing;
   }
 
   Future<ApiClient> _client() async {
-    final api = _api ?? await ApiClient.fromSettings();
-    _api = api;
-    return api;
+    final client = api ?? await ApiClient.fromSettings();
+    api = client;
+    return client;
   }
 
   /// بيبدأ جلسة جرد جديدة على السيرفر وبيرجّع رقمها.

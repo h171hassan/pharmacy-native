@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
-import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
 import '../../data/stock_math.dart';
 import '../../widgets/common.dart';

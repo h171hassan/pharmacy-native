@@ -9,22 +9,22 @@ import 'report_models.dart';
 /// تقارير المبيعات والأرباح. الحساب على السيرفر، والتطبيق بيحتفظ بآخر نسخة
 /// عشان لو النت قطع يشوف آخر تقرير مع وقت تحديثه.
 class ReportRepository {
-  ReportRepository({Database? db, ApiClient? api}) : _db = db, _api = api;
+  ReportRepository({this.db, this.api});
 
-  Database? _db;
-  ApiClient? _api;
+  Database? db;
+  ApiClient? api;
 
   Future<Database> _database() async {
-    final db = _db ?? await LocalDb.instance();
-    if (db == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
-    _db = db;
-    return db;
+    final existing = db ?? await LocalDb.instance();
+    if (existing == null) throw StateError('قاعدة البيانات المحلية مش متاحة');
+    db = existing;
+    return existing;
   }
 
   Future<ApiClient> _client() async {
-    final api = _api ?? await ApiClient.fromSettings();
-    _api = api;
-    return api;
+    final client = api ?? await ApiClient.fromSettings();
+    api = client;
+    return client;
   }
 
   /// بيجيب تقرير من السيرفر ويحفظ نسخة محلية. لو النت قطع بيرمي الخطأ،

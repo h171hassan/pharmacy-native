@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'escpos_raster.dart';
 import 'receipt.dart';
 import 'storage.dart';
 import 'windows_print.dart';
@@ -21,9 +22,7 @@ class PrintService {
     switch (settings.printerKind) {
       case 'windows':
         if (settings.printerName.isNotEmpty) {
-          return EscPosReceiptPrinter(
-            transport: WindowsEscPosTransport(printerName: settings.printerName),
-          );
+          return _escpos(WindowsEscPosTransport(printerName: settings.printerName));
         }
       case 'system':
         if (onWindows && settings.printerName.isNotEmpty) {
@@ -32,24 +31,29 @@ class PrintService {
 
       case 'network':
         if (settings.printerHost.isNotEmpty) {
-          return EscPosReceiptPrinter(
-            transport: TcpEscPosTransport(host: settings.printerHost, port: settings.printerPort),
-          );
+          return _escpos(TcpEscPosTransport(host: settings.printerHost, port: settings.printerPort));
         }
       case 'bluetooth':
         if (settings.printerAddress.isNotEmpty) {
-          return EscPosReceiptPrinter(
-            transport: BluetoothEscPosTransport(address: settings.printerAddress),
-          );
+          return _escpos(BluetoothEscPosTransport(address: settings.printerAddress));
         }
       case 'usb':
         if (settings.printerUsbId != 0) {
-          return EscPosReceiptPrinter(transport: UsbEscPosTransport(deviceId: settings.printerUsbId));
+          return _escpos(UsbEscPosTransport(deviceId: settings.printerUsbId));
         }
     }
     return SystemPrintReceiptPrinter(handler: (text) async {
       if (onSystemText != null) await onSystemText!(text);
     });
+  }
+
+  /// بتبني طابعة ESC/POS، وبتستخدم طباعة الصورة لو الإعداد مفعّل
+  /// (حل مشكلة الحروف العربية على الطابعات اللي مش بتدعمها).
+  ReceiptPrinter _escpos(EscPosTransport transport) {
+    if (settings.printerRaster) {
+      return RasterEscPosReceiptPrinter(transport: transport);
+    }
+    return EscPosReceiptPrinter(transport: transport);
   }
 
   /// إيصال تجربة للطباعة.

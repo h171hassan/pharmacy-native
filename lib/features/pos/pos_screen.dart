@@ -142,7 +142,7 @@ class _PosScreenState extends State<PosScreen> {
                 for (final item in items)
                   _receiptLine(
                     '${item['product_name']} × ${item['qty_strips']}',
-                    '${(item['total'] as num).toStringAsFixed(2)}',
+                    (item['total'] as num).toStringAsFixed(2),
                   ),
                 const Divider(),
                 const Text('اتحفظت على الجهاز وهتتزامن لما النت يرجع.',
@@ -421,7 +421,7 @@ class _PosScreenState extends State<PosScreen> {
                             ),
                             SizedBox(
                               width: 66,
-                              child: Text('${line.total.toStringAsFixed(2)}',
+                              child: Text(line.total.toStringAsFixed(2),
                                   textAlign: TextAlign.end,
                                   style: const TextStyle(fontWeight: FontWeight.w700)),
                             ),

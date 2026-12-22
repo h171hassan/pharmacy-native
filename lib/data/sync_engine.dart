@@ -286,14 +286,9 @@ class SyncEngine {
         await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'supplier':
         await db.update('suppliers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
-      case 'shift_open':
-        await db.update('shifts', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
-      case 'expense':
-        await db.update('expenses', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
-      case 'customer':
-        await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
-      case 'supplier':
-        await db.update('suppliers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'shift_close':
+        // الإغلاق مش بيعمل صف جديد — بيحدّث الوردية المفتوحة، فمفيش server_id جديد.
+        break;
       case 'transfer':
         final code = (response['code'] ?? '').toString();
         await db.update('transfers', {

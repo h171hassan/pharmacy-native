@@ -23,6 +23,7 @@ class AppSettings {
     this.printerAddress = '',
     this.printerUsbId = 0,
     this.printerName = '',
+    this.printerRaster = false,
   });
 
   String installId;
@@ -43,6 +44,9 @@ class AppSettings {
   /// اسم طابعة ويندوز المثبتة (للطباعة الخام عبر spooler).
   String printerName;
 
+  /// طباعة الإيصال كصورة بدل نص (لو الطابعة مش بتوصّل الحروف العربية).
+  bool printerRaster;
+
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
   static const _kTenant = 'pharm_tenant_slug';
@@ -56,6 +60,7 @@ class AppSettings {
   static const _kPrinterAddress = 'pharm_printer_address';
   static const _kPrinterUsb = 'pharm_printer_usb';
   static const _kPrinterName = 'pharm_printer_name';
+  static const _kPrinterRaster = 'pharm_printer_raster';
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
@@ -88,6 +93,7 @@ class AppSettings {
       printerAddress: p.getString(_kPrinterAddress) ?? '',
       printerUsbId: p.getInt(_kPrinterUsb) ?? 0,
       printerName: p.getString(_kPrinterName) ?? '',
+      printerRaster: p.getBool(_kPrinterRaster) ?? false,
     );
   }
 
@@ -114,6 +120,7 @@ class AppSettings {
     String? address,
     int? usbId,
     String? name,
+    bool? raster,
   }) async {
     printerKind = kind;
     if (host != null) printerHost = host.trim();
@@ -121,6 +128,7 @@ class AppSettings {
     if (address != null) printerAddress = address.trim();
     if (usbId != null) printerUsbId = usbId;
     if (name != null) printerName = name.trim();
+    if (raster != null) printerRaster = raster;
     final p = await SharedPreferences.getInstance();
     await p.setString(_kPrinterKind, printerKind);
     await p.setString(_kPrinterHost, printerHost);
@@ -128,6 +136,7 @@ class AppSettings {
     await p.setString(_kPrinterAddress, printerAddress);
     await p.setInt(_kPrinterUsb, printerUsbId);
     await p.setString(_kPrinterName, printerName);
+    await p.setBool(_kPrinterRaster, printerRaster);
   }
 
   Future<void> saveLicense(LicenseStatus status) async {

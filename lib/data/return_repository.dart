@@ -49,12 +49,12 @@ class ReturnResult {
 
 /// مستودع المرتجعات — بترجّع الكميات للتشغيلات الأصلية.
 class ReturnRepository {
-  ReturnRepository({Database? db, ApiClient? api}) : _injected = db, _api = api;
+  ReturnRepository({Database? db, this.api}) : _injected = db;
 
   final Database? _injected;
 
   /// لو موجود، بيستخدمه لجلب sale_item_id الرسمية من السيرفر قبل المرتجع.
-  final ApiClient? _api;
+  final ApiClient? api;
 
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
@@ -197,9 +197,10 @@ class ReturnRepository {
       final productId = (item['product_id'] as num).toInt();
       if (serverItemId != null) result[productId] = serverItemId;
     }
-    if (result.isNotEmpty || _api == null || invoice.serverId == null) return result;
+    final client = api;
+    if (result.isNotEmpty || client == null || invoice.serverId == null) return result;
 
-    final detail = await _api.raw('GET', '/api/sales/${invoice.serverId}');
+    final detail = await client.raw('GET', '/api/sales/${invoice.serverId}');
     final sale = (detail['sale'] as Map?)?.cast<String, dynamic>();
     final remoteItems = (sale?['items'] as List?) ?? const [];
     for (final raw in remoteItems) {

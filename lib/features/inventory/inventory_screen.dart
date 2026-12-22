@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../data/inventory_math.dart';
 import '../../data/inventory_repository.dart';
-import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
 
@@ -461,6 +460,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
       ),
     );
     if (confirmed != true) return;
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('طلب الشراء محتاج اختيار مورد — بيتعمل من المرحلة ٦ (الموردين)')),
     );

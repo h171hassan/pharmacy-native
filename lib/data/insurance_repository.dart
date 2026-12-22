@@ -8,7 +8,7 @@ import 'local_db.dart';
 
 /// مستودع التأمين والمزمنة والمراقبة — سحب من السيرفر + أوامر أوفلاين-فرست.
 class InsuranceRepository {
-  InsuranceRepository({Database? db, ApiClient? api}) : _injected = db, api = api;
+  InsuranceRepository({Database? db, this.api}) : _injected = db;
 
   final Database? _injected;
   final ApiClient? api;

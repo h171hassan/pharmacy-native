@@ -32,6 +32,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
   List<Map<String, String>> _usb = const [];
   List<String> _winPrinters = const [];
   late String _printerName = widget.settings.printerName;
+  late bool _raster = widget.settings.printerRaster;
   String? _error;
   bool _busy = false;
 
@@ -85,6 +86,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
       address: _address,
       usbId: _usbId,
       name: _printerName,
+      raster: _raster,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتحفظت إعدادات الطباعة')));
@@ -263,6 +265,24 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                 ],
               ),
             ),
+          const SizedBox(height: 12),
+          PharmCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _raster,
+                  onChanged: (v) => setState(() => _raster = v),
+                  title: const Text('طباعة الإيصال كصورة', style: TextStyle(fontSize: 13.5)),
+                  subtitle: const Text(
+                    'فعّلها لو الحروف العربية طلعت رموز على الطابعة الحرارية — الإيصال بيتطبع كصورة، أبطأ شوية بس مضمون.',
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.muted, height: 1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (_error != null) ErrorBanner(_error!),
           const SizedBox(height: 14),
           PrimaryButton(label: 'حفظ الإعدادات', icon: Icons.save_outlined, busy: _busy, onPressed: _save),

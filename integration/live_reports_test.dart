@@ -2,7 +2,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/local_db.dart';
-import 'package:pharmacy_native/data/report_models.dart';
 import 'package:pharmacy_native/data/report_repository.dart';
 import 'package:pharmacy_native/data/stocktake_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
