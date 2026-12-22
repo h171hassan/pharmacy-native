@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '1.2.0'
+  VERSION_NAME_OVERRIDE: '1.4.0'
 
 on:
   workflow_dispatch:
@@ -36,13 +36,14 @@ jobs:
           set -e
           f=android/gradle.properties
           touch "$f"
-          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy)=/d' "$f"
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy|android\.builtInKotlin)=/d' "$f"
           {
             printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError'
             printf '%s\n' 'org.gradle.parallel=true'
             printf '%s\n' 'org.gradle.workers.max=4'
             printf '%s\n' 'org.gradle.daemon=true'
             printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
+            printf '%s\n' 'android.builtInKotlin=true'
           } >> "$f"
           cat "$f"
 
