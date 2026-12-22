@@ -4,6 +4,7 @@ import '../data/api_client.dart';
 import '../data/local_db.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
+import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
@@ -179,6 +180,12 @@ class _RootGateState extends State<RootGate> {
     }
   }
 
+  /// مزامنة طابور العمليات وترجيع ملخص للمستخدم.
+  Future<String> _sync() async {
+    final report = await SyncEngine(api: _api).push();
+    return report.summary;
+  }
+
   Future<void> _logout() async {
     await _api.logout();
     await _settings.clearSession();
@@ -219,6 +226,7 @@ class _RootGateState extends State<RootGate> {
           settings: _settings,
           bootstrapKeys: _bootstrapKeys,
           onLogout: _logout,
+          onSync: _sync,
         );
     }
   }

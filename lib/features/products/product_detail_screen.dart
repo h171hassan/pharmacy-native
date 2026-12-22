@@ -1,0 +1,369 @@
+import 'package:flutter/material.dart';
+
+import '../../app/theme.dart';
+import '../../data/product_models.dart';
+import '../../data/product_repository.dart';
+import '../../data/stock_math.dart';
+import '../../widgets/common.dart';
+import 'product_forms.dart';
+
+/// تفاصيل صنف: بياناته، رصيده، تشغيلاته بترتيب FEFO، وبدائله.
+class ProductDetailScreen extends StatefulWidget {
+  const ProductDetailScreen({super.key, required this.repository, required this.productId});
+
+  final ProductRepository repository;
+  final int productId;
+
+  @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  Product? _product;
+  List<Batch> _batches = const [];
+  List<ProductRow> _substitutes = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final product = await widget.repository.byId(widget.productId);
+    if (product == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final batches = await widget.repository.batchesFor(widget.productId);
+    final subs = await widget.repository.substitutesFor(product);
+    if (!mounted) return;
+    setState(() {
+      _product = product;
+      _batches = batches;
+      _substitutes = subs;
+      _loading = false;
+    });
+  }
+
+  List<BatchLike> get _likes => _batches.map((b) => b.toLike()).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final product = _product;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(product?.name ?? 'الصنف'),
+        actions: [
+          if (product != null)
+            IconButton(
+              tooltip: 'تعديل الصنف',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                final saved = await showProductForm(context, repository: widget.repository, initial: product);
+                if (saved) _load();
+              },
+            ),
+        ],
+      ),
+      floatingActionButton: product == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () async {
+                final saved = await showBatchForm(context, repository: widget.repository, productId: product.id!);
+                if (saved) _load();
+              },
+              backgroundColor: PharmColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('تشغيلة جديدة'),
+            ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+          : product == null
+              ? const Center(child: Text('الصنف مش موجود'))
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+                  children: [
+                    _summaryCard(product),
+                    const SizedBox(height: 14),
+                    _statsRow(),
+                    const SizedBox(height: 18),
+                    const Text('التشغيلات (الأقرب انتهاءً أولًا)',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    if (_batches.isEmpty)
+                      _hint('مفيش تشغيلات للصنف ده. أضف تشغيلة عشان يظهر في الكاشير.')
+                    else
+                      ..._fefoList(),
+                    const SizedBox(height: 18),
+                    const Text('البدائل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    if (_substitutes.isEmpty)
+                      _hint(product.activeIngredient.trim().isEmpty
+                          ? 'مفيش مادة فعالة مسجلة للصنف، فمفيش بدائل مقترحة.'
+                          : 'مفيش بدائل بنفس المادة الفعالة.')
+                    else
+                      ..._substitutes.map(_substituteTile),
+                  ],
+                ),
+    );
+  }
+
+  Widget _summaryCard(Product p) {
+    return PharmCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: PharmColors.mint, borderRadius: BorderRadius.circular(13)),
+                child: const Icon(Icons.medication_liquid_outlined, color: PharmColors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    if (p.activeIngredient.isNotEmpty)
+                      Text(p.activeIngredient,
+                          style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(),
+          _row('الباركود', p.barcode.isEmpty ? '—' : p.barcode, mono: true),
+          _row('الشركة', p.company.isEmpty ? '—' : p.company),
+          _row('سعر العلبة', '${p.priceBox.toStringAsFixed(2)} ج.م'),
+          _row('سعر الشريط', '${p.priceStrip.toStringAsFixed(2)} ج.م'),
+          _row('شريط في العلبة', '${p.unitsPerBox}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _statsRow() {
+    final sellable = StockMath.sellableStrips(_likes);
+    final total = StockMath.totalStrips(_likes);
+    final expired = total - sellable;
+    final avgCost = StockMath.averageCost(_likes);
+    return Row(
+      children: [
+        _stat('صالح للصرف', '$sellable', PharmColors.primary),
+        const SizedBox(width: 10),
+        _stat('منتهي', '$expired', expired > 0 ? PharmColors.danger : PharmColors.muted),
+        const SizedBox(width: 10),
+        _stat('متوسط التكلفة', avgCost.toStringAsFixed(2), PharmColors.muted),
+      ],
+    );
+  }
+
+  Widget _stat(String label, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: PharmColors.line),
+        ),
+        child: Column(
+          children: [
+            Text(value,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color)),
+            const SizedBox(height: 2),
+            Text(label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: PharmColors.muted, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _fefoList() {
+    final ordered = StockMath.fefoOrder(_likes);
+    final expired = _batches.where((b) => StockMath.isExpired(b.toLike())).toList();
+    final widgets = <Widget>[];
+    var index = 0;
+    for (final like in ordered) {
+      index++;
+      final batch = _batches.firstWhere((b) => b.id == like.id);
+      widgets.add(_batchTile(batch, index, expired: false));
+      widgets.add(const SizedBox(height: 8));
+    }
+    for (final batch in expired) {
+      widgets.add(_batchTile(batch, null, expired: true));
+      widgets.add(const SizedBox(height: 8));
+    }
+    return widgets;
+  }
+
+  Widget _batchTile(Batch b, int? order, {required bool expired}) {
+    final near = StockMath.isNearExpiry(b.toLike());
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: expired ? PharmColors.danger.withValues(alpha: 0.4) : PharmColors.line),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: expired
+                  ? PharmColors.danger.withValues(alpha: 0.1)
+                  : (near ? PharmColors.warn.withValues(alpha: 0.12) : PharmColors.mintSoft),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(
+              order?.toString() ?? '✕',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+                color: expired ? PharmColors.danger : (near ? PharmColors.warn : PharmColors.primary),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(b.batchNo.isEmpty ? 'بدون رقم' : b.batchNo,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                Text(
+                  '${b.expiryDate.isEmpty ? 'بدون صلاحية' : b.expiryDate} · ${b.qtyStrips} شريط · ${b.costStrip.toStringAsFixed(2)} ج.م',
+                  style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          if (expired)
+            const InfoPill(text: 'منتهي', color: PharmColors.danger)
+          else if (near)
+            const InfoPill(text: 'قرب ينتهي', color: PharmColors.warn),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded, color: PharmColors.muted, size: 20),
+            onSelected: (value) async {
+              if (value == 'edit') {
+                final saved = await showBatchForm(context,
+                    repository: widget.repository, productId: widget.productId, initial: b);
+                if (saved) _load();
+              } else if (value == 'delete') {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('حذف التشغيلة'),
+                    content: Text('حذف التشغيلة ${b.batchNo} من الجهاز؟ العملية هتتم مزامنتها مع السيرفر.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+                    ],
+                  ),
+                );
+                if (ok == true && b.id != null) {
+                  await widget.repository.deleteBatch(b.id!);
+                  _load();
+                }
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('تعديل')),
+              PopupMenuItem(value: 'delete', child: Text('حذف')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _substituteTile(ProductRow row) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ProductDetailScreen(
+              repository: widget.repository,
+              productId: row.product.id!,
+            ),
+          ));
+          _load();
+        },
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: PharmColors.line),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.swap_horiz_rounded, color: PharmColors.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(row.product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+              ),
+              InfoPill(
+                text: row.sellable > 0 ? '${row.sellable} شريط' : 'غير متوفر',
+                color: row.sellable > 0 ? PharmColors.primary : PharmColors.danger,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, String value, {bool mono = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(label, style: const TextStyle(color: PharmColors.muted, fontSize: 12.5)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              textDirection: mono ? TextDirection.ltr : null,
+              style: TextStyle(
+                fontSize: mono ? 12 : 13,
+                fontWeight: FontWeight.w600,
+                fontFamily: mono ? 'monospace' : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hint(String text) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: PharmColors.mintSoft,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(text, style: const TextStyle(color: PharmColors.muted, fontSize: 12.5, height: 1.6)),
+      );
+}

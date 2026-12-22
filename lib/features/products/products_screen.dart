@@ -1,0 +1,266 @@
+import 'package:flutter/material.dart';
+
+import '../../app/theme.dart';
+import '../../data/product_models.dart';
+import '../../data/product_repository.dart';
+import '../../data/stock_math.dart';
+import '../../widgets/common.dart';
+import 'product_detail_screen.dart';
+import 'product_forms.dart';
+
+/// قائمة الأصناف — بحث وفلتر، وقراءة كلها من القاعدة المحلية.
+class ProductsScreen extends StatefulWidget {
+  const ProductsScreen({super.key, required this.repository, this.onOpenProduct});
+
+  final ProductRepository repository;
+  final void Function(ProductRow row)? onOpenProduct;
+
+  @override
+  State<ProductsScreen> createState() => _ProductsScreenState();
+}
+
+class _ProductsScreenState extends State<ProductsScreen> {
+  final _search = TextEditingController();
+  ProductFilter _filter = ProductFilter.all;
+  List<ProductRow> _rows = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final rows = await widget.repository.list(query: _search.text, filter: _filter);
+    if (!mounted) return;
+    setState(() {
+      _rows = rows;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openAdd() async {
+    final saved = await showProductForm(context, repository: widget.repository);
+    if (saved) _load();
+  }
+
+  Future<void> _openDetail(ProductRow row) async {
+    if (widget.onOpenProduct != null) {
+      widget.onOpenProduct!(row);
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ProductDetailScreen(repository: widget.repository, productId: row.product.id!),
+    ));
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الأصناف والتشغيلات'),
+        actions: [
+          IconButton(tooltip: 'تحديث', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openAdd,
+        backgroundColor: PharmColors.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('صنف جديد'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => _load(),
+              decoration: InputDecoration(
+                hintText: 'ابحث بالاسم أو الباركود أو المادة الفعالة',
+                prefixIcon: const Icon(Icons.search_rounded, color: PharmColors.muted),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, color: PharmColors.muted),
+                        onPressed: () {
+                          _search.clear();
+                          _load();
+                        },
+                      ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 46,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                _chip('الكل', ProductFilter.all),
+                _chip('متوفر', ProductFilter.available),
+                _chip('قارب على النفاد', ProductFilter.low),
+                _chip('ناقص', ProductFilter.out),
+                _chip('قرب انتهاء', ProductFilter.nearExpiry),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+                : _rows.isEmpty
+                    ? _empty()
+                    : RefreshIndicator(
+                        onRefresh: _load,
+                        color: PharmColors.primary,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
+                          itemCount: _rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (_, i) => _tile(_rows[i]),
+                        ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, ProductFilter f) {
+    final active = _filter == f;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: active,
+        onSelected: (_) {
+          setState(() => _filter = f);
+          _load();
+        },
+        labelStyle: TextStyle(
+          color: active ? Colors.white : PharmColors.muted,
+          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          fontSize: 12.5,
+        ),
+        selectedColor: PharmColors.primary,
+        backgroundColor: Colors.white,
+        showCheckmark: false,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(30),
+          side: BorderSide(color: active ? PharmColors.primary : PharmColors.line),
+        ),
+      ),
+    );
+  }
+
+  Widget _empty() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.medication_outlined, size: 52, color: PharmColors.line),
+            const SizedBox(height: 12),
+            Text(
+              _search.text.isEmpty ? 'مفيش أصناف لسه. ابدأ بإضافة صنف.' : 'مفيش نتايج للبحث ده.',
+              style: const TextStyle(color: PharmColors.muted, fontSize: 14),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(ProductRow row) {
+    final p = row.product;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _openDetail(row),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: PharmColors.line),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: PharmColors.mintSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.medication_liquid_outlined, color: PharmColors.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      if (p.activeIngredient.isNotEmpty) p.activeIngredient,
+                      if (p.barcode.isNotEmpty) p.barcode,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: PharmColors.muted, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      _stockPill(row.state, row.sellable),
+                      const SizedBox(width: 8),
+                      Text('شريط ${p.priceStrip.toStringAsFixed(2)}',
+                          style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left_rounded, color: PharmColors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stockPill(StockState state, int sellable) {
+    late String label;
+    late Color color;
+    switch (state) {
+      case StockState.available:
+        label = 'متوفر $sellable';
+        color = PharmColors.primary;
+      case StockState.low:
+        label = 'قارب $sellable';
+        color = PharmColors.warn;
+      case StockState.out:
+        label = 'ناقص';
+        color = PharmColors.danger;
+      case StockState.expiredOnly:
+        label = 'منتهي الصلاحية';
+        color = PharmColors.danger;
+    }
+    return InfoPill(text: label, color: color);
+  }
+}

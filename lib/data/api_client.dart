@@ -74,10 +74,16 @@ class ApiClient {
     http.Response res;
     try {
       final uri = _uri(path, query);
-      if (method == 'GET') {
-        res = await _http.get(uri, headers: headers).timeout(_timeout);
-      } else {
-        res = await _http.post(uri, headers: headers, body: jsonEncode(body ?? const {})).timeout(_timeout);
+      final payload = body == null ? null : jsonEncode(body);
+      switch (method) {
+        case 'GET':
+          res = await _http.get(uri, headers: headers).timeout(_timeout);
+        case 'PUT':
+          res = await _http.put(uri, headers: headers, body: payload).timeout(_timeout);
+        case 'DELETE':
+          res = await _http.delete(uri, headers: headers, body: payload).timeout(_timeout);
+        default:
+          res = await _http.post(uri, headers: headers, body: payload ?? '{}').timeout(_timeout);
       }
     } catch (_) {
       throw ApiException('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.', code: 'network');
@@ -145,6 +151,10 @@ class ApiClient {
 
   /// GET /api/bootstrap — بيانات الجلسة الكاملة بعد الدخول.
   Future<Map<String, dynamic>> bootstrap() => _send('GET', '/api/bootstrap');
+
+  /// طلب خام لأي مسار — بتستخدمه طبقة المزامنة (POST/PUT/DELETE).
+  Future<Map<String, dynamic>> raw(String method, String path, {Map<String, dynamic>? body}) =>
+      _send(method, path, body: body);
 
   /// POST /api/logout
   Future<void> logout() async {

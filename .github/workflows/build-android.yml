@@ -1,5 +1,9 @@
 name: Build Android (APK + AAB)
 
+env:
+  # Managed by the build agent per delivery. Empty = use pubspec version.
+  VERSION_NAME_OVERRIDE: '0.2.0'
+
 on:
   workflow_dispatch:
   push:
@@ -20,7 +24,8 @@ jobs:
           set -e
           BASE=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | cut -d+ -f1 | tr -d '\r')
           [ -z "$BASE" ] && BASE="0.1.0"
-          NAME="${BASE}.${{ github.run_number }}"
+          if [ -n "${VERSION_NAME_OVERRIDE:-}" ]; then BASE="$VERSION_NAME_OVERRIDE"; fi
+          NAME="${BASE}"
           CODE=$(( 1000 + ${{ github.run_number }} ))
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"

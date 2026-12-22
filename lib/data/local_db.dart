@@ -1,4 +1,4 @@
-import 'package:sqflite/sqflite.dart';
+import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'models.dart';
 
@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -40,6 +40,7 @@ class LocalDb {
               saved_at TEXT
             )
           ''');
+          await _createProductTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,6 +51,9 @@ class LocalDb {
             )
           ''');
         },
+        onUpgrade: (db, from, to) async {
+          if (from < 2) await _createProductTables(db);
+        },
       );
       return _db;
     } catch (_) {
@@ -57,6 +61,67 @@ class LocalDb {
       _db = null;
       return null;
     }
+  }
+
+  /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
+  static Future<void> _createProductTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        name TEXT NOT NULL,
+        barcode TEXT,
+        active_ingredient TEXT,
+        category TEXT,
+        company TEXT,
+        price_box REAL DEFAULT 0,
+        price_strip REAL DEFAULT 0,
+        units_per_box INTEGER DEFAULT 1,
+        min_strips INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_products_name ON products(name)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        product_id INTEGER NOT NULL,
+        batch_no TEXT,
+        expiry_date TEXT,
+        qty_strips INTEGER DEFAULT 0,
+        cost_strip REAL DEFAULT 0,
+        bonus_qty INTEGER DEFAULT 0,
+        branch_id INTEGER,
+        supplier_id INTEGER,
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_batches_product ON batches(product_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_batches_expiry ON batches(expiry_date)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS substitutes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL,
+        substitute_id INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS outbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entity TEXT NOT NULL,
+        op TEXT NOT NULL,
+        local_id INTEGER,
+        payload TEXT,
+        status TEXT DEFAULT 'pending',
+        attempts INTEGER DEFAULT 0,
+        last_error TEXT,
+        created_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox(status)');
   }
 
   static Future<void> saveLicense(

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 import '../data/models.dart';
+import '../data/product_repository.dart';
 import '../data/storage.dart';
+import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
@@ -14,6 +16,7 @@ class HomeScreen extends StatelessWidget {
     required this.settings,
     required this.onLogout,
     required this.bootstrapKeys,
+    this.onSync,
   });
 
   final SessionUser user;
@@ -23,6 +26,9 @@ class HomeScreen extends StatelessWidget {
 
   /// أقسام البيانات اللي رجعت من /api/bootstrap — بتأكد إن الجلسة محمّلة بالكامل.
   final List<String> bootstrapKeys;
+
+  /// مزامنة طابور العمليات مع السيرفر (بترجع ملخص للعرض).
+  final Future<String> Function()? onSync;
 
   static const List<_Module> _modules = [
     _Module('التفعيل والدخول', Icons.verified_user_outlined, 1, done: true),
@@ -50,6 +56,17 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          if (onSync != null)
+            IconButton(
+              tooltip: 'مزامنة مع السيرفر',
+              onPressed: () async {
+                final message = await onSync!();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                }
+              },
+              icon: const Icon(Icons.sync_rounded),
+            ),
           IconButton(
             tooltip: 'تسجيل الخروج',
             onPressed: () => _confirmLogout(context),
@@ -271,9 +288,17 @@ class HomeScreen extends StatelessWidget {
   Widget _moduleTile(BuildContext context, _Module m) {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${m.title} — المرحلة ${m.phase}، قريبًا')),
-      ),
+      onTap: () {
+        if (m.phase == 2) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ProductsScreen(repository: ProductRepository()),
+          ));
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${m.title} — المرحلة ${m.phase}، قريبًا')),
+        );
+      },
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
