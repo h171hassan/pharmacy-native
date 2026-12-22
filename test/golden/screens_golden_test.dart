@@ -2,6 +2,9 @@
 // عشان نراجع التباين والقص والتداخل بالعين.
 //
 // التشغيل: flutter test test/golden/screens_golden_test.dart --update-goldens
+@Tags(['golden'])
+library;
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';

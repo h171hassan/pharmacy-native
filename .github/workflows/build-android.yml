@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '1.4.0'
+  VERSION_NAME_OVERRIDE: '1.7.0'
 
 on:
   workflow_dispatch:
@@ -146,8 +146,8 @@ jobs:
       - name: Analyze (non-blocking)
         run: flutter analyze || true
 
-      - name: Tests (non-blocking)
-        run: flutter test || true
+      - name: Tests (golden excluded; any real failure fails the build)
+        run: flutter test --exclude-tags golden
 
       - name: Build release APK
         run: flutter build apk --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}

@@ -18,8 +18,8 @@ jobs:
       - run: flutter pub get
       - name: flutter analyze (non-blocking, output kept in log)
         run: flutter analyze || true
-      - name: flutter test (non-blocking; goldens differ by renderer platform, output kept in log)
-        run: flutter test || true
+      - name: flutter test (golden excluded; any real failure fails the build)
+        run: flutter test --exclude-tags golden
       - run: flutter build windows --release
       - name: حزم الناتج كامل (exe + dll + data)
         shell: pwsh
