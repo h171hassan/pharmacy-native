@@ -512,10 +512,29 @@ class _ReturnSheetState extends State<_ReturnSheet> {
               PrimaryButton(
                 label: tr('تنفيذ المرتجع'),
                 icon: Icons.assignment_return_rounded,
-                onPressed: () => Navigator.pop(
-                  context,
-                  _ReturnInput(qtyByProduct: _qty, reason: _reason.text.trim()),
-                ),
+                onPressed: () async {
+                  // تأكيد نهائي بالمبلغ قبل ما المرتجع يتنفذ ويتزامن.
+                  final navigator = Navigator.of(context);
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(tr('تنفيذ المرتجع؟')),
+                      content: Text(trf('هيترجع بمبلغ {amount} ج.م والمخزون هيزيد بالكميات دي.',
+                          {'amount': _preview.toStringAsFixed(2)})),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+                        FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: Text(tr('تنفيذ'))),
+                      ],
+                    ),
+                  );
+                  if (ok != true) return;
+                  navigator.pop(
+                    _ReturnInput(qtyByProduct: _qty, reason: _reason.text.trim()),
+                  );
+                },
               ),
             ],
           ),

@@ -15,13 +15,22 @@ import 'product_forms.dart';
 
 /// قائمة الأصناف — بحث وفلتر، وقراءة كلها من القاعدة المحلية.
 class ProductsScreen extends StatefulWidget {
-  const ProductsScreen({super.key, required this.repository, this.onOpenProduct, this.onPull});
+  const ProductsScreen({
+    super.key,
+    required this.repository,
+    this.onOpenProduct,
+    this.onPull,
+    this.role = '',
+  });
 
   final ProductRepository repository;
   final void Function(ProductRow row)? onOpenProduct;
 
   /// سحب الأصناف من السيرفر (بيتمرر من الرئيسية اللي معاها عميل الـAPI).
   final Future<String> Function()? onPull;
+
+  /// دور المستخدم — بيحدد مين يقدر يحذف تشغيلة.
+  final String role;
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -108,7 +117,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ProductDetailScreen(repository: widget.repository, productId: row.product.id!),
+      builder: (_) => ProductDetailScreen(
+        repository: widget.repository,
+        productId: row.product.id!,
+        role: widget.role,
+      ),
     ));
     _load();
   }

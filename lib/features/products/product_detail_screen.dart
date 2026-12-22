@@ -5,16 +5,25 @@ import '../../app/qty_format.dart';
 import '../../app/theme.dart';
 import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
+import '../../data/settings_repository.dart';
 import '../../data/stock_math.dart';
 import '../../widgets/common.dart';
 import 'product_forms.dart';
 
 /// تفاصيل صنف: بياناته، رصيده، تشغيلاته بترتيب FEFO، وبدائله.
 class ProductDetailScreen extends StatefulWidget {
-  const ProductDetailScreen({super.key, required this.repository, required this.productId});
+  const ProductDetailScreen({
+    super.key,
+    required this.repository,
+    required this.productId,
+    this.role = '',
+  });
 
   final ProductRepository repository;
   final int productId;
+
+  /// دور المستخدم — حذف التشغيلة للمالك والمدير بس.
+  final String role;
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -311,6 +320,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     repository: widget.repository, productId: widget.productId, initial: b);
                 if (saved) _load();
               } else if (value == 'delete') {
+                // حذف التشغيلة بيشيل كمية من المخزون — للمالك والمدير بس.
+                if (!roleAtLeast(widget.role, 'manager')) return;
                 final ok = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
@@ -331,7 +342,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'edit', child: Text(tr('تعديل'))),
-              PopupMenuItem(value: 'delete', child: Text(tr('حذف'))),
+              if (roleAtLeast(widget.role, 'manager'))
+                PopupMenuItem(value: 'delete', child: Text(tr('حذف'))),
             ],
           ),
         ],

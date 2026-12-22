@@ -468,6 +468,7 @@ class HomeScreen extends StatelessWidget {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ProductsScreen(
               repository: ProductRepository(),
+              role: user.role,
               onPull: api == null
                   ? null
                   : () async {

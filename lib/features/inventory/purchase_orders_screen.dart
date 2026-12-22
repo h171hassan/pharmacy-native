@@ -501,6 +501,24 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
   }
 
   Future<void> _save() async {
+    if (_supplier == null || _lines.isEmpty) {
+      setState(() => _error = tr('اختار المورد وأضف صنف واحد على الأقل'));
+      return;
+    }
+    // الأمر بيتبعت للمورد — تأكيد قبل الإرسال.
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('إرسال أمر الشراء؟')),
+        content: Text(trf('الأمر هيتبعت للمورد {supplier} بـ{count} صنف.',
+            {'supplier': _supplier!.name, 'count': '${_lines.length}'})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إرسال'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() {
       _saving = true;
       _error = null;
