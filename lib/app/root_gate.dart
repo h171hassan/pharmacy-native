@@ -1,0 +1,280 @@
+import 'package:flutter/material.dart';
+
+import '../data/api_client.dart';
+import '../data/local_db.dart';
+import '../data/models.dart';
+import '../data/storage.dart';
+import '../screens/activation_screen.dart';
+import '../screens/home_screen.dart';
+import '../screens/login_screen.dart';
+import '../widgets/common.dart';
+import 'theme.dart';
+
+enum _Stage { boot, bootError, activation, login, home }
+
+/// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
+class RootGate extends StatefulWidget {
+  const RootGate({super.key});
+
+  @override
+  State<RootGate> createState() => _RootGateState();
+}
+
+class _RootGateState extends State<RootGate> {
+  late AppSettings _settings;
+  late ApiClient _api;
+  _Stage _stage = _Stage.boot;
+  LicenseStatus? _license;
+  SessionUser? _user;
+  List<String> _bootstrapKeys = const [];
+  String? _gateMessage;
+  String? _bootError;
+  String? _offlineNote;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    _settings = await AppSettings.load();
+    _rebuildApi();
+    _ready = true;
+    await _checkLicense();
+  }
+
+  void _rebuildApi() {
+    _api = ApiClient(
+      baseUrl: _settings.serverUrl,
+      deviceId: _settings.installId,
+      tenantSlug: _settings.tenantSlug,
+    )..sessionCookie = _settings.sessionCookie;
+  }
+
+  Future<void> _checkLicense() async {
+    setState(() {
+      _stage = _Stage.boot;
+      _bootError = null;
+      _offlineNote = null;
+    });
+    try {
+      final lic = await _api.licenseStatus();
+      _license = lic;
+      if (!lic.valid) {
+        setState(() {
+          _gateMessage = lic.gateReason;
+          _stage = _Stage.activation;
+        });
+        return;
+      }
+      if (_settings.sessionCookie != null && _settings.sessionCookie!.isNotEmpty) {
+        try {
+          final boot = await _api.bootstrap();
+          _user = SessionUser.fromBootstrap(boot);
+          _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
+          setState(() => _stage = _Stage.home);
+          return;
+        } on ApiException catch (e) {
+          if (e.needsDeviceActivation) {
+            _license = e.license ?? _license;
+            setState(() {
+              _gateMessage = e.message;
+              _stage = _Stage.activation;
+            });
+            return;
+          }
+          // الجلسة انتهت — ندخل من جديد.
+          await _settings.clearSession();
+        }
+      }
+      setState(() {
+        _gateMessage = null;
+        _stage = _Stage.login;
+      });
+    } on ApiException catch (e) {
+      final cached = _settings.licenseJson;
+      if (cached != null && e.isNetwork) {
+        _license = LicenseStatus.fromJson(cached);
+        setState(() {
+          _offlineNote = 'مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.';
+          _stage = _Stage.login;
+        });
+        return;
+      }
+      setState(() {
+        _bootError = e.message;
+        _stage = _Stage.bootError;
+      });
+    } catch (e) {
+      setState(() {
+        _bootError = 'حصل خطأ غير متوقع: $e';
+        _stage = _Stage.bootError;
+      });
+    }
+  }
+
+  Future<LicenseStatus> _activate({
+    required String licenseKey,
+    required String deviceName,
+    required String serverUrl,
+    required String tenantSlug,
+    required bool ownerLicense,
+  }) async {
+    // الصيدلية بتتحدد مرة واحدة بس: مسارها بيتخزن مع التفعيل وبيستخدم بعد كده.
+    await _settings.saveServer(url: serverUrl, tenant: ownerLicense ? '' : tenantSlug, device: deviceName);
+    _rebuildApi();
+    final lic = await _api.activate(licenseKey: licenseKey, deviceName: deviceName);
+    await _settings.saveLicense(lic);
+    final returnedSlug = lic.slug.isNotEmpty ? lic.slug : (ownerLicense ? '' : tenantSlug);
+    if (returnedSlug.isNotEmpty) {
+      await _settings.saveServer(tenant: returnedSlug);
+      _rebuildApi();
+    }
+    _license = lic;
+    if (mounted) {
+      Future.delayed(const Duration(milliseconds: 900), () {
+        if (!mounted) return;
+        setState(() {
+          _gateMessage = null;
+          _offlineNote = null;
+          _stage = _Stage.login;
+        });
+      });
+    }
+    return lic;
+  }
+
+  Future<void> _login({required String email, required String password, required String pin}) async {
+    if (pin.isNotEmpty) {
+      await _api.loginPin(email: email, pin: pin);
+    } else {
+      await _api.loginPassword(email: email, password: password);
+    }
+    await _settings.saveSession(_api.sessionCookie, null);
+    try {
+      final boot = await _api.bootstrap();
+      final user = SessionUser.fromBootstrap(boot);
+      _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
+      await _settings.saveSession(_api.sessionCookie, user);
+      await LocalDb.logSession(user);
+      if (!mounted) return;
+      setState(() {
+        _user = user;
+        _offlineNote = null;
+        _stage = _Stage.home;
+      });
+    } on ApiException catch (e) {
+      if (e.needsDeviceActivation) {
+        _license = e.license ?? _license;
+        if (!mounted) return;
+        setState(() {
+          _gateMessage = e.message;
+          _stage = _Stage.activation;
+        });
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _logout() async {
+    await _api.logout();
+    await _settings.clearSession();
+    if (!mounted) return;
+    setState(() {
+      _user = null;
+      _bootstrapKeys = const [];
+      _stage = _Stage.login;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: PharmColors.primary)));
+    }
+    switch (_stage) {
+      case _Stage.boot:
+        return const _BootScreen();
+      case _Stage.bootError:
+        return _BootErrorScreen(message: _bootError ?? 'مشكلة في الاتصال', onRetry: _checkLicense);
+      case _Stage.activation:
+        return ActivationScreen(
+          settings: _settings,
+          reason: _gateMessage,
+          onActivate: _activate,
+        );
+      case _Stage.login:
+        return LoginScreen(
+          license: _license,
+          offlineNote: _offlineNote,
+          onLogin: _login,
+        );
+      case _Stage.home:
+        return HomeScreen(
+          user: _user ?? const SessionUser(id: 0, name: '', email: '', role: ''),
+          license: _license,
+          settings: _settings,
+          bootstrapKeys: _bootstrapKeys,
+          onLogout: _logout,
+        );
+    }
+  }
+}
+
+class _BootScreen extends StatelessWidget {
+  const _BootScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BrandMark(size: 84),
+            SizedBox(height: 20),
+            Text('💊 جاري تحميل الصيدلية...',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: PharmColors.primaryDark)),
+            SizedBox(height: 18),
+            SizedBox(height: 26, width: 26, child: CircularProgressIndicator(strokeWidth: 2.6)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BootErrorScreen extends StatelessWidget {
+  const _BootErrorScreen({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: AuthBackground(
+        child: PharmCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 46, color: PharmColors.warn),
+              const SizedBox(height: 12),
+              const Text('تعذر الوصول للنظام',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: PharmColors.muted, height: 1.6)),
+              const SizedBox(height: 18),
+              PrimaryButton(label: 'حاول تاني', icon: Icons.refresh_rounded, onPressed: onRetry),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

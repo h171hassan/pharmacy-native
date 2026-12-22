@@ -1,0 +1,211 @@
+/// حالة الترخيص زي ما السيرفر بيرجعها في /api/license/status و /api/license/activate.
+class LicenseStatus {
+  const LicenseStatus({
+    required this.raw,
+    this.valid = false,
+    this.expired = false,
+    this.activated = false,
+    this.deviceActivated = false,
+    this.deviceActivationRequired = false,
+    this.trialEnded = false,
+    this.grandfather = false,
+    this.clientName = '',
+    this.plan = '',
+    this.expiresAt = '',
+    this.effectiveStatus = '',
+    this.slug = '',
+    this.message = '',
+    this.daysLeft,
+    this.maxDevices,
+    this.activations,
+    this.maxUsers,
+    this.maxBranches,
+    this.tenantId,
+  });
+
+  final Map<String, dynamic> raw;
+  final bool valid;
+  final bool expired;
+  final bool activated;
+  final bool deviceActivated;
+  final bool deviceActivationRequired;
+  final bool trialEnded;
+  final bool grandfather;
+  final String clientName;
+  final String plan;
+  final String expiresAt;
+  final String effectiveStatus;
+  final String slug;
+  final String message;
+  final int? daysLeft;
+  final int? maxDevices;
+  final int? activations;
+  final int? maxUsers;
+  final int? maxBranches;
+  final int? tenantId;
+
+  factory LicenseStatus.fromJson(Map<String, dynamic>? json) {
+    final j = json ?? const <String, dynamic>{};
+    return LicenseStatus(
+      raw: j,
+      valid: _b(j['valid']),
+      expired: _b(j['expired']),
+      activated: _b(j['activated']),
+      deviceActivated: _b(j['device_activated']),
+      deviceActivationRequired: _b(j['device_activation_required']),
+      trialEnded: _b(j['trial_ended']),
+      grandfather: _b(j['grandfather']),
+      clientName: _s(j['client_name']),
+      plan: _s(j['plan']),
+      expiresAt: _s(j['expires_at']),
+      effectiveStatus: _s(j['effective_status']),
+      slug: _s(j['slug']),
+      message: _s(j['message']),
+      daysLeft: _i(j['days_left']),
+      maxDevices: _i(j['max_devices']),
+      activations: _i(j['activations']),
+      maxUsers: _i(j['max_users']),
+      maxBranches: _i(j['max_branches']),
+      tenantId: _i(j['tenant_id']),
+    );
+  }
+
+  /// سبب ظهور شاشة التفعيل — نص عربي زي ما بيظهر في الواجهة الحالية.
+  String get gateReason {
+    if (message.isNotEmpty) return message;
+    if (deviceActivationRequired || deviceActivated == false) {
+      return 'الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.';
+    }
+    if (expired || trialEnded) {
+      return trialEnded
+          ? 'انتهت الفترة التجريبية. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.'
+          : 'انتهى الاشتراك. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.';
+    }
+    if (effectiveStatus == 'disabled') return 'السيستم معطّل. كلّم مالك البرنامج.';
+    if (effectiveStatus == 'deleted') return 'الصيدلية دي اتحذفت من السيستم.';
+    if (effectiveStatus == 'revoked') return 'الترخيص ده ملغي.';
+    return 'أدخل مفتاح الترخيص عشان تفعّل السيستم على الجهاز ده.';
+  }
+
+  String get planLabel {
+    switch (plan) {
+      case 'owner':
+        return 'مالك';
+      case 'lifetime':
+        return 'مدى الحياة';
+      case 'trial':
+        return 'تجريبي';
+      case 'monthly':
+        return 'شهري';
+      case 'yearly':
+        return 'سنوي';
+      default:
+        return plan.isEmpty ? '—' : plan;
+    }
+  }
+
+  String get expiryLabel {
+    if (expiresAt.isEmpty) return 'دائم';
+    if (daysLeft != null) {
+      if (daysLeft! < 0) return 'منتهي من ${-daysLeft!} يوم';
+      return '$expiresAt (باقي ${daysLeft!} يوم)';
+    }
+    return expiresAt;
+  }
+
+  String get statusLabel {
+    if (!valid) {
+      if (expired) return 'منتهي';
+      if (deviceActivationRequired) return 'محتاج تفعيل الجهاز';
+      return 'غير مفعّل';
+    }
+    if (grandfather) return 'مفعّل — مالك';
+    return 'مفعّل';
+  }
+
+  static bool _b(Object? v) => v == true || v == 1 || v == '1' || v == 'true';
+  static String _s(Object? v) => v == null ? '' : v.toString();
+  static int? _i(Object? v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString());
+  }
+}
+
+/// بيانات المستخدم اللي بترجع من /api/bootstrap بعد الدخول.
+class SessionUser {
+  const SessionUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    this.isSuper = false,
+    this.branchId,
+    this.pharmacyName = '',
+    this.branches = const [],
+    this.raw = const {},
+  });
+
+  final int id;
+  final String name;
+  final String email;
+  final String role;
+  final bool isSuper;
+  final int? branchId;
+  final String pharmacyName;
+  final List<String> branches;
+  final Map<String, dynamic> raw;
+
+  factory SessionUser.fromBootstrap(Map<String, dynamic> boot) {
+    final user = (boot['user'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final settings = (boot['settings'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final branchList = (boot['branches'] as List?) ?? const [];
+    final branchNames = <String>[];
+    for (final b in branchList) {
+      if (b is Map) {
+        final n = b['name'] ?? b['title'];
+        if (n != null) branchNames.add(n.toString());
+      }
+    }
+    return SessionUser(
+      id: LicenseStatus._i(user['id']) ?? 0,
+      name: LicenseStatus._s(user['name']),
+      email: LicenseStatus._s(user['email']),
+      role: LicenseStatus._s(user['role']),
+      isSuper: LicenseStatus._b(user['is_super']),
+      branchId: LicenseStatus._i(user['branch_id']),
+      pharmacyName: LicenseStatus._s(settings['pharmacy_name']),
+      branches: branchNames,
+      raw: user,
+    );
+  }
+
+  String get roleLabel {
+    if (isSuper) return 'مالك عام';
+    switch (role) {
+      case 'cashier':
+        return 'كاشير';
+      case 'pharmacist':
+        return 'صيدلي';
+      case 'manager':
+        return 'مدير';
+      case 'owner':
+        return 'مالك';
+      default:
+        return role.isEmpty ? 'مستخدم' : role;
+    }
+  }
+
+  String get initials {
+    final n = name.trim();
+    if (n.isEmpty) return '؟';
+    final parts = n.split(RegExp(r'\s+'));
+    if (parts.length == 1) return parts.first.firstChar();
+    return '${parts.first.firstChar()}${parts[1].firstChar()}';
+  }
+}
+
+extension on String {
+  String firstChar() => isEmpty ? '' : substring(0, 1);
+}

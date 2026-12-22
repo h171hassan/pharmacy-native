@@ -1,0 +1,160 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+/// خطأ من الـAPI — الرسالة جاهزة للعرض للمستخدم بالعربي.
+class ApiException implements Exception {
+  ApiException(this.message, {this.code = '', this.status = 0, this.data = const {}});
+
+  final String message;
+  final String code;
+  final int status;
+  final Map<String, dynamic> data;
+
+  bool get isNetwork => status == 0;
+  bool get needsDeviceActivation => code == 'device_activation_required';
+
+  LicenseStatus? get license => data['license'] is Map
+      ? LicenseStatus.fromJson((data['license'] as Map).cast<String, dynamic>())
+      : null;
+
+  @override
+  String toString() => message;
+}
+
+/// عميل الـAPI بتاع نظام الصيدلية — نفس المسارات اللي الواجهة الحالية بتستخدمها.
+///
+/// كل طلب بيبعت هيدر `x-device-id` = معرّف التثبيت، ولازم يفضل ثابت بعد التفعيل
+/// وإلا السيرفر بيرد 403 `device_activation_required`.
+class ApiClient {
+  ApiClient({
+    required this.baseUrl,
+    required this.deviceId,
+    this.tenantSlug = '',
+    http.Client? httpClient,
+  }) : _http = httpClient ?? http.Client();
+
+  final String baseUrl;
+  final String deviceId;
+  final String tenantSlug;
+  final http.Client _http;
+
+  /// كوكي الجلسة (pharm_session) — بيتخزن على الجهاز وبيتبعت في كل طلب.
+  String? sessionCookie;
+
+  static const String defaultBaseUrl = 'https://pharmacy-system.medicalstore-pharmacy.workers.dev';
+  static const Duration _timeout = Duration(seconds: 25);
+
+  Uri _uri(String path, [Map<String, String>? query]) {
+    final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final params = <String, String>{...?query};
+    if (tenantSlug.isNotEmpty) params['t'] = tenantSlug;
+    return Uri.parse('$base$path').replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    bool withSession = true,
+  }) async {
+    final headers = <String, String>{
+      'content-type': 'application/json; charset=utf-8',
+      'accept': 'application/json',
+      'x-device-id': deviceId,
+    };
+    final cookie = sessionCookie;
+    if (withSession && cookie != null && cookie.isNotEmpty) {
+      headers['cookie'] = 'pharm_session=$cookie';
+    }
+
+    http.Response res;
+    try {
+      final uri = _uri(path, query);
+      if (method == 'GET') {
+        res = await _http.get(uri, headers: headers).timeout(_timeout);
+      } else {
+        res = await _http.post(uri, headers: headers, body: jsonEncode(body ?? const {})).timeout(_timeout);
+      }
+    } catch (_) {
+      throw ApiException('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.', code: 'network');
+    }
+
+    _captureCookie(res);
+
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      data = decoded is Map ? decoded.cast<String, dynamic>() : <String, dynamic>{};
+    } catch (_) {
+      data = <String, dynamic>{};
+    }
+
+    if (data['ok'] == true) return data;
+
+    final serverMessage = (data['error'] ?? data['message'] ?? '').toString().trim();
+    throw ApiException(
+      serverMessage.isNotEmpty ? serverMessage : 'خطأ من الخادم (${res.statusCode})',
+      code: (data['code'] ?? '').toString(),
+      status: res.statusCode,
+      data: data,
+    );
+  }
+
+  void _captureCookie(http.Response res) {
+    final raw = res.headers['set-cookie'];
+    if (raw == null || raw.isEmpty) return;
+    final match = RegExp(r'pharm_session=([^;,\s]+)').firstMatch(raw);
+    if (match != null) sessionCookie = match.group(1);
+  }
+
+  /// GET /api/license/status
+  Future<LicenseStatus> licenseStatus() async {
+    final data = await _send('GET', '/api/license/status');
+    final lic = data['license'];
+    return LicenseStatus.fromJson(lic is Map ? lic.cast<String, dynamic>() : data);
+  }
+
+  /// POST /api/license/activate — المفتاح الكامل (PHARM2...) + معرّف التثبيت.
+  Future<LicenseStatus> activate({required String licenseKey, required String deviceName}) async {
+    final data = await _send('POST', '/api/license/activate', body: {
+      'license_key': licenseKey,
+      'install_id': deviceId,
+      'device_name': deviceName,
+      if (tenantSlug.isNotEmpty) 'tenant_slug': tenantSlug,
+    });
+    final lic = data['license'];
+    final status = LicenseStatus.fromJson(lic is Map ? lic.cast<String, dynamic>() : data);
+    if (status.valid && status.deviceActivated) return status;
+    throw ApiException('الترخيص اتقبل بس تأكيد الجهاز لسه مش مكتمل. حاول تاني.',
+        code: 'activation_incomplete', data: data);
+  }
+
+  /// POST /api/login — بريد وكلمة مرور.
+  Future<Map<String, dynamic>> loginPassword({required String email, required String password}) {
+    return _send('POST', '/api/login', body: {'email': email.trim(), 'password': password}, withSession: false);
+  }
+
+  /// POST /api/login/pin — دخول سريع بـPIN بدل كلمة السر.
+  Future<Map<String, dynamic>> loginPin({required String email, required String pin}) {
+    return _send('POST', '/api/login/pin', body: {'email': email.trim(), 'pin': pin.trim()}, withSession: false);
+  }
+
+  /// GET /api/bootstrap — بيانات الجلسة الكاملة بعد الدخول.
+  Future<Map<String, dynamic>> bootstrap() => _send('GET', '/api/bootstrap');
+
+  /// POST /api/logout
+  Future<void> logout() async {
+    try {
+      await _send('POST', '/api/logout', body: const {});
+    } catch (_) {
+      // الخروج محليًا لازم ينجح حتى لو الشبكة قطعت.
+    }
+    sessionCookie = null;
+  }
+
+  void dispose() => _http.close();
+}

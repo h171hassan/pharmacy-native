@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api_client.dart';
+import 'local_db.dart';
+import 'models.dart';
+
+/// إعدادات التطبيق المخزنة على الجهاز (تفعيل + جلسة + عنوان الخادم).
+class AppSettings {
+  AppSettings({
+    required this.installId,
+    required this.serverUrl,
+    required this.tenantSlug,
+    required this.deviceName,
+    this.sessionCookie,
+    this.licenseJson,
+    this.userJson,
+  });
+
+  String installId;
+  String serverUrl;
+  String tenantSlug;
+  String deviceName;
+  String? sessionCookie;
+  Map<String, dynamic>? licenseJson;
+  Map<String, dynamic>? userJson;
+
+  static const _kInstallId = 'pharm_install_id';
+  static const _kServerUrl = 'pharm_server_url';
+  static const _kTenant = 'pharm_tenant_slug';
+  static const _kDeviceName = 'pharm_device_name';
+  static const _kSession = 'pharm_session_cookie';
+  static const _kLicense = 'pharm_license_cache';
+  static const _kUser = 'pharm_user_cache';
+
+  static Future<AppSettings> load() async {
+    final p = await SharedPreferences.getInstance();
+    var installId = p.getString(_kInstallId) ?? '';
+    if (installId.isEmpty) {
+      installId = newInstallId();
+      await p.setString(_kInstallId, installId);
+    }
+    Map<String, dynamic>? license;
+    Map<String, dynamic>? user;
+    try {
+      final raw = p.getString(_kLicense);
+      if (raw != null) license = (jsonDecode(raw) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    try {
+      final raw = p.getString(_kUser);
+      if (raw != null) user = (jsonDecode(raw) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    return AppSettings(
+      installId: installId,
+      serverUrl: p.getString(_kServerUrl) ?? ApiClient.defaultBaseUrl,
+      tenantSlug: p.getString(_kTenant) ?? '',
+      deviceName: p.getString(_kDeviceName) ?? '',
+      sessionCookie: p.getString(_kSession),
+      licenseJson: license,
+      userJson: user,
+    );
+  }
+
+  Future<void> saveServer({String? url, String? tenant, String? device}) async {
+    final p = await SharedPreferences.getInstance();
+    if (url != null) {
+      serverUrl = url.trim();
+      await p.setString(_kServerUrl, serverUrl);
+    }
+    if (tenant != null) {
+      tenantSlug = tenant.trim();
+      await p.setString(_kTenant, tenantSlug);
+    }
+    if (device != null) {
+      deviceName = device.trim();
+      await p.setString(_kDeviceName, deviceName);
+    }
+  }
+
+  Future<void> saveLicense(LicenseStatus status) async {
+    licenseJson = status.raw;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kLicense, jsonEncode(status.raw));
+    await LocalDb.saveLicense(status, deviceName: deviceName, tenantSlug: tenantSlug);
+  }
+
+  Future<void> saveSession(String? cookie, SessionUser? user) async {
+    sessionCookie = cookie;
+    userJson = user?.raw;
+    final p = await SharedPreferences.getInstance();
+    if (cookie == null || cookie.isEmpty) {
+      await p.remove(_kSession);
+    } else {
+      await p.setString(_kSession, cookie);
+    }
+    if (user == null) {
+      await p.remove(_kUser);
+    } else {
+      await p.setString(_kUser, jsonEncode({...user.raw, '_pharmacy': user.pharmacyName}));
+    }
+  }
+
+  Future<void> clearSession() => saveSession(null, null);
+
+  /// UUID v4 — معرّف التثبيت الثابت اللي السيرفر بيعرف بيه الجهاز.
+  static String newInstallId() {
+    final r = Random.secure();
+    final bytes = List<int>.generate(16, (_) => r.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+        '${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+}
