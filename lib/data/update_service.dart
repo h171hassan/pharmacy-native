@@ -50,6 +50,56 @@ class UpdateService {
   /// آخر تحديث أعلن عنه السيرفر في الهيدرز — الشريط بيسمع عليه فورًا.
   static final ValueNotifier<UpdateInfo?> latest = ValueNotifier<UpdateInfo?>(null);
 
+  /// هل نعلن تحديث؟ المقارنة بأرقام versionCode (مش نص الاسم).
+  /// - نسخة السيرفر مش معروفة أو صفر → مفيش إعلان (fail silent).
+  /// - نسختنا مساوية أو أحدث → مفيش إعلان خالص.
+  static bool shouldAnnounce(int? latestCode, int currentCode) {
+    if (latestCode == null || latestCode <= 0) return false;
+    if (currentCode <= 0) return true;
+    return latestCode > currentCode;
+  }
+
+  /// يقرا versionCode الحالي من الحزمة (package_info_plus) — لا ثوابت ولا pubspec.
+  /// الـCI بيحدد versionCode وقت البناء (مثال 1051)، وpubspec ممكن يقول +31 —
+  /// فالمرجع هو buildNumber اللي التطبيق المثبّت شايفه.
+  static Future<void> ensureCurrentCode({bool force = false}) async {
+    if (currentCode > 0 && !force) return;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      currentCode = parseCode(info.buildNumber);
+    } catch (_) {
+      // مش متاح — نكمل بالرقم اللي عندنا (صفر).
+    }
+  }
+
+  /// رقم من نص فيه علامات: «1051» أو «+1051» أو «1.18.2+1051» أو «v1051».
+  static int parseCode(String? raw) {
+    if (raw == null) return 0;
+    final text = raw.trim();
+    if (text.isEmpty) return 0;
+    final direct = int.tryParse(text);
+    if (direct != null) return direct;
+    final plus = text.split('+');
+    if (plus.length > 1) {
+      final after = int.tryParse(plus.last.trim());
+      if (after != null) return after;
+    }
+    final digits = RegExp(r'\d+').allMatches(text).map((m) => m.group(0)!).toList();
+    if (digits.isEmpty) return 0;
+    return int.tryParse(digits.last) ?? 0;
+  }
+
+  /// اسم النسخة الحالي للعرض: «1.18.2 (1051)».
+  static Future<String> currentLabel() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final code = parseCode(info.buildNumber);
+      return code > 0 ? '${info.version} ($code)' : info.version;
+    } catch (_) {
+      return currentCode > 0 ? '$currentCode' : '';
+    }
+  }
+
   /// رقم نسخة التطبيق الحالي (versionCode) — بيتبعت في كل طلب.
   static int currentCode = 0;
 
@@ -57,6 +107,8 @@ class UpdateService {
   static void captureHeaders(Map<String, String> headers, {String? os}) {
     final code = int.tryParse((headers['x-app-latest-code'] ?? '').trim());
     if (code == null || code <= 0) return;
+    // نسختنا هي الأحدث → مفيش شريط، ومفيش حاجة مخزنة تفضل ظاهرة.
+    if (!shouldAnnounce(code, currentCode)) return;
     final name = (headers['x-app-latest-name'] ?? '').trim();
     final minCode = int.tryParse((headers['x-app-min-code'] ?? '').trim()) ?? 0;
     final info = UpdateInfo(
@@ -76,6 +128,7 @@ class UpdateService {
     if (app is! Map) return;
     final code = int.tryParse('${app['latest_code'] ?? ''}') ?? 0;
     if (code <= 0) return;
+    if (!shouldAnnounce(code, currentCode)) return;
     final minCode = int.tryParse('${app['min_code'] ?? ''}') ?? 0;
     latest.value = UpdateInfo(
       version: '${app['latest_name'] ?? code}',
@@ -113,8 +166,8 @@ class UpdateService {
       final res = await client.raw('GET', '/api/app/version');
       final info = _parse(res);
       if (info == null) return null;
-      final current = await currentVersion();
-      if (!isNewer(info.label, current)) return null;
+      await ensureCurrentCode();
+      if (!shouldAnnounce(info.build, currentCode)) return null;
       if (respectDismissed) {
         final dismissed = await LocalDb.get(_dismissedKey);
         if (dismissed == info.label) return null;
@@ -136,9 +189,12 @@ class UpdateService {
     if (block['configured'] == false) return null;
     final version = '${block['version'] ?? ''}'.trim();
     if (version.isEmpty || version == 'null') return null;
+    // رقم النسخة الرقمي شرط: لو ناقص أو مش رقم → مفيش شريط (fail silent).
+    final code = parseCode('${block['version_code'] ?? block['build'] ?? ''}');
+    if (code <= 0) return null;
     return UpdateInfo(
       version: version,
-      build: int.tryParse('${block['version_code'] ?? block['build'] ?? ''}'),
+      build: code,
       url: '${block['url'] ?? block['apk_url'] ?? ''}'.trim(),
       notes: '${block['notes'] ?? ''}'.trim(),
       mandatory: block['mandatory'] == true || '${block['mandatory']}' == '1',

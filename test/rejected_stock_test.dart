@@ -173,6 +173,53 @@ void main() {
     });
   });
 
+  group('رصيد السيرفر والتحقق من المتاح', () {
+    test('صنف على السيرفر 25 شريط بدون تشغيلات محلية → البيع ينجح', () async {
+      final repo = ProductRepository(db: db);
+      final id = await repo.saveProduct(Product(name: 'صنف سيرفر', priceStrip: 10, unitsPerBox: 3));
+      await db.update('products', {'stock_strips': 25, 'stock_boxes': 8.33, 'server_id': 900},
+          where: 'id = ?', whereArgs: [id]);
+
+      final sale = await SaleRepository(db: db).createSale(
+        Cart().add(const CartLine(productId: 1, name: 'صنف سيرفر', unitPrice: 10, qty: 3)),
+        paymentMethod: 'cash',
+        paid: 30,
+      );
+      expect(sale.ok, isTrue, reason: 'مفيش تشغيلات محلية لكن السيرفر عنده 25 شريط');
+      expect(sale.saleId, greaterThan(0));
+    });
+
+    test('رسالة النقص بتعرض نفس رقم الكارت + اسم الوحدة', () async {
+      final repo = ProductRepository(db: db);
+      final id = await repo.saveProduct(
+          Product(name: 'صنف سيرفر', priceStrip: 10, unitsPerBox: 3, unitsPerStrip: 10, unitKind: 'tablet'));
+      await db.update('products', {'stock_strips': 4, 'server_id': 901}, where: 'id = ?', whereArgs: [id]);
+
+      // الطلب: ٢ علبة = ٦ شرائط، المتاح على السيرفر ٤ شرائط.
+      try {
+        await SaleRepository(db: db).createSale(
+          Cart().add(const CartLine(
+              productId: 1,
+              name: 'صنف سيرفر',
+              unitPrice: 30,
+              qty: 2,
+              unit: SellUnit.box,
+              unitsPerBox: 3,
+              unitsPerStrip: 10,
+              unitLabel: 'قرص')),
+          paymentMethod: 'cash',
+          paid: 60,
+        );
+        fail('لازم ترفض: المتاح ٤ شرائط والطلب ٦');
+      } on SaleException catch (e) {
+        final message = e.message;
+        expect(message.contains('1 علبة + 1 شريط'), isTrue,
+            reason: 'نفس شكل رقم الكارت (٤ شرائط = ١ علبة + ١ شريط): $message');
+        expect(message.contains('2 علبة'), isTrue, reason: 'الطلب بالوحدة: $message');
+      }
+    });
+  });
+
   group('نموذج الفاتورة', () {
     test('الترويسة والبنود والضريبة والتقريب والدفع المقسّم', () {
       final data = ReceiptData(

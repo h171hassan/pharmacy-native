@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../app/i18n.dart';
 import '../app/theme.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/update_service.dart';
 
@@ -32,9 +31,10 @@ class _UpdateBarState extends State<UpdateBar> {
     super.initState();
     // مفيش سؤال دوري: السيرفر بيعلن التحديث في هيدرز أي رد، وبنسمع عليه هنا.
     // رقم نسختنا الحالي — بيتبعت في كل طلب وبيتحسب عليه «إجباري».
-    PackageInfo.fromPlatform().then((info) {
-      UpdateService.currentCode = int.tryParse(info.buildNumber) ?? 0;
-    }).catchError((_) {});
+    // رقم النسخة الحقيقي من الحزمة المثبتة (buildNumber من الـCI).
+    UpdateService.ensureCurrentCode(force: true).then((_) {
+      if (mounted) setState(() {});
+    });
     UpdateService.latest.addListener(_onLatest);
     _onLatest();
     // فحص مرة واحدة عند الفتح كخطة بديلة لو السيرفر مش بيبعت الهيدرز.
@@ -42,6 +42,7 @@ class _UpdateBarState extends State<UpdateBar> {
   }
 
   Future<void> _checkOnce() async {
+    await UpdateService.ensureCurrentCode();
     if (UpdateService.latest.value != null) return;
     final info = await _service.check();
     if (!mounted || info == null) return;
@@ -52,6 +53,8 @@ class _UpdateBarState extends State<UpdateBar> {
     final announced = UpdateService.latest.value;
     if (!mounted) return;
     if (announced == null) return;
+    // مش بنعرض حاجة إلا لو رقم السيرفر أكبر من نسختنا فعلاً.
+    if (!UpdateService.shouldAnnounce(announced.build, UpdateService.currentCode)) return;
     setState(() => _info = announced);
   }
 
@@ -90,6 +93,10 @@ class _UpdateBarState extends State<UpdateBar> {
   Widget build(BuildContext context) {
     final info = _info;
     if (info == null) return const SizedBox.shrink();
+    // آخر تحديث؟ مفيش شريط خالص — ولا حتى بعد إعلان قديم متخزن.
+    if (!UpdateService.shouldAnnounce(info.build, UpdateService.currentCode)) {
+      return const SizedBox.shrink();
+    }
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),

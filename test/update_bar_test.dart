@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/app/i18n.dart';
 import 'package:pharmacy_native/data/update_service.dart';
 import 'package:pharmacy_native/widgets/update_bar.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// خدمة تحديث مزيّفة للاختبار.
 class _FakeService extends UpdateService {
@@ -24,12 +26,28 @@ class _FakeService extends UpdateService {
 }
 
 void main() {
-  setUp(() => I18n.setFromCode('ar'));
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'pharmacy_native',
+      packageName: 'pharmacy_native',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+  });
+  setUp(() {
+    I18n.setFromCode('ar');
+    // نسخة التطبيق في الاختبار = 1، فإعلان 14 يبان.
+    UpdateService.currentCode = 1;
+    UpdateService.latest.value = null;
+  });
 
   testWidgets('شريط التحديث بيظهر بالنسخة الجديدة وزرار تنزيل', (tester) async {
     final service = _FakeService(const UpdateInfo(version: '1.9.0', build: 14, url: 'https://example.com/app.zip'));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: UpdateBar(service: service))));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('1.9.0+14'), findsOneWidget);
     expect(find.textContaining('تحديث جديد متاح'), findsOneWidget);
@@ -39,7 +57,7 @@ void main() {
   testWidgets('«لاحقًا» بيخفي الشريط وبيعمل dismiss للنسخة', (tester) async {
     final service = _FakeService(const UpdateInfo(version: '1.9.0', build: 14, url: 'https://example.com/app.zip'));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: UpdateBar(service: service))));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('لاحقًا'));
     await tester.pump();
@@ -51,7 +69,7 @@ void main() {
   testWidgets('مفيش تحديث → مفيش شريط', (tester) async {
     final service = _FakeService(null);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: UpdateBar(service: service))));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('تحديث جديد متاح'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);

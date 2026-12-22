@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pharmacy_native/app/theme.dart';
@@ -40,6 +42,18 @@ Future<void> _loadFonts() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'pharmacy_native',
+      packageName: 'pharmacy_native',
+      version: '1.18.3',
+      buildNumber: '1051',
+      buildSignature: '',
+    );
+  });
+
   sqfliteFfiInit();
   late Database db;
 

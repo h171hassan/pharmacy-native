@@ -197,8 +197,14 @@ class Product {
         priceUnit: _num(j['price_unit']) > 0 ? _num(j['price_unit']) : _num(j['price_tablet']),
         unitsPerStrip: _int(j['tablets_per_strip']) ?? 0,
         minStrips: _int(j['min_stock']) ?? _int(j['min_qty']) ?? _int(j['min_strips']) ?? 0,
-        stockStrips: _num(j['stock_strips']) > 0 ? _num(j['stock_strips']) : _num(j['stock']),
-        stockBoxes: _num(j['stock_boxes']),
+        // رصيد فرع المستخدم بس — `stock` و`stock_all` ممكن يكونوا إجمالي كل
+        // الفروع، فمبنستخدمهمش كرصيد افتراضي لما السيرفر يبعت تفصيل الفروع.
+        stockStrips: _num(j['stock_strips']) > 0
+            ? _num(j['stock_strips'])
+            : (_hasBranchSplit(j) ? 0 : _num(j['stock'])),
+        stockBoxes: _num(j['stock_boxes']) > 0
+            ? _num(j['stock_boxes'])
+            : (_hasBranchSplit(j) ? 0 : _num(j['stock_boxes'])),
         stockAllStrips: _num(j['stock_all_strips']) > 0 ? _num(j['stock_all_strips']) : _num(j['stock_all']),
         stockAllBoxes: _num(j['stock_all_boxes']),
         otherBranches: [
@@ -214,6 +220,13 @@ class Product {
         isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
       );
+
+  /// هل الرد فيه تفصيل فروع؟ لو أيوة، `stock` إجمالي ومش رصيد فرع.
+  static bool _hasBranchSplit(Map<String, dynamic> j) =>
+      j.containsKey('stock_strips') ||
+      j.containsKey('stock_all_strips') ||
+      j.containsKey('stock_all') ||
+      (j['stock_other_branches'] is List && (j['stock_other_branches'] as List).isNotEmpty);
 
   // ===== أسعار الوحدات =====
 

@@ -223,18 +223,21 @@ class _PosScreenState extends State<PosScreen> {
   ({String branch, double qty})? _serverElsewhere(ProductRow row) {
     final p = row.product;
     // السيرفر بيرجّع فروع الرصيد مع كل صنف — هي المرجع الأول.
-    if (p.otherBranches.isNotEmpty) {
-      final best = [...p.otherBranches]..sort((a, b) => b.qtyStrips.compareTo(a.qtyStrips));
+    final others = p.otherBranches
+        .where((b) => b.qtyStrips > 0 && b.branchId != widget.branchId)
+        .toList();
+    if (others.isNotEmpty) {
+      final best = [...others]..sort((a, b) => b.qtyStrips.compareTo(a.qtyStrips));
       final first = best.first;
       if (first.qtyStrips > 0) return (branch: first.name, qty: first.qtyStrips);
     }
     final rows = _serverBranchStock[p.serverId ?? 0];
     if (rows == null || rows.isEmpty) return null;
-    final others = rows
+    final local = rows
         .where((r) => r.qty > 0 && r.branchId != widget.branchId && r.branch != _branchLabel(widget.branchId ?? 0))
         .toList()
       ..sort((a, b) => b.qty.compareTo(a.qty));
-    return others.isEmpty ? null : (branch: others.first.branch, qty: others.first.qty);
+    return local.isEmpty ? null : (branch: local.first.branch, qty: local.first.qty);
   }
 
   /// كل الفروع اللي فيها رصيد للصنف (غير فرع الكاشير) — اسم الفرع كامل.

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../app/i18n.dart';
+import '../app/qty_format.dart';
 import 'dart:math';
 
 import 'package:sqflite/sqflite.dart' hide Batch;
@@ -80,15 +81,25 @@ class SaleRepository {
         final batches = branchId == null
             ? all
             : all.where((b) => b.branchId == null || b.branchId == branchId).toList();
-        final allocation = StockMath.allocate(batches.map((b) => b.toLike()), line.strips, today: when);
-        if (!allocation.fulfilled) {
-          final available = StockMath.sellableStrips(batches.map((b) => b.toLike()), now: when);
+        final localAvailable = StockMath.sellableStrips(batches.map((b) => b.toLike()), now: when);
+        // مصدر واحد للحقيقة: نفس الرقم اللي الكارت بيعرضه. لو التشغيلات المحلية
+        // فاضية (بعد إعادة تهيئة أو قبل سحب التشغيلات) بنعتمد رصيد السيرفر
+        // المسحوب — ممنوع الكارت يقول ٨ والسلة تقول ٠.
+        final serverStock = await _serverStockOf(txn, line.productId);
+        final available = localAvailable > serverStock ? localAvailable : serverStock;
+        // بنخصم من التشغيلات المحلية اللي عندنا (FEFO)، والباقي بيتغطى من رصيد
+        // السيرفر — السيرفر هو اللي بيرفض لو الرصيد الحقيقي أقل.
+        final toDeduct = line.strips > localAvailable ? localAvailable : line.strips;
+        final allocation = toDeduct <= 0
+            ? StockMath.allocate(const [], 0, today: when)
+            : StockMath.allocate(batches.map((b) => b.toLike()), toDeduct, today: when);
+        if (available + 0.0001 < line.strips) {
           shortages.add(trf(
-              '{name}: المتاح {available} شريط وانت طالب {requested}',
+              '{name}: المتاح {available} وانت طالب {requested}',
               {
                 'name': line.name,
-                'available': _qty(available),
-                'requested': _qty(line.strips),
+                'available': _packsLabel(available, line),
+                'requested': _packsLabel(line.strips, line),
               }));
           continue;
         }
@@ -434,10 +445,6 @@ class SaleRepository {
   }
 
   /// رقم مختصر من غير كسور زيادة (٤ بدل ٤.٠، و٤.٥ زي ما هي).
-  static String _qty(double v) {
-    if ((v - v.roundToDouble()).abs() < 0.0001) return v.round().toString();
-    return v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
-  }
 
   /// قيمة طريقة دفع واحدة: من التوزيع لو موجود، وإلا الإجمالي على الطريقة المختارة.
   static double _paidPart(
@@ -448,6 +455,26 @@ class SaleRepository {
     }
     return method == key ? applied : 0;
   }
+
+  /// رصيد الصنف المسحوب من السيرفر (شرائط) — صفر لو مش معروف.
+  static Future<double> _serverStockOf(DatabaseExecutor txn, int productId) async {
+    try {
+      final rows = await txn.query('products',
+          columns: ['stock_strips'], where: 'id = ?', whereArgs: [productId], limit: 1);
+      if (rows.isEmpty) return 0;
+      return (rows.first['stock_strips'] as num?)?.toDouble() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// نفس شكل الكارت: «8 علبة + 1 شريط».
+  static String _packsLabel(double strips, CartLine line) => formatPacks(
+        strips,
+        stripsPerBox: line.unitsPerBox.toDouble(),
+        unitsPerStrip: line.unitsPerStrip.toDouble(),
+        unitLabel: line.unitLabel.isEmpty ? tr('قرص') : line.unitLabel,
+      );
 
   static String _uuid() {
     final r = Random.secure();

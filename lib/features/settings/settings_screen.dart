@@ -7,6 +7,7 @@ import '../../data/sync_status.dart';
 import '../../data/api_client.dart';
 import '../../data/catalog_sync.dart';
 import '../../data/local_db.dart';
+import '../../data/update_service.dart';
 import '../../widgets/common.dart';
 import 'telegram_link_screen.dart';
 
@@ -347,6 +348,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 trf('نسخة محفوظة: {date}', {'date': _bundle!.fetchedAt ?? ''}),
                 style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
           ),
+        _versionCard(),
         for (final group in _schema) _groupCard(group),
         _telegramCard(),
         _branchAlertsCard(),
@@ -426,6 +428,44 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             {'error': _short(e)});
       });
     }
+  }
+
+  /// النسخة الحالية (من الحزمة المثبتة) وآخر نسخة على السيرفر — للتشخيص السريع.
+  Widget _versionCard() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PharmCard(
+        child: FutureBuilder<List<String>>(
+          future: _versionLines(),
+          builder: (context, snap) {
+            final lines = snap.data ?? const ['…'];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('النسخة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                for (final line in lines)
+                  Text(line, style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<List<String>> _versionLines() async {
+    await UpdateService.ensureCurrentCode(force: true);
+    final current = await UpdateService.currentLabel();
+    final latest = UpdateService.latest.value;
+    final latestLabel = latest == null
+        ? tr('مفيش إعلان تحديث من السيرفر')
+        : '${latest.label} (${latest.build ?? 0})';
+    return [
+      trf('النسخة الحالية: {version}', {'version': current}),
+      trf('آخر نسخة على السيرفر: {version}', {'version': latestLabel}),
+      trf('رقم النسخة المستخدم في المقارنة: {code}', {'code': '${UpdateService.currentCode}'}),
+    ];
   }
 
   Widget _telegramCard() {

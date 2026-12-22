@@ -12,6 +12,8 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pharmacy_native/data/update_service.dart';
@@ -61,6 +63,18 @@ Widget _wrap(Widget child, {required bool dark, required PharmPalette palette}) 
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'pharmacy_native',
+      packageName: 'pharmacy_native',
+      version: '1.18.3',
+      buildNumber: '1051',
+      buildSignature: '',
+    );
+  });
+
   setUpAll(() async {
     await _loadFonts();
     I18n.setFromCode('ar');
