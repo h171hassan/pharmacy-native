@@ -11,6 +11,10 @@ import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
 import '../data/api_client.dart';
 import '../data/insurance_repository.dart';
+import '../data/shift_repository.dart';
+import '../features/shifts/shifts_screen.dart';
+import '../features/reports/reports_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../data/inventory_repository.dart';
 import '../features/insurance/insurance_screen.dart';
 import '../data/party_repository.dart';
@@ -51,15 +55,15 @@ class HomeScreen extends StatelessWidget {
 
   static const List<_Module> _modules = [
     _Module('التفعيل والدخول', Icons.verified_user_outlined, 1, done: true),
-    _Module('الأصناف والتشغيلات والبدائل', Icons.medication_outlined, 2),
-    _Module('الكاشير (POS)', Icons.point_of_sale_outlined, 3),
-    _Module('الفواتير والمرتجعات', Icons.receipt_long_outlined, 4),
-    _Module('المخزون والتحويلات والنواقص', Icons.inventory_2_outlined, 5),
-    _Module('الموردون والعملاء والآجل', Icons.local_shipping_outlined, 6),
-    _Module('التأمين والمطالبات والمزمنة', Icons.health_and_safety_outlined, 7),
-    _Module('الورديات والخزنة والمصروفات', Icons.account_balance_wallet_outlined, 8),
-    _Module('التقارير والجرد', Icons.insights_outlined, 9),
-    _Module('الإعدادات والفريق والصلاحيات', Icons.settings_outlined, 10),
+    _Module('الأصناف والتشغيلات والبدائل', Icons.medication_outlined, 2 , done: true),
+    _Module('الكاشير (POS)', Icons.point_of_sale_outlined, 3 , done: true),
+    _Module('الفواتير والمرتجعات', Icons.receipt_long_outlined, 4 , done: true),
+    _Module('المخزون والتحويلات والنواقص', Icons.inventory_2_outlined, 5 , done: true),
+    _Module('الموردون والعملاء والآجل', Icons.local_shipping_outlined, 6 , done: true),
+    _Module('التأمين والمطالبات والمزمنة', Icons.health_and_safety_outlined, 7 , done: true),
+    _Module('الورديات والخزنة والمصروفات', Icons.account_balance_wallet_outlined, 8 , done: true),
+    _Module('التقارير والجرد', Icons.insights_outlined, 9 , done: true),
+    _Module('الإعدادات والفريق والصلاحيات', Icons.settings_outlined, 10 , done: true),
   ];
 
   @override
@@ -144,7 +148,7 @@ class HomeScreen extends StatelessWidget {
             _sessionCard(),
             const SizedBox(height: 14),
             Center(
-              child: Text('إصدار 0.1.0 — المرحلة 1 (التفعيل والدخول)',
+              child: Text('إصدار 1.0.0 — التطبيق الكامل',
                   style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
             ),
           ],
@@ -301,11 +305,11 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('المرحلة 1 مكتملة: التفعيل والدخول',
+                const Text('التطبيق كامل: كل الأقسام شغالة',
                     style: TextStyle(fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
                 const SizedBox(height: 4),
                 Text(
-                  'الجهاز مفعّل والجلسة شغالة على نفس النظام. باقي الأقسام بتتبني مرحلة ورا مرحلة على نفس القاعدة المحلية.',
+                  'التفعيل والدخول، الأصناف، الكاشير، الفواتير والمرتجعات، المخزون والتحويلات، الموردون والعملاء، التأمين، الورديات والخزنة، التقارير والجرد، والإعدادات والفريق — كلها على نفس القاعدة المحلية.',
                   style: TextStyle(color: PharmColors.muted.withValues(alpha: 0.95), fontSize: 12.5, height: 1.6),
                 ),
               ],
@@ -323,6 +327,28 @@ class HomeScreen extends StatelessWidget {
         if (m.phase == 2) {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ProductsScreen(repository: ProductRepository()),
+          ));
+          return;
+        }
+        if (m.phase == 10) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => SettingsScreen(role: user.role, userName: user.name),
+          ));
+          return;
+        }
+        if (m.phase == 9) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const ReportsScreen(),
+          ));
+          return;
+        }
+        if (m.phase == 8) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ShiftsScreen(
+              repository: ShiftRepository(),
+              userName: user.name,
+              branchId: user.branchId,
+            ),
           ));
           return;
         }

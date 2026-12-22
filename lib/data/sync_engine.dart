@@ -226,6 +226,12 @@ class SyncEngine {
       case 'supplier':
         if (op == 'create') return OutboxRequest('POST', '/api/suppliers', payload);
         return OutboxRequest('PUT', '/api/suppliers/${payload['id']}', payload);
+      case 'shift_open':
+        return OutboxRequest('POST', '/api/shift/open', payload);
+      case 'shift_close':
+        return OutboxRequest('POST', '/api/shift/close', payload);
+      case 'expense':
+        return OutboxRequest('POST', '/api/expenses', payload);
       case 'claim_settle':
         return OutboxRequest('POST', '/api/claims/settle', payload);
       case 'chronic_dispense':
@@ -272,10 +278,18 @@ class SyncEngine {
         }, where: 'id = ?', whereArgs: [localId]);
       case 'return':
         await db.update('returns', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'shift_open':
+        await db.update('shifts', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'expense':
+        await db.update('expenses', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'customer':
         await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'supplier':
         await db.update('suppliers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'shift_open':
+        await db.update('shifts', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'expense':
+        await db.update('expenses', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'customer':
         await db.update('customers', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
       case 'supplier':

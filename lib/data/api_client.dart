@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'storage.dart';
+
 import 'models.dart';
 
 /// خطأ من الـAPI — الرسالة جاهزة للعرض للمستخدم بالعربي.
@@ -41,6 +43,13 @@ class ApiClient {
   final String tenantSlug;
   final http.Client _http;
 
+  /// بيبني عميل بالجلسة المحفوظة على الجهاز (نفس اللي التطبيق بيدخل بيه).
+  static Future<ApiClient> fromSettings() async {
+    final s = await AppSettings.load();
+    return ApiClient(baseUrl: s.serverUrl, deviceId: s.installId, tenantSlug: s.tenantSlug)
+      ..sessionCookie = s.sessionCookie;
+  }
+
   /// كوكي الجلسة (pharm_session) — بيتخزن على الجهاز وبيتبعت في كل طلب.
   String? sessionCookie;
 
@@ -49,9 +58,19 @@ class ApiClient {
 
   Uri _uri(String path, [Map<String, String>? query]) {
     final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    // المسار ممكن ييجي ومعاه باراميترز جاهزة (زي /api/reports?from=..&to=..)
+    // فلازم ندمجها مع باراميترز المستأجر بدل ما نستبدلها.
+    final parts = path.split('?');
     final params = <String, String>{...?query};
+    if (parts.length > 1 && parts[1].isNotEmpty) {
+      for (final pair in parts[1].split('&')) {
+        if (pair.isEmpty) continue;
+        final kv = pair.split('=');
+        params[Uri.decodeQueryComponent(kv.first)] = kv.length > 1 ? Uri.decodeQueryComponent(kv.sublist(1).join('=')) : '';
+      }
+    }
     if (tenantSlug.isNotEmpty) params['t'] = tenantSlug;
-    return Uri.parse('$base$path').replace(queryParameters: params.isEmpty ? null : params);
+    return Uri.parse('$base${parts.first}').replace(queryParameters: params.isEmpty ? null : params);
   }
 
   Future<Map<String, dynamic>> _send(

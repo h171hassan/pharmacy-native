@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 7,
+        version: 9,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -46,6 +46,8 @@ class LocalDb {
           await _createTransferTables(db);
           await _createPartyTables(db);
           await _createInsuranceTables(db);
+          await _createShiftTables(db);
+          await _createReportTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,6 +65,8 @@ class LocalDb {
           if (from < 5) await _createTransferTables(db);
           if (from < 6) await _createPartyTables(db);
           if (from < 7) await _createInsuranceTables(db);
+          if (from < 8) await _createShiftTables(db);
+          if (from < 9) await _createReportTables(db);
         },
       );
       return _db;
@@ -93,6 +97,8 @@ class LocalDb {
     await _createTransferTables(db);
     await _createPartyTables(db);
     await _createInsuranceTables(db);
+    await _createShiftTables(db);
+    await _createReportTables(db);
   }
 
   /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
@@ -199,7 +205,64 @@ class LocalDb {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
   }
 
+  /// جداول المرحلة ٨: الورديات والخزنة والمصروفات.
+  static Future<void> _createShiftTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS shifts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        client_uuid TEXT,
+        branch_id INTEGER,
+        user_name TEXT,
+        opening_cash REAL DEFAULT 0,
+        counted_cash REAL,
+        expected_cash REAL,
+        difference REAL,
+        status TEXT DEFAULT 'open',
+        opened_at TEXT,
+        closed_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        category TEXT,
+        amount REAL DEFAULT 0,
+        method TEXT DEFAULT 'cash',
+        note TEXT,
+        shift_id INTEGER,
+        user_name TEXT,
+        created_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_created ON expenses(created_at)');
+  }
+
   /// جداول المرحلة ٧: التأمين والمطالبات + المزمنة + المراقبة.
+  /// المرحلة ٩: كاش آخر تقرير + مسودات الجرد.
+  static Future<void> _createReportTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS report_cache (
+        key TEXT PRIMARY KEY,
+        payload TEXT,
+        fetched_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS stocktake_drafts (
+        session_id INTEGER NOT NULL,
+        line_id INTEGER NOT NULL,
+        product_name TEXT,
+        batch_no TEXT,
+        system_qty REAL,
+        counted_qty REAL,
+        saved_at TEXT,
+        PRIMARY KEY (session_id, line_id)
+      )
+    ''');
+  }
+
   static Future<void> _createInsuranceTables(Database db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS insurance_companies (

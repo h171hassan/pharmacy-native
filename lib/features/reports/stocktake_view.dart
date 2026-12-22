@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart';
+
+import '../../app/theme.dart';
+import '../../data/stocktake_repository.dart';
+import '../../widgets/common.dart';
+
+/// الجرد: بدء جلسة، عدّ البنود (بيتحفظ محليًا)، اعتماد وتسوية المخزون.
+class StocktakeView extends StatefulWidget {
+  const StocktakeView({super.key, required this.repository});
+
+  final StocktakeRepository repository;
+
+  @override
+  State<StocktakeView> createState() => _StocktakeViewState();
+}
+
+class _StocktakeViewState extends State<StocktakeView> {
+  int? _sessionId;
+  List<StocktakeLine> _lines = const [];
+  final Map<int, TextEditingController> _controllers = {};
+  bool _busy = false;
+  String? _error;
+  String? _notice;
+  int _savedDrafts = 0;
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final id = await widget.repository.start();
+      final lines = await widget.repository.items(id);
+      if (!mounted) return;
+      for (final c in _controllers.values) {
+        c.dispose();
+      }
+      _controllers.clear();
+      for (final line in lines) {
+        _controllers[line.id] = TextEditingController(text: _fmt(line.counted));
+      }
+      setState(() {
+        _sessionId = id;
+        _lines = lines;
+        _savedDrafts = lines.where((l) => l.countedQty != null).length;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _short(e);
+      });
+    }
+  }
+
+  Future<void> _loadItems() async {
+    final id = _sessionId;
+    if (id == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final lines = await widget.repository.items(id);
+      if (!mounted) return;
+      for (final c in _controllers.values) {
+        c.dispose();
+      }
+      _controllers.clear();
+      for (final line in lines) {
+        _controllers[line.id] = TextEditingController(text: _fmt(line.counted));
+      }
+      setState(() {
+        _lines = lines;
+        _savedDrafts = lines.where((l) => l.countedQty != null).length;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _short(e);
+      });
+    }
+  }
+
+  List<StocktakeLine> _collect() {
+    return _lines.map((line) {
+      final text = _controllers[line.id]?.text.trim() ?? '';
+      final parsed = double.tryParse(text.replaceAll(',', '.'));
+      return line.withCount(parsed ?? line.systemQty);
+    }).toList();
+  }
+
+  Future<void> _saveDraft() async {
+    final id = _sessionId;
+    if (id == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final lines = _collect();
+      await widget.repository.saveCounts(id, lines);
+      final count = await widget.repository.draftCount(id);
+      if (!mounted) return;
+      setState(() {
+        _lines = lines;
+        _savedDrafts = count;
+        _busy = false;
+        _notice = 'اتحفظ العد محليًا ($count بند). تقدر تكمّل بعدين.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _short(e);
+      });
+    }
+  }
+
+  Future<void> _apply() async {
+    final id = _sessionId;
+    if (id == null) return;
+    final lines = _collect();
+    final changed = lines.where((l) => l.changed).length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اعتماد الجرد'),
+        content: Text(changed == 0
+            ? 'مفيش فروق في العد. اعتماد الجرد هيسجّل الجلسة من غير تغيير مخزون.'
+            : 'فيه $changed بند بفرق. الاعتماد هيسوّي المخزون على العد الفعلي.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('اعتمد')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.repository.apply(id, lines);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _lines = lines;
+        _savedDrafts = 0;
+        _notice = 'تم اعتماد الجرد وتسوية المخزون ($changed بند بفرق).';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'مش قادر أعتمد الجرد (${_short(e)}). العد لسه موجود، جرّب تاني أو احفظه محليًا.';
+      });
+    }
+  }
+
+  String _short(Object e) {
+    final text = e.toString();
+    return text.startsWith('Exception: ') ? text.substring(11) : text;
+  }
+
+  String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        PharmCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('جرد المخزون', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 6),
+              const Text(
+                'ابدأ جرد جديد، عدّ كل تشغيلة، احفظ العد محليًا لو حبيت، وبعدين اعتمد الجرد عشان المخزون يتسوّى.',
+                style: TextStyle(fontSize: 12, color: PharmColors.muted, height: 1.6),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _start,
+                    icon: const Icon(Icons.playlist_add_check, size: 18),
+                    label: Text(_sessionId == null ? 'بدء جرد جديد' : 'بدء جرد جديد (جلسة ${_sessionId!})'),
+                  ),
+                  if (_sessionId != null) ...[
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _loadItems,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('تحديث البنود'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _saveDraft,
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: Text('حفظ العد ($_savedDrafts)'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _apply,
+                      icon: const Icon(Icons.done_all, size: 18),
+                      label: const Text('اعتماد الجرد'),
+                    ),
+                  ],
+                ],
+              ),
+              if (_busy) const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: LinearProgressIndicator(minHeight: 3),
+              ),
+            ],
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          ErrorBanner(_error!),
+        ],
+        if (_notice != null) ...[
+          const SizedBox(height: 10),
+          PharmCard(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_notice!, style: const TextStyle(fontSize: 12))),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (_lines.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 30),
+            child: Center(
+              child: Text('مفيش بنود جرد لسه — اضغط «بدء جرد جديد».',
+                  style: TextStyle(color: PharmColors.muted, fontSize: 13)),
+            ),
+          )
+        else
+          PharmCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                for (final line in _lines) _lineRow(line),
+              ],
+            ),
+          ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _lineRow(StocktakeLine line) {
+    final diff = line.difference;
+    final hasDiff = line.changed;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(line.productName, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13)),
+                Text('تشغيلة ${line.batchNo.isEmpty ? "—" : line.batchNo} · صلاحية ${line.expiryDate}',
+                    style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+                if (hasDiff)
+                  Text('فرق ${diff > 0 ? "+" : ""}${_fmt(diff)}',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: diff > 0 ? PharmColors.primary : PharmColors.danger)),
+              ],
+            ),
+          ),
+          Text('النظام ${_fmt(line.systemQty)}',
+              style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 78,
+            child: TextField(
+              controller: _controllers[line.id],
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(
+                isDense: true,
+                labelText: 'الفعلي',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) {
+                final parsed = double.tryParse(value.trim().replaceAll(',', '.'));
+                setState(() {
+                  final index = _lines.indexWhere((l) => l.id == line.id);
+                  if (index >= 0) {
+                    _lines[index] = _lines[index].withCount(parsed ?? _lines[index].systemQty);
+                  }
+                });
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
