@@ -18,11 +18,19 @@ class PharmacyOption {
 
 /// نتيجة بحث الدليل.
 class PharmacySearchResult {
-  const PharmacySearchResult({this.items = const [], this.error, this.rateLimited = false});
+  const PharmacySearchResult({
+    this.items = const [],
+    this.error,
+    this.rateLimited = false,
+    this.needMore = false,
+  });
 
   final List<PharmacyOption> items;
   final String? error;
   final bool rateLimited;
+
+  /// السيرفر طلب حروف أكتر (need_more).
+  final bool needMore;
 }
 
 /// دليل الصيدليات — مسار واحد بس: GET /api/public/pharmacies?q=
@@ -60,13 +68,31 @@ class PharmacyDirectory {
         error: 'بحثت كتير بسرعة. استنى لحظة وحاول تاني.',
       );
     }
+    if (res.statusCode == 401) {
+      // مشكلة صلاحيات/مسار — مش «مفيش نتايج».
+      return const PharmacySearchResult(
+        error: 'السيرفر رفض الطلب (401). حدّث التطبيق أو كلّم الدعم.',
+      );
+    }
+    if (res.statusCode >= 500) {
+      return const PharmacySearchResult(error: 'السيرفر مش متاح دلوقتي. حاول تاني بعد شوية.');
+    }
     if (res.statusCode != 200) {
-      return const PharmacySearchResult(error: 'تعذر تحميل قائمة الصيدليات.');
+      return PharmacySearchResult(error: 'تعذر تحميل قائمة الصيدليات (${res.statusCode}).');
     }
 
     try {
       final decoded = jsonDecode(utf8.decode(res.bodyBytes));
-      final raw = decoded is Map ? decoded['pharmacies'] ?? decoded['rows'] ?? decoded['items'] : decoded;
+      if (decoded is Map && decoded['need_more'] == true) {
+        return PharmacySearchResult(
+          needMore: true,
+          error: (decoded['message'] ?? 'اكتب ٣ حروف على الأقل').toString(),
+        );
+      }
+      // السيرفر بيرجّع {"ok":true,"results":[{slug,name}],"count":N}
+      final raw = decoded is Map
+          ? decoded['results'] ?? decoded['pharmacies'] ?? decoded['rows'] ?? decoded['items']
+          : decoded;
       final list = (raw as List? ?? const [])
           .whereType<Map>()
           .map((m) => PharmacyOption.fromJson(m.cast<String, dynamic>()))

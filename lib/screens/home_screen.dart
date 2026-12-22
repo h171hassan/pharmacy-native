@@ -9,7 +9,10 @@ import '../data/print_service.dart';
 import '../data/receipt.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
+import '../data/api_client.dart';
+import '../data/insurance_repository.dart';
 import '../data/inventory_repository.dart';
+import '../features/insurance/insurance_screen.dart';
 import '../data/party_repository.dart';
 import '../features/parties/parties_screen.dart';
 import '../features/inventory/inventory_screen.dart';
@@ -29,6 +32,7 @@ class HomeScreen extends StatelessWidget {
     required this.onLogout,
     required this.bootstrapKeys,
     this.onSync,
+    this.api,
   });
 
   final SessionUser user;
@@ -41,6 +45,9 @@ class HomeScreen extends StatelessWidget {
 
   /// مزامنة طابور العمليات مع السيرفر (بترجع ملخص للعرض).
   final Future<String> Function()? onSync;
+
+  /// عميل الـAPI — بتستخدمه الشاشات اللي بتسحب من السيرفر مباشرة.
+  final ApiClient? api;
 
   static const List<_Module> _modules = [
     _Module('التفعيل والدخول', Icons.verified_user_outlined, 1, done: true),
@@ -316,6 +323,12 @@ class HomeScreen extends StatelessWidget {
         if (m.phase == 2) {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ProductsScreen(repository: ProductRepository()),
+          ));
+          return;
+        }
+        if (m.phase == 7) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => InsuranceScreen(repository: InsuranceRepository(api: api)),
           ));
           return;
         }

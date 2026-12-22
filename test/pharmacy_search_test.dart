@@ -14,7 +14,8 @@ PharmacyDirectory _dir({int status = 200, List<Map<String, String>>? items, void
       onCall?.call();
       if (status == 429) return http.Response('{}', 429);
       final payload = items ?? [{"slug": "p1", "name": "صيدلية ١"}];
-      final body = jsonEncode({'ok': true, 'pharmacies': payload});
+      // نفس شكل رد السيرفر الحقيقي: {"ok":true,"results":[...],"count":N}
+      final body = jsonEncode({'ok': true, 'results': payload, 'count': payload.length});
       return http.Response.bytes(utf8.encode(body), 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }),
@@ -61,6 +62,32 @@ void main() {
       async.elapse(const Duration(seconds: 1));
       expect(last!.status, PharmacySearchStatus.empty);
       expect(last!.message, contains('مفيش صيدلية'));
+    });
+  });
+
+  test('بيرد على الشكل الحقيقي للسيرفر (results) ويستخرج الاسم العربي', () {
+    fakeAsync((async) {
+      final dir = PharmacyDirectory(
+        baseUrl: 'https://example.test',
+        httpClient: MockClient((req) async => http.Response.bytes(
+              utf8.encode(jsonEncode({
+                'ok': true,
+                'results': [
+                  {'slug': 'test-pharmacy', 'name': 'Test: صيدلية اختبار'}
+                ],
+                'count': 1,
+              })),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            )),
+      );
+      PharmacySearchState? last;
+      final controller = PharmacySearchController(directory: dir);
+      controller.onChanged('Test', (s) => last = s);
+      async.elapse(const Duration(seconds: 1));
+      expect(last!.status, PharmacySearchStatus.results);
+      expect(last!.items.first.slug, 'test-pharmacy');
+      expect(last!.items.first.name, 'Test: صيدلية اختبار');
     });
   });
 

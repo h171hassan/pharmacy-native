@@ -274,6 +274,7 @@ class _RootGateState extends State<RootGate> {
           bootstrapKeys: _bootstrapKeys,
           onLogout: _logout,
           onSync: _sync,
+          api: _api,
         );
     }
   }

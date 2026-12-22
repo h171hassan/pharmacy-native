@@ -226,6 +226,12 @@ class SyncEngine {
       case 'supplier':
         if (op == 'create') return OutboxRequest('POST', '/api/suppliers', payload);
         return OutboxRequest('PUT', '/api/suppliers/${payload['id']}', payload);
+      case 'claim_settle':
+        return OutboxRequest('POST', '/api/claims/settle', payload);
+      case 'chronic_dispense':
+        return OutboxRequest('POST', '/api/chronic/dispense', payload);
+      case 'controlled':
+        return OutboxRequest('POST', '/api/controlled', payload);
       case 'customer_payment':
         return OutboxRequest('POST', '/api/customer-payment', payload);
       case 'supplier_payment':

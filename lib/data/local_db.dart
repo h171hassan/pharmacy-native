@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 6,
+        version: 7,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -45,6 +45,7 @@ class LocalDb {
           await _createReturnTables(db);
           await _createTransferTables(db);
           await _createPartyTables(db);
+          await _createInsuranceTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,6 +62,7 @@ class LocalDb {
           if (from < 4) await _createReturnTables(db);
           if (from < 5) await _createTransferTables(db);
           if (from < 6) await _createPartyTables(db);
+          if (from < 7) await _createInsuranceTables(db);
         },
       );
       return _db;
@@ -90,6 +92,7 @@ class LocalDb {
     await _createReturnTables(db);
     await _createTransferTables(db);
     await _createPartyTables(db);
+    await _createInsuranceTables(db);
   }
 
   /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
@@ -194,6 +197,60 @@ class LocalDb {
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  }
+
+  /// جداول المرحلة ٧: التأمين والمطالبات + المزمنة + المراقبة.
+  static Future<void> _createInsuranceTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS insurance_companies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        name TEXT,
+        phone TEXT,
+        coverage_percent REAL DEFAULT 0,
+        active INTEGER DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS claims (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        sale_id INTEGER,
+        sale_code TEXT,
+        company_id INTEGER,
+        company_name TEXT,
+        amount REAL DEFAULT 0,
+        status TEXT DEFAULT 'pending',
+        created_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS chronic_meds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        customer_id INTEGER,
+        customer_name TEXT,
+        product_id INTEGER,
+        product_name TEXT,
+        dose TEXT,
+        refill_days INTEGER DEFAULT 30,
+        next_refill TEXT,
+        active INTEGER DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS controlled_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        product_id INTEGER,
+        product_name TEXT,
+        type TEXT,
+        qty_strips INTEGER DEFAULT 0,
+        balance_after INTEGER DEFAULT 0,
+        note TEXT,
+        created_at TEXT
+      )
+    ''');
   }
 
   /// جداول المرحلة ٦: الموردون والعملاء.

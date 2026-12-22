@@ -76,6 +76,14 @@ class PharmacySearchController {
     // رد قديم؟ ارميه.
     if (ticket != _sequence) return;
 
+    if (result.needMore) {
+      emit(PharmacySearchState(
+        status: PharmacySearchStatus.needMore,
+        message: result.error ?? 'اكتب ٣ حروف على الأقل',
+        query: query,
+      ));
+      return;
+    }
     if (result.rateLimited) {
       emit(PharmacySearchState(
         status: PharmacySearchStatus.rateLimited,
