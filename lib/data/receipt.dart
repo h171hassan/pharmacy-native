@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'dart:typed_data';
 
+import 'windows_print.dart';
+
 /// سطر في الفاتورة المطبوعة.
 class ReceiptLine {
   const ReceiptLine({required this.name, required this.qty, required this.unitPrice, required this.total});
@@ -83,6 +85,9 @@ class EscPosReceiptPrinter implements ReceiptPrinter {
     await transport.write(Uint8List.fromList(buildEscPos(data, charsPerLine: charsPerLine)));
   }
 
+  /// ترميز النص لصفحة الحروف العربية cp1256 (نفس اللي أمر اختيار الصفحة بيحددها).
+  static List<int> _encode(String s, int charsPerLine) => encodeCp1256(s);
+
   /// بناء أوامر ESC/POS — دالة خالصة عشان تتختبر من غير طابعة.
   static List<int> buildEscPos(ReceiptData data, {int charsPerLine = 48}) {
     final bytes = <int>[];
@@ -105,12 +110,58 @@ class EscPosReceiptPrinter implements ReceiptPrinter {
     raw([0x1D, 0x56, 0x00]); // cut
     return bytes;
   }
+}
 
-  static List<int> _encode(String s, int charsPerLine) {
-    // cp1256 مش متاحة في dart:convert مباشرة، فبنستخدم latin1 للأرقام/Latin
-    // والحروف العربية بتتبعت كـUTF-8 لو الطابعة بتدعمها.
-    return utf8.encode(s);
+/// ترميز النص لصفحة الحروف العربية cp1256 اللي الطابعات الحرارية بتفهمها.
+///
+/// الأوامر ESC/POS بتختار cp1256 (0x1B 0x74 0x16)، فلازم البايتات تكون
+/// بنفس الصفحة — مش UTF-8 — وإلا العربي بيطبع رموز غلط.
+const List<String> _cp1256High = [
+  '€', 'پ', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'ٹ', '‹', 'Œ', 'چ', 'ژ', 'ڈ', 'گ', '‘', 
+  '’', '“', '”', '•', '–', '—', 'ک', '™', 'ڑ', '›', 'œ', '‌', '‍', 'ں', ' ', '،', '¢', '£', 
+  '¤', '¥', '¦', '§', '¨', '©', 'ھ', '«', '¬', '­', '®', '¯', '°', '±', '²', '³', '´', 'µ', 
+  '¶', '·', '¸', '¹', '؛', '»', '¼', '½', '¾', '؟', 'ہ', 'ء', 'آ', 'أ', 'ؤ', 'إ', 'ئ', 'ا', 
+  'ب', 'ة', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', '×', 'ط', 'ظ', 
+  'ع', 'غ', 'ـ', 'ف', 'ق', 'ك', 'à', 'ل', 'â', 'م', 'ن', 'ه', 'و', 'ç', 'è', 'é', 'ê', 'ë', 
+  'ى', 'ي', 'î', 'ï', 'ً', 'ٌ', 'ٍ', 'َ', 'ô', 'ُ', 'ِ', '÷', 'ّ', 'ù', 'ْ', 'û', 'ü', '‎', 
+  '‏', 'ے', 
+];
+
+List<int> encodeCp1256(String text) {
+  final out = <int>[];
+  for (final rune in text.runes) {
+    if (rune == 0x0A || rune == 0x0D || rune == 0x09) {
+      out.add(rune);
+      continue;
+    }
+    if (rune < 0x80) {
+      out.add(rune);
+      continue;
+    }
+    final ch = String.fromCharCode(rune);
+    final index = _cp1256High.indexOf(ch);
+    if (index >= 0) {
+      out.add(0x80 + index);
+    } else {
+      // حرف مش موجود في الصفحة (نادر: إيموجي أو حرف أجنبي) → علامة استفهام
+      out.add(0x3F);
+    }
   }
+  return out;
+}
+
+/// فك بايتات cp1256 لنص (للعرض والاختبارات).
+String decodeCp1256(List<int> bytes) {
+  final buffer = StringBuffer();
+  for (final b in bytes) {
+    if (b < 0x80) {
+      buffer.writeCharCode(b);
+    } else {
+      final index = b - 0x80;
+      buffer.write(index >= 0 && index < _cp1256High.length ? _cp1256High[index] : '?');
+    }
+  }
+  return buffer.toString();
 }
 
 /// نقل ESC/POS عبر الشبكة المحلية (طابعة IP على بورت 9100) — من غير أي إذونات زيادة.
@@ -182,6 +233,16 @@ class UsbEscPosTransport implements EscPosTransport {
 
   @override
   Future<void> write(Uint8List bytes) => _bridge.writeUsb(deviceId, bytes);
+}
+
+/// طباعة ESC/POS خام على طابعة ويندوز مثبتة (USB أو شبكة) عبر spooler.
+class WindowsEscPosTransport implements EscPosTransport {
+  WindowsEscPosTransport({required this.printerName});
+
+  final String printerName;
+
+  @override
+  Future<void> write(Uint8List bytes) => WindowsPrinter.printRaw(printerName, bytes);
 }
 
 /// طباعة من نظام التشغيل (PDF/معاينة) — مفيش أذونات إضافية.

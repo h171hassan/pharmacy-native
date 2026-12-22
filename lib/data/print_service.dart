@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'receipt.dart';
 import 'storage.dart';
+import 'windows_print.dart';
 
 /// بيختار الطابعة حسب الإعدادات ويرجّع نسخة جاهزة للطباعة.
 class PrintService {
@@ -11,8 +14,22 @@ class PrintService {
   final Future<void> Function(String text)? onSystemText;
 
   /// بيختار الناقل حسب نوع الطباعة المحفوظ في الإعدادات.
+  /// هل إحنا على ويندوز؟ (الطباعة هناك بتختلف عن الموبايل).
+  bool get onWindows => Platform.isWindows;
+
   ReceiptPrinter get printer {
     switch (settings.printerKind) {
+      case 'windows':
+        if (settings.printerName.isNotEmpty) {
+          return EscPosReceiptPrinter(
+            transport: WindowsEscPosTransport(printerName: settings.printerName),
+          );
+        }
+      case 'system':
+        if (onWindows && settings.printerName.isNotEmpty) {
+          return SystemPrintReceiptPrinter(handler: (text) => WindowsPrinter.printText(settings.printerName, text));
+        }
+
       case 'network':
         if (settings.printerHost.isNotEmpty) {
           return EscPosReceiptPrinter(

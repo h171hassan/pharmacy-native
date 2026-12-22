@@ -22,6 +22,7 @@ class AppSettings {
     this.printerKind = 'system',
     this.printerAddress = '',
     this.printerUsbId = 0,
+    this.printerName = '',
   });
 
   String installId;
@@ -39,6 +40,9 @@ class AppSettings {
   String printerAddress;
   int printerUsbId;
 
+  /// اسم طابعة ويندوز المثبتة (للطباعة الخام عبر spooler).
+  String printerName;
+
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
   static const _kTenant = 'pharm_tenant_slug';
@@ -51,6 +55,7 @@ class AppSettings {
   static const _kPrinterKind = 'pharm_printer_kind';
   static const _kPrinterAddress = 'pharm_printer_address';
   static const _kPrinterUsb = 'pharm_printer_usb';
+  static const _kPrinterName = 'pharm_printer_name';
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
@@ -82,6 +87,7 @@ class AppSettings {
       printerKind: p.getString(_kPrinterKind) ?? 'system',
       printerAddress: p.getString(_kPrinterAddress) ?? '',
       printerUsbId: p.getInt(_kPrinterUsb) ?? 0,
+      printerName: p.getString(_kPrinterName) ?? '',
     );
   }
 
@@ -107,18 +113,21 @@ class AppSettings {
     int? port,
     String? address,
     int? usbId,
+    String? name,
   }) async {
     printerKind = kind;
     if (host != null) printerHost = host.trim();
     if (port != null) printerPort = port;
     if (address != null) printerAddress = address.trim();
     if (usbId != null) printerUsbId = usbId;
+    if (name != null) printerName = name.trim();
     final p = await SharedPreferences.getInstance();
     await p.setString(_kPrinterKind, printerKind);
     await p.setString(_kPrinterHost, printerHost);
     await p.setInt(_kPrinterPort, printerPort);
     await p.setString(_kPrinterAddress, printerAddress);
     await p.setInt(_kPrinterUsb, printerUsbId);
+    await p.setString(_kPrinterName, printerName);
   }
 
   Future<void> saveLicense(LicenseStatus status) async {

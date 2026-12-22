@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' hide Batch;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' show databaseFactoryFfi, sqfliteFfiInit;
 
 import 'models.dart';
 
@@ -15,9 +20,11 @@ class LocalDb {
     if (_tried) return null;
     _tried = true;
     try {
-      final path = '${await getDatabasesPath()}/pharmacy_native.db';
-      _db = await openDatabase(
+      final factory = databaseFactoryForPlatform();
+      final path = await databasePathForPlatform();
+      _db = await factory.openDatabase(
         path,
+        options: OpenDatabaseOptions(
         version: 9,
         onCreate: (db, version) async {
           await db.execute('''
@@ -68,6 +75,7 @@ class LocalDb {
           if (from < 8) await _createShiftTables(db);
           if (from < 9) await _createReportTables(db);
         },
+        ),
       );
       return _db;
     } catch (_) {
@@ -75,6 +83,33 @@ class LocalDb {
       _db = null;
       return null;
     }
+  }
+
+  /// المصنع المناسب لكل منصة: أندرويد/iOS بيستخدموا sqflite،
+  /// وويندوز/لينكس/ماك بيستخدموا SQLite عبر FFI (نفس ملف القاعدة والجداول).
+  static DatabaseFactory databaseFactoryForPlatform() {
+    if (kIsWeb) return databaseFactoryFfi;
+    if (Platform.isAndroid || Platform.isIOS) return databaseFactory;
+    sqfliteFfiInit();
+    return databaseFactoryFfi;
+  }
+
+  /// مسار ملف القاعدة: على الموبايل زي sqflite، وعلى ويندوز في مجلد بيانات
+  /// التطبيق (AppData) عشان الملف يفضل بعد التحديثات.
+  static Future<String> databasePathForPlatform({Future<Directory> Function()? supportDir}) async {
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      return '${await getDatabasesPath()}/pharmacy_native.db';
+    }
+    final dir = supportDir != null ? await supportDir() : await getApplicationSupportDirectory();
+    return desktopDatabasePath(dir.path);
+  }
+
+  /// مسار القاعدة داخل مجلد بيانات التطبيق (ويندوز: AppData) — دالة خالصة للاختبار.
+  static String desktopDatabasePath(String supportDirPath) {
+    final sep = Platform.pathSeparator;
+    final folder = Directory('$supportDirPath${sep}pharmacy_native');
+    if (!folder.existsSync()) folder.createSync(recursive: true);
+    return '${folder.path}${sep}pharmacy_native.db';
   }
 
   /// بتبني كل الجداول على قاعدة معطاة (للاختبارات).

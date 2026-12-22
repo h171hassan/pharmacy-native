@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../data/windows_print.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt.dart';
 import '../../data/storage.dart';
@@ -27,6 +30,8 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
   int _usbId = 0;
   List<Map<String, String>> _bluetooth = const [];
   List<Map<String, String>> _usb = const [];
+  List<String> _winPrinters = const [];
+  late String _printerName = widget.settings.printerName;
   String? _error;
   bool _busy = false;
 
@@ -56,6 +61,14 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
       } else if (kind == 'usb') {
         final list = await _bridge.usbDevices();
         if (mounted) setState(() => _usb = list);
+      } else if (kind == 'windows') {
+        final list = await WindowsPrinter.listPrinters();
+        if (mounted) {
+          setState(() {
+            _winPrinters = list;
+            if (_printerName.isEmpty && list.isNotEmpty) _printerName = list.first;
+          });
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -71,6 +84,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
       port: int.tryParse(_port.text.trim()) ?? 9100,
       address: _address,
       usbId: _usbId,
+      name: _printerName,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتحفظت إعدادات الطباعة')));
@@ -108,18 +122,20 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
               children: [
                 const Text('نوع الطباعة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 10),
-                for (final option in const [
+                for (final option in [
                   ('system', 'طباعة عادية (PDF/نظام)', Icons.print_outlined),
                   ('network', 'طابعة حرارية على الشبكة', Icons.router_outlined),
                   ('bluetooth', 'طابعة حرارية بلوتوث', Icons.bluetooth),
                   ('usb', 'طابعة حرارية USB', Icons.usb),
+                  if (Platform.isWindows)
+                    ('windows', 'طابعة ويندوز مثبتة (خام ESC/POS)', Icons.desktop_windows_outlined),
                 ])
                   RadioListTile<String>(
                     value: option.$1,
                     groupValue: _kind,
                     onChanged: (v) {
                       setState(() => _kind = v ?? 'system');
-                      if (v == 'bluetooth' || v == 'usb') _loadDevices(v!);
+                      if (v == 'bluetooth' || v == 'usb' || v == 'windows') _loadDevices(v!);
                     },
                     title: Row(
                       children: [
@@ -152,6 +168,39 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                     controller: _port,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(hintText: '9100'),
+                  ),
+                ],
+              ),
+            ),
+          if (_kind == 'windows')
+            PharmCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Text('طابعة ويندوز', style: TextStyle(fontWeight: FontWeight.w700)),
+                      const Spacer(),
+                      TextButton(onPressed: () => _loadDevices('windows'), child: const Text('تحديث القائمة')),
+                    ],
+                  ),
+                  if (_winPrinters.isEmpty)
+                    const Text('مفيش طابعات — ثبّت الطابعة من إعدادات ويندوز الأول.',
+                        style: TextStyle(color: PharmColors.muted, fontSize: 12.5))
+                  else
+                    DropdownButtonFormField<String>(
+                      initialValue: _winPrinters.contains(_printerName) ? _printerName : _winPrinters.first,
+                      decoration: const InputDecoration(labelText: 'اسم الطابعة', isDense: true),
+                      items: [
+                        for (final name in _winPrinters)
+                          DropdownMenuItem(value: name, child: Text(name, style: const TextStyle(fontSize: 13))),
+                      ],
+                      onChanged: (v) => setState(() => _printerName = v ?? ''),
+                    ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'الطباعة بتتبعت خام (RAW) للطابعة، زي برامج الكاشير على ويندوز — مناسبة للطابعات الحرارية الموصولة USB أو المشتركة على الجهاز.',
+                    style: TextStyle(color: PharmColors.muted, fontSize: 11.5, height: 1.5),
                   ),
                 ],
               ),

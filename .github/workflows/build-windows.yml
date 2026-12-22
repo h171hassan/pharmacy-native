@@ -1,0 +1,31 @@
+name: build-windows
+
+# بناء نسخة ويندوز (exe) — بيشتغل على ويندوز حقيقي عشان MSVC/CMake.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: حزم الناتج كامل (exe + dll + data)
+        shell: pwsh
+        run: |
+          $out = "build\windows\x64\runner\Release"
+          Compress-Archive -Path "$out\*" -DestinationPath "pharmacy-native-windows.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-native-windows
+          path: pharmacy-native-windows.zip
+          if-no-files-found: error

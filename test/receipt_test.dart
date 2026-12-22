@@ -50,7 +50,7 @@ void main() {
 
     test('فيه اسم الصيدلية ورقم الفاتورة', () {
       final bytes = EscPosReceiptPrinter.buildEscPos(sample());
-      final decoded = utf8.decode(bytes, allowMalformed: true);
+      final decoded = decodeCp1256(bytes);
       expect(decoded, contains('صيدلية تجريبية'));
       expect(decoded, contains('INV-20261222-101500'));
     });
