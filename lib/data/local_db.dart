@@ -18,7 +18,7 @@ class LocalDb {
       final path = '${await getDatabasesPath()}/pharmacy_native.db';
       _db = await openDatabase(
         path,
-        version: 4,
+        version: 5,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -43,6 +43,7 @@ class LocalDb {
           await _createProductTables(db);
           await _createSaleTables(db);
           await _createReturnTables(db);
+          await _createTransferTables(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,6 +58,7 @@ class LocalDb {
           if (from < 2) await _createProductTables(db);
           if (from < 3) await _createSaleTables(db);
           if (from < 4) await _createReturnTables(db);
+          if (from < 5) await _createTransferTables(db);
         },
       );
       return _db;
@@ -84,6 +86,7 @@ class LocalDb {
     await _createProductTables(db);
     await _createSaleTables(db);
     await _createReturnTables(db);
+    await _createTransferTables(db);
   }
 
   /// جداول المرحلة ٢: الأصناف والتشغيلات والبدائل وطابور المزامنة.
@@ -188,6 +191,33 @@ class LocalDb {
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  }
+
+  /// جداول المرحلة ٥: التحويلات بين الفروع.
+  static Future<void> _createTransferTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        code TEXT,
+        from_branch_id INTEGER,
+        to_branch_id INTEGER,
+        status TEXT DEFAULT 'pending',
+        note TEXT,
+        user_name TEXT,
+        created_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS transfer_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transfer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        product_name TEXT,
+        qty_strips INTEGER DEFAULT 0
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_transfer_items ON transfer_items(transfer_id)');
   }
 
   /// جداول المرحلة ٤: المرتجعات وسطورها.

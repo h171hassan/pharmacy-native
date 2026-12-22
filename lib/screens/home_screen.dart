@@ -9,6 +9,8 @@ import '../data/print_service.dart';
 import '../data/receipt.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
+import '../data/inventory_repository.dart';
+import '../features/inventory/inventory_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/settings/printer_settings_screen.dart';
 import '../features/pos/pos_screen.dart';
@@ -312,6 +314,18 @@ class HomeScreen extends StatelessWidget {
         if (m.phase == 2) {
           Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ProductsScreen(repository: ProductRepository()),
+          ));
+          return;
+        }
+        if (m.phase == 5) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => InventoryScreen(
+              inventory: InventoryRepository(),
+              products: ProductRepository(),
+              branches: user.branchList,
+              currentBranchId: user.branchId,
+              userName: user.name,
+            ),
           ));
           return;
         }

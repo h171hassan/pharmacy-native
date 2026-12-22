@@ -210,6 +210,14 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/return', payload);
       case 'hold':
         return OutboxRequest('POST', '/api/hold', payload);
+      case 'transfer':
+        return OutboxRequest('POST', '/api/transfers', payload);
+      case 'transfer_approve':
+        return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/approve', payload);
+      case 'transfer_reject':
+        return OutboxRequest('POST', '/api/transfers/${payload['transfer_id']}/reject', payload);
+      case 'purchase_order':
+        return OutboxRequest('POST', '/api/purchase-orders', payload);
       case 'sale_cancel':
         return OutboxRequest('POST', '/api/sales/${payload['sale_id']}/cancel', payload);
       case 'substitute':
@@ -244,6 +252,12 @@ class SyncEngine {
         }, where: 'id = ?', whereArgs: [localId]);
       case 'return':
         await db.update('returns', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);
+      case 'transfer':
+        final code = (response['code'] ?? '').toString();
+        await db.update('transfers', {
+          'server_id': newServerId,
+          if (code.isNotEmpty) 'code': code,
+        }, where: 'id = ?', whereArgs: [localId]);
     }
   }
 

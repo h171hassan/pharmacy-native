@@ -144,6 +144,7 @@ class SessionUser {
     this.branchId,
     this.pharmacyName = '',
     this.branches = const [],
+    this.branchList = const [],
     this.raw = const {},
   });
 
@@ -155,6 +156,9 @@ class SessionUser {
   final int? branchId;
   final String pharmacyName;
   final List<String> branches;
+
+  /// الفروع بمعرّفاتها (للتحويلات والمخزون).
+  final List<({int id, String name})> branchList;
   final Map<String, dynamic> raw;
 
   factory SessionUser.fromBootstrap(Map<String, dynamic> boot) {
@@ -162,10 +166,13 @@ class SessionUser {
     final settings = (boot['settings'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     final branchList = (boot['branches'] as List?) ?? const [];
     final branchNames = <String>[];
+    final branchesWithIds = <({int id, String name})>[];
     for (final b in branchList) {
       if (b is Map) {
         final n = b['name'] ?? b['title'];
         if (n != null) branchNames.add(n.toString());
+        final id = (b['id'] as num?)?.toInt();
+        if (id != null && n != null) branchesWithIds.add((id: id, name: n.toString()));
       }
     }
     return SessionUser(
@@ -177,6 +184,7 @@ class SessionUser {
       branchId: LicenseStatus._i(user['branch_id']),
       pharmacyName: LicenseStatus._s(settings['pharmacy_name']),
       branches: branchNames,
+      branchList: branchesWithIds,
       raw: user,
     );
   }

@@ -1,0 +1,331 @@
+import 'dart:convert';
+
+import 'package:sqflite/sqflite.dart' hide Batch;
+
+import 'api_client.dart';
+import 'inventory_math.dart';
+import 'local_db.dart';
+import 'product_models.dart';
+import 'stock_math.dart';
+
+/// سطر مخزون لصنف في فرع.
+class StockLine {
+  const StockLine({required this.product, required this.batches, this.branchId});
+
+  final Product product;
+  final List<Batch> batches;
+  final int? branchId;
+
+  int get strips => StockMath.sellableStrips(batches.map((b) => b.toLike()));
+  int get expired => StockMath.totalStrips(batches.map((b) => b.toLike())) - strips;
+  bool get nearExpiry => batches.any((b) => StockMath.isNearExpiry(b.toLike()));
+  bool get isShortage => strips <= product.minStrips;
+  ShortageInput toShortage() => ShortageInput(
+        productId: product.id ?? 0,
+        name: product.name,
+        stockStrips: strips,
+        minStockStrips: product.minStrips,
+        stripsPerBox: product.unitsPerBox,
+      );
+}
+
+/// تحويل بين فرعين.
+class Transfer {
+  const Transfer({
+    this.id,
+    this.serverId,
+    this.code = '',
+    required this.fromBranchId,
+    required this.toBranchId,
+    this.status = 'pending',
+    this.note = '',
+    this.items = const [],
+    this.createdAt = '',
+  });
+
+  final int? id;
+  final int? serverId;
+  final String code;
+  final int fromBranchId;
+  final int toBranchId;
+  final String status;
+  final String note;
+  final List<TransferItem> items;
+  final String createdAt;
+
+  int get strips => items.fold(0, (s, i) => s + i.qtyStrips);
+
+  String get statusLabel {
+    switch (status) {
+      case 'pending':
+        return 'بانتظار الموافقة';
+      case 'approved':
+        return 'تمت الموافقة';
+      case 'rejected':
+        return 'مرفوض';
+      case 'received':
+        return 'تم الاستلام';
+      default:
+        return status;
+    }
+  }
+}
+
+class TransferItem {
+  const TransferItem({required this.productId, required this.productName, required this.qtyStrips});
+
+  final int productId;
+  final String productName;
+  final int qtyStrips;
+}
+
+/// مستودع المخزون والتحويلات — أوفلاين-فرست: كل خطوة محلية + سطر في الطابور.
+class InventoryRepository {
+  InventoryRepository({Database? db, ApiClient? api}) : _injected = db, api = api;
+
+  final Database? _injected;
+  final ApiClient? api;
+
+  Future<Database?> get _db async => _injected ?? await LocalDb.instance();
+
+  /// مخزون فرع معيّن (أو كل الفروع لو branchId == null).
+  Future<List<StockLine>> stock({int? branchId, String query = ''}) async {
+    final db = await _db;
+    if (db == null) return const [];
+    final where = <String>['is_active = 1'];
+    final args = <Object?>[];
+    if (query.trim().isNotEmpty) {
+      where.add('(name LIKE ? OR barcode LIKE ?)');
+      args.addAll(['%${query.trim()}%', '%${query.trim()}%']);
+    }
+    final products = await db.query('products', where: where.join(' AND '), whereArgs: args);
+    final result = <StockLine>[];
+    for (final row in products) {
+      final product = Product.fromDb(row);
+      final batchRows = branchId == null
+          ? await db.query('batches', where: 'product_id = ?', whereArgs: [product.id])
+          : await db.query('batches',
+              where: 'product_id = ? AND (branch_id = ? OR branch_id IS NULL)',
+              whereArgs: [product.id, branchId]);
+      result.add(StockLine(
+        product: product,
+        batches: batchRows.map(Batch.fromDb).toList(),
+        branchId: branchId,
+      ));
+    }
+    result.sort((a, b) => a.product.name.compareTo(b.product.name));
+    return result;
+  }
+
+  Future<List<ShortageInput>> shortages({int? branchId}) async {
+    final lines = await stock(branchId: branchId);
+    return InventoryMath.shortages(lines.map((l) => l.toShortage()));
+  }
+
+  /// إنشاء طلب تحويل محليًا + سطر مزامنة.
+  Future<int> createTransfer({
+    required int fromBranchId,
+    required int toBranchId,
+    required List<TransferItem> items,
+    String note = '',
+    String userName = '',
+  }) async {
+    final db = await _db;
+    if (db == null) return -1;
+    if (fromBranchId == toBranchId) {
+      throw StateError('الفرع المصدر والهدف لازم يكونوا مختلفين');
+    }
+    return db.transaction((txn) async {
+      final id = await txn.insert('transfers', {
+        'from_branch_id': fromBranchId,
+        'to_branch_id': toBranchId,
+        'status': 'pending',
+        'note': note,
+        'user_name': userName,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      for (final item in items) {
+        await txn.insert('transfer_items', {
+          'transfer_id': id,
+          'product_id': item.productId,
+          'product_name': item.productName,
+          'qty_strips': item.qtyStrips,
+        });
+      }
+      await txn.insert('outbox', {
+        'entity': 'transfer',
+        'op': 'create',
+        'local_id': id,
+        'payload': jsonEncode(transferPayload(
+          fromBranchId: fromBranchId,
+          toBranchId: toBranchId,
+          note: note,
+          items: items,
+        )),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return id;
+    });
+  }
+
+  /// اعتماد التحويل محليًا: خصم من المصدر بترتيب FEFO وإضافة للهدف.
+  Future<void> approveTransfer(int transferId) async {
+    final db = await _db;
+    if (db == null) return;
+    await db.transaction((txn) async {
+      final rows = await txn.query('transfers', where: 'id = ?', whereArgs: [transferId], limit: 1);
+      if (rows.isEmpty) throw StateError('التحويل مش موجود');
+      final from = (rows.first['from_branch_id'] as num).toInt();
+      final to = (rows.first['to_branch_id'] as num).toInt();
+      final items = await txn.query('transfer_items', where: 'transfer_id = ?', whereArgs: [transferId]);
+
+      for (final item in items) {
+        final productId = (item['product_id'] as num).toInt();
+        final qty = (item['qty_strips'] as num).toInt();
+        final batchRows = await txn.query('batches',
+            where: 'product_id = ? AND (branch_id = ? OR branch_id IS NULL)',
+            whereArgs: [productId, from]);
+        final batches = batchRows.map(Batch.fromDb).toList();
+        final allocation = StockMath.allocate(batches.map((b) => b.toLike()), qty);
+        if (!allocation.fulfilled) {
+          throw StateError('${item['product_name']}: المتوفر في الفرع المصدر مش كفاية');
+        }
+        for (final alloc in allocation.allocations) {
+          final batch = batches.firstWhere((b) => b.id == alloc.batch.id);
+          final remaining = batch.qtyStrips - alloc.qty;
+          await txn.update('batches', {'qty_strips': remaining < 0 ? 0 : remaining},
+              where: 'id = ?', whereArgs: [batch.id]);
+          // تشغيلة جديدة في الفرع الهدف بنفس رقم التشغيلة والصلاحية.
+          await txn.insert('batches', {
+            'product_id': productId,
+            'batch_no': batch.batchNo,
+            'expiry_date': batch.expiryDate,
+            'qty_strips': alloc.qty,
+            'cost_strip': batch.costStrip,
+            'bonus_qty': 0,
+            'branch_id': to,
+            'updated_at': DateTime.now().toIso8601String(),
+          });
+        }
+      }
+
+      await txn.update('transfers', {'status': 'approved'}, where: 'id = ?', whereArgs: [transferId]);
+      final serverId = (rows.first['server_id'] as num?)?.toInt();
+      if (serverId != null) {
+        await txn.insert('outbox', {
+          'entity': 'transfer_approve',
+          'op': 'create',
+          'local_id': transferId,
+          'payload': jsonEncode({'transfer_id': serverId}),
+          'status': 'pending',
+          'attempts': 0,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      }
+    });
+  }
+
+  Future<void> rejectTransfer(int transferId, {String reason = ''}) async {
+    final db = await _db;
+    if (db == null) return;
+    await db.update('transfers', {'status': 'rejected'}, where: 'id = ?', whereArgs: [transferId]);
+    final rows = await db.query('transfers', where: 'id = ?', whereArgs: [transferId], limit: 1);
+    final serverId = rows.isEmpty ? null : (rows.first['server_id'] as num?)?.toInt();
+    if (serverId != null) {
+      await db.insert('outbox', {
+        'entity': 'transfer_reject',
+        'op': 'create',
+        'local_id': transferId,
+        'payload': jsonEncode({'transfer_id': serverId, 'reason': reason}),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    }
+  }
+
+  Future<List<Transfer>> transfers() async {
+    final db = await _db;
+    if (db == null) return const [];
+    final rows = await db.query('transfers', orderBy: 'created_at DESC', limit: 100);
+    final result = <Transfer>[];
+    for (final row in rows) {
+      final id = (row['id'] as num).toInt();
+      final items = await db.query('transfer_items', where: 'transfer_id = ?', whereArgs: [id]);
+      result.add(Transfer(
+        id: id,
+        serverId: (row['server_id'] as num?)?.toInt(),
+        code: (row['code'] ?? '').toString(),
+        fromBranchId: (row['from_branch_id'] as num?)?.toInt() ?? 0,
+        toBranchId: (row['to_branch_id'] as num?)?.toInt() ?? 0,
+        status: (row['status'] ?? 'pending').toString(),
+        note: (row['note'] ?? '').toString(),
+        createdAt: (row['created_at'] ?? '').toString(),
+        items: items
+            .map((i) => TransferItem(
+                  productId: (i['product_id'] as num).toInt(),
+                  productName: (i['product_name'] ?? '').toString(),
+                  qtyStrips: (i['qty_strips'] as num?)?.toInt() ?? 0,
+                ))
+            .toList(),
+      ));
+    }
+    return result;
+  }
+
+  /// طلب تحويل زي ما السيرفر بيستقبله.
+  static Map<String, Object?> transferPayload({
+    required int fromBranchId,
+    required int toBranchId,
+    required List<TransferItem> items,
+    String note = '',
+  }) =>
+      {
+        'from_branch_id': fromBranchId,
+        'to_branch_id': toBranchId,
+        'note': note,
+        'items': [
+          for (final i in items) {'product_id': i.productId, 'qty_strips': i.qtyStrips}
+        ],
+      };
+
+  /// طلب شراء زي ما السيرفر بيستقبله (بالعلب).
+  static Map<String, Object?> purchaseOrderPayload({
+    required int supplierId,
+    required List<PurchaseOrderItem> items,
+  }) =>
+      {
+        'supplier_id': supplierId,
+        'items': [
+          for (final i in items)
+            {
+              'product_id': i.productId,
+              'qty_boxes': i.qtyBoxes,
+              'bonus_boxes': i.bonusBoxes,
+              'cost_box': i.costBox,
+              'batch_no': i.batchNo,
+              'expiry_date': i.expiryDate,
+            }
+        ],
+      };
+}
+
+class PurchaseOrderItem {
+  const PurchaseOrderItem({
+    required this.productId,
+    required this.qtyBoxes,
+    this.bonusBoxes = 0,
+    this.costBox = 0,
+    this.batchNo = '',
+    this.expiryDate = '',
+  });
+
+  final int productId;
+  final int qtyBoxes;
+  final int bonusBoxes;
+  final double costBox;
+  final String batchNo;
+  final String expiryDate;
+}
