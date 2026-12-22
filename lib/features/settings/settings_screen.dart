@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
 import '../../data/settings_repository.dart';
@@ -19,99 +20,101 @@ class _Group {
   final List<_Field> fields;
 }
 
-const List<_Group> _schema = [
-  _Group('بيانات الصيدلية', [
-    _Field('pharmacy_name', 'اسم الصيدلية'),
-    _Field('address', 'العنوان'),
-    _Field('phone', 'التليفون'),
-    _Field('commercial_register', 'السجل التجاري'),
-    _Field('tax_number', 'الرقم الضريبي'),
-    _Field('license_number', 'رقم ترخيص الصيدلية'),
-    _Field('currency', 'العملة'),
+List<_Group> _schema = [
+  _Group(tr('بيانات الصيدلية'), [
+    _Field('pharmacy_name', tr('اسم الصيدلية')),
+    _Field('address', tr('العنوان')),
+    _Field('phone', tr('التليفون')),
+    _Field('commercial_register', tr('السجل التجاري')),
+    _Field('tax_number', tr('الرقم الضريبي')),
+    _Field('license_number', tr('رقم ترخيص الصيدلية')),
+    _Field('currency', tr('العملة')),
   ]),
-  _Group('الضرائب والفواتير', [
-    _Field('tax_rate', 'نسبة الضريبة %', type: 'number'),
-    _Field('tax_included', 'السعر شامل الضريبة', type: 'bool'),
-    _Field('invoice_prefix', 'بادئة الفواتير'),
-    _Field('next_invoice_number', 'رقم الفاتورة التالي', type: 'number'),
-    _Field('invoice_number_padding', 'خانات الترقيم', type: 'number'),
-    _Field('receipt_show_tax', 'إظهار الضريبة في الإيصال', type: 'bool'),
-    _Field('receipt_footer', 'تذييل الإيصال'),
+  _Group(tr('الضرائب والفواتير'), [
+    _Field('tax_rate', tr('نسبة الضريبة %'), type: 'number'),
+    _Field('tax_included', tr('السعر شامل الضريبة'), type: 'bool'),
+    _Field('invoice_prefix', tr('بادئة الفواتير')),
+    _Field('next_invoice_number', tr('رقم الفاتورة التالي'), type: 'number'),
+    _Field('invoice_number_padding', tr('خانات الترقيم'), type: 'number'),
+    // بادئة الباركود اللي السيرفر بيولّد بيها باركود الأصناف الجديدة.
+    _Field('barcode_prefix', 'بادئة الباركود (بيتولّد تلقائيًا)'),
+    _Field('receipt_show_tax', tr('إظهار الضريبة في الإيصال'), type: 'bool'),
+    _Field('receipt_footer', tr('تذييل الإيصال')),
   ]),
-  _Group('المخزون', [
-    _Field('fefo_required', 'إجباري FEFO (الأقرب صلاحية أولًا)', type: 'bool'),
-    _Field('expiry_alert_days', 'تنبيه الصلاحية قبل', type: 'select', options: [
-      ['30', '٣٠ يوم'],
-      ['60', '٦٠ يوم'],
-      ['90', '٩٠ يوم'],
+  _Group(tr('المخزون'), [
+    _Field('fefo_required', tr('إجباري FEFO (الأقرب صلاحية أولًا)'), type: 'bool'),
+    _Field('expiry_alert_days', tr('تنبيه الصلاحية قبل'), type: 'select', options: [
+      ['30', tr('٣٠ يوم')],
+      ['60', tr('٦٠ يوم')],
+      ['90', tr('٩٠ يوم')],
     ]),
-    _Field('default_reorder_point', 'حد إعادة الطلب الافتراضي', type: 'number'),
-    _Field('allow_zero_stock_sale', 'البيع لما المخزون صفر', type: 'select', options: [
-      ['0', 'ممنوع'],
-      ['1', 'مسموح'],
+    _Field('default_reorder_point', tr('حد إعادة الطلب الافتراضي'), type: 'number'),
+    _Field('allow_zero_stock_sale', tr('البيع لما المخزون صفر'), type: 'select', options: [
+      ['0', tr('ممنوع')],
+      ['1', tr('مسموح')],
     ]),
-    _Field('sell_by_box', 'بيع بالعلبة', type: 'bool'),
-    _Field('sell_by_strip', 'بيع بالشريط', type: 'bool'),
-    _Field('sell_by_tablet', 'بيع بالقرص', type: 'bool'),
-    _Field('default_tablets_per_strip', 'أقراص/شريط افتراضي', type: 'number'),
+    _Field('sell_by_box', tr('بيع بالعلبة'), type: 'bool'),
+    _Field('sell_by_strip', tr('بيع بالشريط'), type: 'bool'),
+    _Field('sell_by_tablet', tr('بيع بالقرص'), type: 'bool'),
+    _Field('default_tablets_per_strip', tr('أقراص/شريط افتراضي'), type: 'number'),
   ]),
-  _Group('الأسعار والخصومات', [
-    _Field('default_price_source', 'سعر البيع الافتراضي', type: 'select', options: [
-      ['strip', 'سعر الشريط'],
-      ['box', 'سعر العلبة ÷ الشرائط'],
+  _Group(tr('الأسعار والخصومات'), [
+    _Field('default_price_source', tr('سعر البيع الافتراضي'), type: 'select', options: [
+      ['strip', tr('سعر الشريط')],
+      ['box', tr('سعر العلبة ÷ الشرائط')],
     ]),
-    _Field('price_rounding', 'تقريب إجمالي الفاتورة', type: 'select', options: [
-      ['0', 'بدون تقريب'],
-      ['0.25', 'لأقرب ٠.٢٥'],
-      ['0.5', 'لأقرب ٠.٥'],
-      ['1', 'لأقرب جنيه'],
-      ['5', 'لأقرب ٥ جنيه'],
+    _Field('price_rounding', tr('تقريب إجمالي الفاتورة'), type: 'select', options: [
+      ['0', tr('بدون تقريب')],
+      ['0.25', tr('لأقرب ٠.٢٥')],
+      ['0.5', tr('لأقرب ٠.٥')],
+      ['1', tr('لأقرب جنيه')],
+      ['5', tr('لأقرب ٥ جنيه')],
     ]),
-    _Field('delivery_fee', 'رسوم التوصيل', type: 'number'),
-    _Field('cashier_pin_enabled', 'دخول الكاشير بـPIN سريع', type: 'bool'),
-    _Field('max_discount_percent_cashier', 'أقصى خصم كاشير %', type: 'number'),
-    _Field('max_discount_percent_pharmacist', 'أقصى خصم صيدلي %', type: 'number'),
-    _Field('max_discount_percent_manager', 'أقصى خصم مدير %', type: 'number'),
+    _Field('delivery_fee', tr('رسوم التوصيل'), type: 'number'),
+    _Field('cashier_pin_enabled', tr('دخول الكاشير بـPIN سريع'), type: 'bool'),
+    _Field('max_discount_percent_cashier', tr('أقصى خصم كاشير %'), type: 'number'),
+    _Field('max_discount_percent_pharmacist', tr('أقصى خصم صيدلي %'), type: 'number'),
+    _Field('max_discount_percent_manager', tr('أقصى خصم مدير %'), type: 'number'),
   ]),
-  _Group('الطباعة والأجهزة', [
-    _Field('receipt_printer_name', 'طابعة الإيصالات (اسمها في النظام)'),
-    _Field('receipt_width', 'مقاس ورق الإيصال', type: 'select', options: [
-      ['58', '٥٨ مم'],
-      ['80', '٨٠ مم'],
+  _Group(tr('الطباعة والأجهزة'), [
+    _Field('receipt_printer_name', tr('طابعة الإيصالات (اسمها في النظام)')),
+    _Field('receipt_width', tr('مقاس ورق الإيصال'), type: 'select', options: [
+      ['58', tr('٥٨ مم')],
+      ['80', tr('٨٠ مم')],
     ]),
-    _Field('receipt_font', 'حجم خط الإيصال', type: 'number'),
-    _Field('cash_drawer_enabled', 'درج نقود موصول', type: 'bool'),
-    _Field('label_printer_name', 'طابعة الملصقات'),
-    _Field('label_size', 'مقاس الملصق', type: 'select', options: [
-      ['38x25', '٣٨×٢٥ مم'],
-      ['50x25', '٥٠×٢٥ مم'],
-      ['58x40', '٥٨×٤٠ مم'],
-      ['40x30', '٤٠×٣٠ مم'],
-      ['30x20', '٣٠×٢٠ مم'],
+    _Field('receipt_font', tr('حجم خط الإيصال'), type: 'number'),
+    _Field('cash_drawer_enabled', tr('درج نقود موصول'), type: 'bool'),
+    _Field('label_printer_name', tr('طابعة الملصقات')),
+    _Field('label_size', tr('مقاس الملصق'), type: 'select', options: [
+      ['38x25', tr('٣٨×٢٥ مم')],
+      ['50x25', tr('٥٠×٢٥ مم')],
+      ['58x40', tr('٥٨×٤٠ مم')],
+      ['40x30', tr('٤٠×٣٠ مم')],
+      ['30x20', tr('٣٠×٢٠ مم')],
     ]),
-    _Field('scanner_prefix', 'قارئ الباركود Prefix'),
-    _Field('scanner_suffix', 'قارئ الباركود Suffix', type: 'select', options: [
+    _Field('scanner_prefix', tr('قارئ الباركود Prefix')),
+    _Field('scanner_suffix', tr('قارئ الباركود Suffix'), type: 'select', options: [
       ['Enter', 'Enter'],
       ['Tab', 'Tab'],
     ]),
   ]),
-  _Group('النسخ والإشعارات', [
-    _Field('backup_auto', 'نسخة تلقائية يومية', type: 'bool'),
-    _Field('backup_retention_days', 'الاحتفاظ بآخر (نسخة يومية)', type: 'number'),
-    _Field('notify_channel', 'قناة التنبيهات', type: 'select', options: [
-      ['internal', 'داخل السيستم'],
-      ['telegram', 'تليجرام مباشرة بالبوت'],
-      ['whatsapp', 'واتساب عبر مزود Webhook'],
+  _Group(tr('النسخ والإشعارات'), [
+    _Field('backup_auto', tr('نسخة تلقائية يومية'), type: 'bool'),
+    _Field('backup_retention_days', tr('الاحتفاظ بآخر (نسخة يومية)'), type: 'number'),
+    _Field('notify_channel', tr('قناة التنبيهات'), type: 'select', options: [
+      ['internal', tr('داخل السيستم')],
+      ['telegram', tr('تليجرام مباشرة بالبوت')],
+      ['whatsapp', tr('واتساب عبر مزود Webhook')],
     ]),
-    _Field('notify_expiry', 'تنبيه صلاحية', type: 'bool'),
-    _Field('notify_shortages', 'تنبيه نواقص', type: 'bool'),
-    _Field('notify_daily_report', 'تقرير يومي تلقائي', type: 'bool'),
-    _Field('notify_telegram_phone', 'رقم موبايل تليجرام المستلم'),
-    _Field('notify_telegram_bot_token', 'توكن بوت تليجرام (سر، للمدير فقط)', type: 'password'),
-    _Field('notify_telegram_chat_id', 'Telegram Chat ID (يتكتشف تلقائيًا)'),
-    _Field('notify_branch_alerts', 'تنبيهات مجمّعة باسم الفرع', type: 'bool'),
-    _Field('notify_branch_ids', 'فروع التنبيهات (فاضي = كل الفروع النشطة) — مثال: 1003,1004'),
-    _Field('notify_shift_variance', 'تنبيه فروق عهدة الورديات', type: 'bool'),
+    _Field('notify_expiry', tr('تنبيه صلاحية'), type: 'bool'),
+    _Field('notify_shortages', tr('تنبيه نواقص'), type: 'bool'),
+    _Field('notify_daily_report', tr('تقرير يومي تلقائي'), type: 'bool'),
+    _Field('notify_telegram_phone', tr('رقم موبايل تليجرام المستلم')),
+    _Field('notify_telegram_bot_token', tr('توكن بوت تليجرام (سر، للمدير فقط)'), type: 'password'),
+    _Field('notify_telegram_chat_id', tr('Telegram Chat ID (يتكتشف تلقائيًا)')),
+    _Field('notify_branch_alerts', tr('تنبيهات مجمّعة باسم الفرع'), type: 'bool'),
+    _Field('notify_branch_ids', tr('فروع التنبيهات (فاضي = كل الفروع النشطة) — مثال: 1003,1004')),
+    _Field('notify_shift_variance', tr('تنبيه فروق عهدة الورديات'), type: 'bool'),
   ]),
 ];
 
@@ -232,7 +235,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   Future<void> _save() async {
     final changes = _changes();
     if (changes.isEmpty) {
-      setState(() => _notice = 'مفيش تغييرات عشان تتحفظ.');
+      setState(() => _notice = tr('مفيش تغييرات عشان تتحفظ.'));
       return;
     }
     setState(() {
@@ -264,11 +267,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       return Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          appBar: AppBar(title: const Text('الإعدادات والفريق')),
-          body: const Padding(
+          appBar: AppBar(title: Text(tr('الإعدادات والفريق'))),
+          body: Padding(
             padding: EdgeInsets.all(24),
             child: Center(
-              child: Text('الإعدادات والفريق للمدير أو المالك فقط.',
+              child: Text(tr('الإعدادات والفريق للمدير أو المالك فقط.'),
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 14)),
             ),
           ),
@@ -279,14 +282,14 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('الإعدادات والفريق'),
-          bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'الإعدادات'), Tab(text: 'الفريق')]),
+          title: Text(tr('الإعدادات والفريق')),
+          bottom: TabBar(controller: _tabs, tabs: [Tab(text: tr('الإعدادات')), Tab(text: tr('الفريق'))]),
           actions: [
             if (_tabs.index == 0)
               TextButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('حفظ'),
+                label: Text(tr('حفظ')),
               ),
           ],
         ),
@@ -304,13 +307,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       return ListView(
         padding: const EdgeInsets.all(14),
         children: [
-          ErrorBanner(_error ?? 'مفيش إعدادات'),
+          ErrorBanner(_error ?? tr('مفيش إعدادات')),
           const SizedBox(height: 8),
           Center(
             child: FilledButton.icon(
               onPressed: _load,
               icon: const Icon(Icons.refresh),
-              label: const Text('حاول تاني'),
+              label: Text(tr('حاول تاني')),
             ),
           ),
         ],
@@ -346,14 +349,14 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: const Icon(Icons.save_outlined, size: 18),
-                label: Text(changes == 0 ? 'حفظ' : 'حفظ ($changes تغيير)'),
+                label: Text(changes == 0 ? tr('حفظ') : 'حفظ ($changes تغيير)'),
               ),
             ),
             const SizedBox(width: 10),
             OutlinedButton.icon(
               onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('تحديث'),
+              label: Text(tr('تحديث')),
             ),
           ],
         ),
@@ -410,9 +413,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('ربط تليجرام', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(tr('ربط تليجرام'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
-            const Text('حط التوكن ورقم الموبايل، وبعدين اكتشف الـChat ID. التوكن بيتخزن على السيرفر ومش بيرجع للقراءة أبدًا.',
+            Text(tr('حط التوكن ورقم الموبايل، وبعدين اكتشف الـChat ID. التوكن بيتخزن على السيرفر ومش بيرجع للقراءة أبدًا.'),
                 style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
             const SizedBox(height: 10),
             Row(
@@ -423,13 +426,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     icon: _tgBusy
                         ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.send_outlined, size: 16),
-                    label: const Text('اكتشاف Chat ID وإرسال رسالة اختبار', style: TextStyle(fontSize: 12)),
+                    label: Text(tr('اكتشاف Chat ID وإرسال رسالة اختبار'), style: TextStyle(fontSize: 12)),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: _tgBusy ? null : () => _telegramTest('discover'),
-                  child: const Text('اكتشاف بس', style: TextStyle(fontSize: 12)),
+                  child: Text(tr('اكتشاف بس'), style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
@@ -464,9 +467,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         if (!result.sent) {
           _alertsError = result.note.isNotEmpty
               ? 'الرسالة اتبنت بس ما اتبعتتش: ${result.note}'
-              : (result.error.isNotEmpty ? result.error : 'الرسالة اتبنت بس ما اتبعتتش.');
+              : (result.error.isNotEmpty ? result.error : tr('الرسالة اتبنت بس ما اتبعتتش.'));
         } else if (result.text.isEmpty) {
-          _alertsError = 'اتبعتت بس السيرفر مرجّعش نص الرسالة.';
+          _alertsError = tr('اتبعتت بس السيرفر مرجّعش نص الرسالة.');
         }
       });
     } catch (e) {
@@ -486,9 +489,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('تنبيهات الفروع', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(tr('تنبيهات الفروع'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
-            const Text('التنبيهات بتتجمع باسم الفرع في رسالة واحدة للمالك. حدد الفروع فوق أو سيبها فاضية لكل الفروع النشطة.',
+            Text(tr('التنبيهات بتتجمع باسم الفرع في رسالة واحدة للمالك. حدد الفروع فوق أو سيبها فاضية لكل الفروع النشطة.'),
                 style: TextStyle(fontSize: 11.5, color: PharmColors.muted)),
             const SizedBox(height: 10),
             FilledButton.icon(
@@ -496,11 +499,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               icon: _alertsBusy
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.notifications_active_outlined, size: 16),
-              label: const Text('ابعت اختبار', style: TextStyle(fontSize: 12)),
+              label: Text(tr('ابعت اختبار'), style: TextStyle(fontSize: 12)),
             ),
             if (_alertsText != null) ...[
               const SizedBox(height: 10),
-              const Text('معاينة الرسالة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(tr('معاينة الرسالة:'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
               Container(
                 width: double.infinity,
@@ -596,7 +599,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         keyboardType: f.type == 'number' ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
         decoration: InputDecoration(
           labelText: f.label,
-          hintText: f.type == 'password' ? 'من BotFather — بيتخزن على السيرفر ومش بيرجع للقراءة' : null,
+          hintText: f.type == 'password' ? tr('من BotFather — بيتخزن على السيرفر ومش بيرجع للقراءة') : null,
           isDense: true,
           border: const OutlineInputBorder(),
         ),
@@ -608,13 +611,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   Widget _roleLimitsCard() {
     final b = _bundle!;
     final rows = [
-      ['أقصى خصم كاشير', '${b.number('max_discount_percent_cashier').toStringAsFixed(0)}%'],
-      ['أقصى خصم صيدلي', '${b.number('max_discount_percent_pharmacist').toStringAsFixed(0)}%'],
-      ['أقصى خصم مدير', '${b.number('max_discount_percent_manager').toStringAsFixed(0)}%'],
-      ['إلغاء الفاتورة من دور', roleLabel(b.text('cancel_invoice_min_role'))],
-      ['المرتجعات من دور', roleLabel(b.text('return_min_role'))],
-      ['تغيير السعر يحتاج موافقة', b.flag('price_change_approval_required') ? 'نعم' : 'لا'],
-      ['تجاوز الخصم بموافقة مدير', b.flag('discount_approval_required') ? 'نعم' : 'لا'],
+      [tr('أقصى خصم كاشير'), '${b.number('max_discount_percent_cashier').toStringAsFixed(0)}%'],
+      [tr('أقصى خصم صيدلي'), '${b.number('max_discount_percent_pharmacist').toStringAsFixed(0)}%'],
+      [tr('أقصى خصم مدير'), '${b.number('max_discount_percent_manager').toStringAsFixed(0)}%'],
+      [tr('إلغاء الفاتورة من دور'), roleLabel(b.text('cancel_invoice_min_role'))],
+      [tr('المرتجعات من دور'), roleLabel(b.text('return_min_role'))],
+      [tr('تغيير السعر يحتاج موافقة'), b.flag('price_change_approval_required') ? tr('نعم') : tr('لا')],
+      [tr('تجاوز الخصم بموافقة مدير'), b.flag('discount_approval_required') ? tr('نعم') : tr('لا')],
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -623,7 +626,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('صلاحيات الأدوار (من الإعدادات)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(tr('صلاحيات الأدوار (من الإعدادات)'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
             for (final r in rows)
               Padding(
@@ -650,10 +653,10 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('المخازن', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(tr('المخازن'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
             if (wh.isEmpty)
-              const Text('مفيش مخازن مسجلة', style: TextStyle(fontSize: 12, color: PharmColors.muted))
+              Text(tr('مفيش مخازن مسجلة'), style: TextStyle(fontSize: 12, color: PharmColors.muted))
             else
               for (final w in wh)
                 Padding(
@@ -678,7 +681,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     if (bundle == null) {
       return ListView(
         padding: const EdgeInsets.all(14),
-        children: [ErrorBanner(_error ?? 'مفيش بيانات فريق')],
+        children: [ErrorBanner(_error ?? tr('مفيش بيانات فريق'))],
       );
     }
     return RefreshIndicator(
@@ -695,7 +698,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               FilledButton.icon(
                 onPressed: () => _editUser(null),
                 icon: const Icon(Icons.person_add_alt, size: 18),
-                label: const Text('إضافة عضو'),
+                label: Text(tr('إضافة عضو')),
               ),
             ],
           ),
@@ -732,9 +735,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                             style: const TextStyle(fontSize: 11, color: PharmColors.primary, fontWeight: FontWeight.w700)),
                       ),
                       if (!u.active)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsetsDirectional.only(start: 6),
-                          child: Text('موقوف', style: TextStyle(fontSize: 11, color: PharmColors.danger)),
+                          child: Text(tr('موقوف'), style: TextStyle(fontSize: 11, color: PharmColors.danger)),
                         ),
                     ],
                   ),
@@ -744,7 +747,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     [
                       if (u.branchName.isNotEmpty) u.branchName,
                       if (u.phone.isNotEmpty) u.phone,
-                      u.hasPin ? 'PIN مضبوط' : 'مفيش PIN',
+                      u.hasPin ? tr('PIN مضبوط') : tr('مفيش PIN'),
                       if (u.salary > 0) 'راتب ${u.salary.toStringAsFixed(0)}',
                       if (u.commissionPercent > 0) 'عمولة ${u.commissionPercent.toStringAsFixed(0)}%',
                     ].join(' · '),
@@ -756,7 +759,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             IconButton(
               onPressed: () => _editUser(u),
               icon: const Icon(Icons.edit_outlined, size: 20),
-              tooltip: 'تعديل',
+              tooltip: tr('تعديل'),
             ),
           ],
         ),
@@ -843,24 +846,24 @@ class _UserSheetState extends State<_UserSheet> {
     final password = _c['password']!.text.trim();
     final pin = _c['pin']!.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'الاسم مطلوب');
+      setState(() => _error = tr('الاسم مطلوب'));
       return;
     }
     if (email.isEmpty || !email.contains('@')) {
-      setState(() => _error = 'البريد مطلوب وصحيح');
+      setState(() => _error = tr('البريد مطلوب وصحيح'));
       return;
     }
     final isNew = widget.member == null;
     if (isNew && password.length < 10) {
-      setState(() => _error = 'كلمة المرور لازم ١٠ حروف على الأقل');
+      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
       return;
     }
     if (password.isNotEmpty && password.length < 10) {
-      setState(() => _error = 'كلمة المرور لازم ١٠ حروف على الأقل');
+      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
       return;
     }
     if (pin.isNotEmpty && (pin.length < 4 || pin.length > 8 || int.tryParse(pin) == null)) {
-      setState(() => _error = 'الـPIN من ٤ لـ٨ أرقام');
+      setState(() => _error = tr('الـPIN من ٤ لـ٨ أرقام'));
       return;
     }
     final body = <String, dynamic>{
@@ -891,15 +894,15 @@ class _UserSheetState extends State<_UserSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(isNew ? 'عضو فريق جديد' : 'تعديل ${widget.member!.name}',
+              Text(isNew ? tr('عضو فريق جديد') : 'تعديل ${widget.member!.name}',
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 12),
-              _field('name', 'الاسم'),
-              _field('email', 'البريد', keyboard: TextInputType.emailAddress),
-              _field('phone', 'الهاتف', keyboard: TextInputType.phone),
+              _field('name', tr('الاسم')),
+              _field('email', tr('البريد'), keyboard: TextInputType.emailAddress),
+              _field('phone', tr('الهاتف'), keyboard: TextInputType.phone),
               DropdownButtonFormField<String>(
                 initialValue: _role,
-                decoration: const InputDecoration(labelText: 'الدور', isDense: true, border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('الدور'), isDense: true, border: OutlineInputBorder()),
                 items: [
                   for (final entry in kRoles.entries)
                     DropdownMenuItem(value: entry.key, child: Text(entry.value)),
@@ -909,27 +912,27 @@ class _UserSheetState extends State<_UserSheet> {
               const SizedBox(height: 8),
               DropdownButtonFormField<int?>(
                 initialValue: _branchId,
-                decoration: const InputDecoration(labelText: 'الفرع الأساسي', isDense: true, border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('الفرع الأساسي'), isDense: true, border: OutlineInputBorder()),
                 items: [
                   for (final b in widget.branches) DropdownMenuItem(value: b.id, child: Text(b.name)),
                 ],
                 onChanged: (v) => setState(() => _branchId = v),
               ),
               const SizedBox(height: 8),
-              _field('job_title', 'المسمى الوظيفي'),
+              _field('job_title', tr('المسمى الوظيفي')),
               Row(
                 children: [
-                  Expanded(child: _field('salary', 'الراتب الشهري', keyboard: TextInputType.number)),
+                  Expanded(child: _field('salary', tr('الراتب الشهري'), keyboard: TextInputType.number)),
                   const SizedBox(width: 8),
-                  Expanded(child: _field('commission_percent', 'عمولة %', keyboard: TextInputType.number)),
+                  Expanded(child: _field('commission_percent', tr('عمولة %'), keyboard: TextInputType.number)),
                 ],
               ),
-              _field('password', isNew ? 'كلمة المرور (١٠+ حروف)' : 'كلمة مرور جديدة (اختياري)', obscure: true),
-              _field('pin', 'PIN سريع ٤-٨ أرقام (اختياري)', keyboard: TextInputType.number),
+              _field('password', isNew ? tr('كلمة المرور (١٠+ حروف)') : tr('كلمة مرور جديدة (اختياري)'), obscure: true),
+              _field('pin', tr('PIN سريع ٤-٨ أرقام (اختياري)'), keyboard: TextInputType.number),
               if (!isNew)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('نشط', style: TextStyle(fontSize: 13)),
+                  title: Text(tr('نشط'), style: TextStyle(fontSize: 13)),
                   value: _active,
                   onChanged: (v) => setState(() => _active = v),
                 ),
@@ -943,11 +946,11 @@ class _UserSheetState extends State<_UserSheet> {
                   Expanded(
                     child: FilledButton(
                       onPressed: _submit,
-                      child: Text(isNew ? 'إضافة' : 'حفظ'),
+                      child: Text(isNew ? tr('إضافة') : tr('حفظ')),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+                  TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء'))),
                 ],
               ),
             ],

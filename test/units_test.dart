@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/cart_math.dart';
 import 'package:pharmacy_native/data/product_models.dart';
+import 'package:pharmacy_native/data/pricing_math.dart';
 import 'package:pharmacy_native/data/return_math.dart';
 
 void main() {
   returnDisplayTests();
   returnPlanTests();
+  cartTotalsWithUnitsTests();
   group('أسعار الوحدات', () {
     test('سعر الشريط والعلبة والوحدة بيتحسبوا من بعض لو ناقصين', () {
       const p = Product(
@@ -162,6 +164,74 @@ void returnPlanTests() {
       final l = line();
       expect(l.remaining, 24);
       expect(l.remainingUnits, 1);
+    });
+  });
+}
+
+
+// ===== إجمالي السلة والضريبة مع الوحدات (عيب 1260 × 30) =====
+void cartTotalsWithUnitsTests() {
+  group('إجمالي السلة بالوحدات', () {
+    test('علبة واحدة بسعر 1260 = 1260 مش 37800', () {
+      const line = CartLine(
+        productId: 2009,
+        name: 'أتورفاستاتين',
+        unitPrice: 1260,
+        qty: 1,
+        unit: SellUnit.box,
+        unitsPerBox: 30,
+        unitsPerStrip: 10,
+      );
+      const cart = Cart(lines: [line]);
+      expect(line.strips, 30);
+      // السعر لكل شريط = 1260 ÷ 30 = 42
+      expect(line.stripUnitPrice, closeTo(42, 0.0001));
+      // الإجمالي الحقيقي = سعر الوحدة × الكمية
+      expect(line.total, closeTo(1260, 0.0001));
+      expect(cart.subtotal, closeTo(1260, 0.0001));
+    });
+
+    test('٣ أقراص بسعر 4.2 = 12.6 (مش 0.3 × 4.2)', () {
+      const line = CartLine(
+        productId: 2009,
+        name: 'أتورفاستاتين',
+        unitPrice: 4.2,
+        qty: 3,
+        unit: SellUnit.unit,
+        unitsPerBox: 30,
+        unitsPerStrip: 10,
+      );
+      expect(line.strips, closeTo(0.3, 0.0001));
+      expect(line.stripUnitPrice, closeTo(42, 0.0001));
+      expect(line.total, closeTo(12.6, 0.0001));
+    });
+
+    test('شريطين بسعر 42 = 84', () {
+      const line = CartLine(productId: 1, name: 'x', unitPrice: 42, qty: 2, unit: SellUnit.strip);
+      expect(line.strips, 2);
+      expect(line.stripUnitPrice, closeTo(42, 0.0001));
+      expect(line.total, closeTo(84, 0.0001));
+    });
+
+    test('الضريبة والتقريب على الإجمالي الصح مش على المضروب غلط', () {
+      const line = CartLine(
+        productId: 2009,
+        name: 'أتورفاستاتين',
+        unitPrice: 1260,
+        qty: 1,
+        unit: SellUnit.box,
+        unitsPerBox: 30,
+        unitsPerStrip: 10,
+      );
+      final totals = computeTotals(
+        [PricingLine(productId: 2009, category: '', unitPrice: line.stripUnitPrice, qty: line.strips)],
+        taxRate: 14,
+        taxIncluded: true,
+        roundingStep: 0.25,
+      );
+      // الإجمالي 1260 والضريبة جوّاه (شامل) = 1260 × 14/114 ≈ 154.74
+      expect(totals.total, closeTo(1260, 0.5));
+      expect(totals.taxAmount, closeTo(1260 * 14 / 114, 1.5));
     });
   });
 }

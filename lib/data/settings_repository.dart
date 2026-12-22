@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
+import 'auto_sync.dart';
 import 'local_db.dart';
 
 String _str(dynamic v) => v == null ? '' : v.toString();
@@ -177,6 +178,15 @@ class SettingsRepository {
     return existing;
   }
 
+  /// قاعدة البيانات لو متاحة — الشاشات بتشتغل من غيرها في الاختبارات.
+  Future<Database?> _databaseOrNull() async {
+    try {
+      return await _database();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ApiClient> _client() async {
     final client = api ?? await ApiClient.fromSettings();
     api = client;
@@ -210,25 +220,164 @@ class SettingsRepository {
   }
 
   /// بيحفظ التغييرات بس، وبيرجّع عدد الحقول اللي اتغيرت فعلًا على السيرفر.
+  ///
+  /// أوفلاين: التغيير بيتطبق على الكاش المحلي وبيتحفظ في الطابور، ولما النت
+  /// يرجع بيتبعت للسيرفر.
   Future<int> save(Map<String, dynamic> changes) async {
     if (changes.isEmpty) return 0;
     final api = await _client();
-    final res = await api.raw('POST', '/api/settings', body: changes);
-    return _num(res['changed']).toInt();
+    final db = await _databaseOrNull();
+    try {
+      final res = await api.raw('POST', '/api/settings', body: changes);
+      return _num(res['changed']).toInt();
+    } on ApiException catch (e) {
+      if (!e.isNetwork || db == null) rethrow;
+      try {
+      await db.insert('outbox', {
+        'entity': 'settings_save',
+        'op': 'update',
+        'local_id': null,
+        'payload': jsonEncode(changes),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      // نحدّث الكاش عشان الشاشة تعرض القيم الجديدة على طول.
+      final cached = await this.cached();
+      if (cached != null) {
+        final merged = {...cached.toJson(), ...changes};
+        await db.insert(
+          'app_meta',
+          {
+            'key': 'settings_cache',
+            'value': jsonEncode(merged),
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      } catch (_) {
+        // قاعدة بيانات قديمة/ناقصة — بنرجّع خطأ الشبكة الأصلي.
+        throw e;
+      }
+      AutoSync.instance.kick();
+      return changes.length;
+    }
   }
 
   Future<List<TeamMember>> users() async {
     final api = await _client();
-    final res = await api.raw('GET', '/api/users');
-    return ((res['rows'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((u) => TeamMember.fromJson(Map<String, dynamic>.from(u)))
-        .toList();
+    final db = await _databaseOrNull();
+    try {
+      final res = await api.raw('GET', '/api/users');
+      final list = ((res['rows'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((u) => TeamMember.fromJson(Map<String, dynamic>.from(u)))
+          .toList();
+      if (db != null) {
+        try {
+          await _cacheUsers(db, list);
+        } catch (_) {
+          // الكاش المحلي مش متاح (قاعدة قديمة) — القراءة نفسها نجحت.
+        }
+      }
+      return list;
+    } on ApiException catch (e) {
+      if (!e.isNetwork || db == null) rethrow;
+      final List<Map<String, Object?>> rows;
+      try {
+        rows = await db.query('app_users', where: "status <> 'deleted'", orderBy: 'name');
+      } catch (_) {
+        throw e;
+      }
+      if (rows.isEmpty) rethrow;
+      return rows
+          .map((r) => TeamMember.fromJson({
+                'id': (r['server_id'] as num?)?.toInt() ?? 0,
+                'name': r['name'],
+                'email': r['email'],
+                'role': r['role'],
+                'salary': r['salary'],
+                'commission_percent': r['commission'],
+                'branch_id': r['branch_id'],
+                'active': r['active'],
+              }))
+          .toList();
+    }
+  }
+
+  Future<void> _cacheUsers(Database db, List<TeamMember> list) async {
+    await db.transaction((txn) async {
+      for (final m in list) {
+        final json = <String, dynamic>{
+          'id': m.id,
+          'name': m.name,
+          'email': m.email,
+          'role': m.role,
+          'salary': m.salary,
+          'commission_percent': m.commissionPercent,
+          'branch_id': m.branchId,
+          'active': m.active ? 1 : 0,
+        };
+        final id = _num(json['id']).toInt();
+        if (id == 0) continue;
+        final existing = await txn.query('app_users', where: 'server_id = ?', whereArgs: [id], limit: 1);
+        final values = <String, Object?>{
+          'server_id': id,
+          'name': _str(json['name']),
+          'email': _str(json['email']),
+          'role': _str(json['role']),
+          'salary': _num(json['salary']),
+          'commission': _num(json['commission_percent']),
+          'branch_id': json['branch_id'] == null || '${json['branch_id']}'.isEmpty
+              ? null
+              : _num(json['branch_id']).toInt(),
+          'active': _num(json['active']).toInt() == 0 ? 0 : 1,
+          'updated_at': DateTime.now().toIso8601String(),
+        };
+        if (existing.isEmpty) {
+          await txn.insert('app_users', {...values, 'status': 'synced'});
+        } else if ((existing.first['status'] ?? 'synced') == 'synced') {
+          await txn.update('app_users', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+    });
   }
 
   Future<void> createUser(Map<String, dynamic> body) async {
     final api = await _client();
-    await api.raw('POST', '/api/users', body: body);
+    final db = await _databaseOrNull();
+    try {
+      await api.raw('POST', '/api/users', body: body);
+    } on ApiException catch (e) {
+      if (!e.isNetwork || db == null) rethrow;
+      final int localId;
+      try {
+        localId = await db.insert('app_users', {
+        'name': _str(body['name']),
+        'email': _str(body['email']),
+        'role': _str(body['role']),
+        'salary': _num(body['salary']),
+        'commission': _num(body['commission_percent']),
+        'branch_id': body['branch_id'] == null ? null : _num(body['branch_id']).toInt(),
+        'active': 1,
+        'status': 'pending',
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+        await db.insert('outbox', {
+        'entity': 'user_create',
+        'op': 'create',
+        'local_id': localId,
+        'payload': jsonEncode(body),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      } catch (_) {
+        throw e;
+      }
+      AutoSync.instance.kick();
+    }
   }
 
   /// تعديل عضو فريق.
@@ -265,7 +414,45 @@ class SettingsRepository {
       for (final entry in body.entries)
         if (entry.value != null) entry.key: entry.value,
     };
-    await api.raw('PUT', '/api/users/$id', body: merged);
+    try {
+      await api.raw('PUT', '/api/users/$id', body: merged);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final db = await _databaseOrNull();
+      if (db == null) rethrow;
+      try {
+      final rows = await db.query('app_users', where: 'server_id = ?', whereArgs: [id], limit: 1);
+      if (rows.isNotEmpty) {
+        await db.update(
+          'app_users',
+          {
+            if (merged['name'] != null) 'name': _str(merged['name']),
+            if (merged['role'] != null) 'role': _str(merged['role']),
+            if (merged['salary'] != null) 'salary': _num(merged['salary']),
+            if (merged['commission_percent'] != null) 'commission': _num(merged['commission_percent']),
+            if (merged['branch_id'] != null) 'branch_id': _num(merged['branch_id']).toInt(),
+            if (merged['active'] != null) 'active': _num(merged['active']).toInt(),
+            'status': 'pending',
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [rows.first['id']],
+        );
+      }
+      await db.insert('outbox', {
+        'entity': 'user_update',
+        'op': 'update',
+        'local_id': rows.isEmpty ? null : (rows.first['id'] as num).toInt(),
+        'payload': jsonEncode({...merged, 'server_id': id}),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      } catch (_) {
+        throw e;
+      }
+      AutoSync.instance.kick();
+    }
   }
 
   /// ربط تليجرام: اكتشاف Chat ID و/أو إرسال رسالة اختبار.

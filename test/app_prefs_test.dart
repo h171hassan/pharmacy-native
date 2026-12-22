@@ -63,10 +63,10 @@ void main() {
     test('نواقص وصلاحيات قريبة وفرق عهدة وفشل مزامنة', () {
       final alerts = computeAlerts(
         AlertInput(
-          lowStock: [(name: 'بانادول', stock: 0, minStock: 5), (name: 'كتافلام', stock: 20, minStock: 5)],
+          lowStock: [(id: 1, name: 'بانادول', stock: 0, minStock: 5), (id: 2, name: 'كتافلام', stock: 20, minStock: 5)],
           nearExpiry: [
-            (name: 'أموكسيل', batch: 'AM1', expiry: '2026-12-30', daysLeft: 5),
-            (name: 'بعيد', batch: 'X1', expiry: '2028-01-01', daysLeft: 400),
+            (id: 3, name: 'أموكسيل', batch: 'AM1', expiry: '2026-12-30', daysLeft: 5),
+            (id: 4, name: 'بعيد', batch: 'X1', expiry: '2028-01-01', daysLeft: 400),
           ],
           shiftDifference: (cashier: 'حسن', difference: -12.5),
           syncFailures: 2,
@@ -82,14 +82,14 @@ void main() {
     });
 
     test('المفاتيح فيها اليوم عشان التنبيه مايتكررش في نفس اليوم', () {
-      final a1 = computeAlerts(AlertInput(lowStock: [(name: 'صنف', stock: 1, minStock: 5)]), today: DateTime(2026, 12, 22));
-      final a2 = computeAlerts(AlertInput(lowStock: [(name: 'صنف', stock: 1, minStock: 5)]), today: DateTime(2026, 12, 23));
+      final a1 = computeAlerts(AlertInput(lowStock: [(id: 1, name: 'صنف', stock: 1, minStock: 5)]), today: DateTime(2026, 12, 22));
+      final a2 = computeAlerts(AlertInput(lowStock: [(id: 1, name: 'صنف', stock: 1, minStock: 5)]), today: DateTime(2026, 12, 23));
       expect(a1.first.key, isNot(a2.first.key));
       expect(a1.first.key, contains('2026-12-22'));
     });
 
     test('مفيش تنبيهات لما كل حاجة تمام', () {
-      final alerts = computeAlerts(AlertInput(lowStock: [(name: 'صنف', stock: 50, minStock: 5)]), today: DateTime(2026, 12, 22));
+      final alerts = computeAlerts(AlertInput(lowStock: [(id: 1, name: 'صنف', stock: 50, minStock: 5)]), today: DateTime(2026, 12, 22));
       expect(alerts, isEmpty);
     });
   });

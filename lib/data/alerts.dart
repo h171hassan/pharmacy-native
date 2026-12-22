@@ -10,6 +10,7 @@ class AppAlert {
     required this.title,
     required this.detail,
     this.severity = 1,
+    this.productId,
   });
 
   /// مفتاح ثابت للتنبيه (النوع + العنصر + اليوم) — بيمنع التكرار.
@@ -20,6 +21,9 @@ class AppAlert {
 
   /// ١ = عادي، ٢ = مهم.
   final int severity;
+
+  /// الصنف المرتبط بالتنبيه (لو تنبيه مخزون أو صلاحية) — للانتقال لشاشته.
+  final int? productId;
 }
 
 /// مدخلات حساب التنبيهات (بتتجمّع من القاعدة المحلية).
@@ -32,11 +36,11 @@ class AlertInput {
     this.expiryAlertDays = 30,
   });
 
-  /// (اسم الصنف، الرصيد، حد الطلب)
-  final List<({String name, double stock, int minStock})> lowStock;
+  /// (معرّف الصنف، اسمه، الرصيد، حد الطلب)
+  final List<({int id, String name, double stock, int minStock})> lowStock;
 
-  /// (اسم الصنف، رقم التشغيلة، تاريخ الصلاحية، عدد الأيام المتبقية)
-  final List<({String name, String batch, String expiry, int daysLeft})> nearExpiry;
+  /// (معرّف الصنف، اسمه، رقم التشغيلة، تاريخ الصلاحية، عدد الأيام المتبقية)
+  final List<({int id, String name, String batch, String expiry, int daysLeft})> nearExpiry;
 
   final ({String cashier, double difference})? shiftDifference;
   final int syncFailures;
@@ -56,6 +60,7 @@ List<AppAlert> computeAlerts(AlertInput input, {DateTime? today}) {
       title: 'نواقص: ${item.name}',
       detail: 'الرصيد ${item.stock} شريط وحد الطلب ${item.minStock}',
       severity: item.stock == 0 ? 2 : 1,
+      productId: item.id,
     ));
   }
 
@@ -67,6 +72,7 @@ List<AppAlert> computeAlerts(AlertInput input, {DateTime? today}) {
       title: 'صلاحية قريبة: ${batch.name}',
       detail: 'تشغيلة ${batch.batch} تنتهي ${batch.expiry} (باقي ${batch.daysLeft} يوم)',
       severity: batch.daysLeft <= 7 ? 2 : 1,
+      productId: batch.id,
     ));
   }
 
@@ -104,6 +110,7 @@ class AlertStore {
 
   final SharedPreferences _prefs;
   static const _kSeen = 'alerts_seen_keys';
+  static const _kRead = 'alerts_read_keys';
 
   static Future<AlertStore> load() async => AlertStore(await SharedPreferences.getInstance());
 
@@ -114,6 +121,27 @@ class AlertStore {
     final seenSet = seen.toSet();
     return alerts.where((a) => !seenSet.contains(a.key)).toList();
   }
+
+  /// مفاتيح التنبيهات اللي المستخدم قراها.
+  List<String> get read => _prefs.getStringList(_kRead) ?? const [];
+
+  bool isRead(AppAlert alert) => read.contains(alert.key);
+
+  /// عدد التنبيهات الجديدة (اللي لسه ما اتقرتش).
+  int unreadCount(List<AppAlert> alerts) {
+    final readSet = read.toSet();
+    return alerts.where((a) => !readSet.contains(a.key)).length;
+  }
+
+  /// تعليم تنبيه واحد مقروء.
+  Future<void> markRead(List<AppAlert> alerts) async {
+    final merged = {...read, ...alerts.map((a) => a.key)}.toList();
+    final trimmed = merged.length > 400 ? merged.sublist(merged.length - 400) : merged;
+    await _prefs.setStringList(_kRead, trimmed);
+  }
+
+  /// «تحديد الكل كمقروء».
+  Future<void> markAllRead(List<AppAlert> alerts) => markRead(alerts);
 
   Future<void> markSeen(List<AppAlert> alerts) async {
     final merged = {...seen, ...alerts.map((a) => a.key)}.toList();

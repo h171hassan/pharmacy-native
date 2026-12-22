@@ -21,6 +21,7 @@ class CartLine {
     this.unitsPerBox = 1,
     this.unitsPerStrip = 0,
     this.unitLabel = '',
+    this.category = '',
     this.discount = 0,
     this.availableStrips = 0,
   });
@@ -39,6 +40,9 @@ class CartLine {
 
   /// اسم الوحدة المفردة (قرص/فيال…) للعرض في السلة والفاتورة.
   final String unitLabel;
+
+  /// فئة الصنف — بتستخدم في مطابقة العروض.
+  final String category;
 
   /// خصم السطر بالجنيه.
   final double discount;
@@ -76,6 +80,7 @@ class CartLine {
         unitsPerBox: unitsPerBox,
         unitsPerStrip: unitsPerStrip,
         unitLabel: unitLabel,
+        category: category,
         discount: discount ?? this.discount,
         availableStrips: availableStrips,
       );

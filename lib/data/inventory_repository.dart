@@ -43,6 +43,12 @@ class Transfer {
     this.note = '',
     this.items = const [],
     this.createdAt = '',
+    this.fromName = '',
+    this.toName = '',
+    this.approvedBy = 0,
+    this.approvedAt = '',
+    this.receivedAt = '',
+    this.requestedBy = 0,
   });
 
   final int? id;
@@ -53,6 +59,14 @@ class Transfer {
   final String status;
   final String note;
   final List<TransferItem> items;
+
+  /// أسماء الفروع وبيانات الموافقة/الاستلام زي ما السيرفر بيرجّعها.
+  final String fromName;
+  final String toName;
+  final int approvedBy;
+  final String approvedAt;
+  final String receivedAt;
+  final int requestedBy;
   final String createdAt;
 
   int get strips => items.fold(0, (s, i) => s + i.qtyStrips);
@@ -266,7 +280,16 @@ class InventoryRepository {
   Future<void> rejectTransfer(int transferId, {String reason = ''}) async {
     final db = await _db;
     if (db == null) return;
-    await db.update('transfers', {'status': 'rejected'}, where: 'id = ?', whereArgs: [transferId]);
+    // سبب الرفض بيتحفظ محليًا عشان الفرع الطالب يشوفه (السيرفر مش بيرجّعه).
+    await db.update(
+      'transfers',
+      {
+        'status': 'rejected',
+        if (reason.trim().isNotEmpty) 'note': reason.trim(),
+      },
+      where: 'id = ?',
+      whereArgs: [transferId],
+    );
     final rows = await db.query('transfers', where: 'id = ?', whereArgs: [transferId], limit: 1);
     final serverId = rows.isEmpty ? null : (rows.first['server_id'] as num?)?.toInt();
     if (serverId != null) {
@@ -283,6 +306,52 @@ class InventoryRepository {
       AutoSync.instance.kick();
   }
 
+  /// سحب التحويلات من السيرفر — عشان الفرع المطلوب منه يشوف الطلبات الواردة
+  /// وحالتها (موافقة/رفض/استلام) حتى لو ما اتعملتش من جهازه.
+  Future<void> refreshTransfers({ApiClient? api}) async {
+    final db = await _db;
+    if (db == null) return;
+    final client = api ?? this.api ?? await ApiClient.fromSettings();
+    final res = await client.raw('GET', '/api/transfers');
+    final rows = ((res['rows'] as List?) ?? const []).whereType<Map>().toList();
+    await db.transaction((txn) async {
+      for (final raw in rows) {
+        final json = Map<String, dynamic>.from(raw);
+        final serverId = (json['id'] as num?)?.toInt();
+        if (serverId == null) continue;
+        final existing = await txn.query('transfers', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+        final values = <String, Object?>{
+          'server_id': serverId,
+          'code': '${json['code'] ?? ''}',
+          'from_branch_id': (json['from_branch_id'] as num?)?.toInt(),
+          'to_branch_id': (json['to_branch_id'] as num?)?.toInt(),
+          // السيرفر بيسميها pending_approval — بنوحّدها لـpending محليًا.
+          'status': _normalizeStatus('${json['status'] ?? 'pending'}'),
+          'note': '${json['note'] ?? ''}',
+          'created_at': '${json['created_at'] ?? ''}',
+          'from_name': '${json['from_name'] ?? ''}',
+          'to_name': '${json['to_name'] ?? ''}',
+          'approved_by': (json['approved_by'] as num?)?.toInt() ?? 0,
+          'approved_at': '${json['approved_at'] ?? ''}',
+          'received_at': '${json['received_at'] ?? ''}',
+          'requested_by': (json['requested_by'] as num?)?.toInt() ?? 0,
+        };
+        if (existing.isEmpty) {
+          await txn.insert('transfers', values);
+        } else {
+          // الحالة من السيرفر هي الحكم.
+          await txn.update('transfers', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+    });
+  }
+
+  static String _normalizeStatus(String status) => switch (status) {
+        'pending_approval' => 'pending',
+        'in_transit' || 'shipped' => 'in_transit',
+        _ => status,
+      };
+
   Future<List<Transfer>> transfers() async {
     final db = await _db;
     if (db == null) return const [];
@@ -297,9 +366,15 @@ class InventoryRepository {
         code: (row['code'] ?? '').toString(),
         fromBranchId: (row['from_branch_id'] as num?)?.toInt() ?? 0,
         toBranchId: (row['to_branch_id'] as num?)?.toInt() ?? 0,
-        status: (row['status'] ?? 'pending').toString(),
+        status: _normalizeStatus((row['status'] ?? 'pending').toString()),
         note: (row['note'] ?? '').toString(),
         createdAt: (row['created_at'] ?? '').toString(),
+        fromName: (row['from_name'] ?? '').toString(),
+        toName: (row['to_name'] ?? '').toString(),
+        approvedBy: (row['approved_by'] as num?)?.toInt() ?? 0,
+        approvedAt: (row['approved_at'] ?? '').toString(),
+        receivedAt: (row['received_at'] ?? '').toString(),
+        requestedBy: (row['requested_by'] as num?)?.toInt() ?? 0,
         items: items
             .map((i) => TransferItem(
                   productId: (i['product_id'] as num).toInt(),

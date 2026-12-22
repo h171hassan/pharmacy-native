@@ -5,13 +5,17 @@ import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
 import '../../data/alert_service.dart';
 import '../../data/alerts.dart';
+import '../../data/notifications_bridge.dart';
 import '../../widgets/common.dart';
 
 /// جرس التنبيهات: عدد التنبيهات + قائمة التفاصيل، وإرسال إشعارات النظام لو مفعّلة.
 class AlertsBell extends StatefulWidget {
-  const AlertsBell({super.key, required this.prefs});
+  const AlertsBell({super.key, required this.prefs, this.onOpen});
 
   final AppPrefs prefs;
+
+  /// بيتنادى لما المستخدم يضغط تنبيه — الشاشة الأب بتفتح المكان المناسب.
+  final void Function(AppAlert alert)? onOpen;
 
   @override
   State<AlertsBell> createState() => _AlertsBellState();
@@ -19,22 +23,65 @@ class AlertsBell extends StatefulWidget {
 
 class _AlertsBellState extends State<AlertsBell> {
   List<AppAlert> _alerts = const [];
+  Set<String> _read = const {};
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _refresh();
+    // الضغط على إشعار النظام بيفتح نفس الشاشة اللي التنبيه بيودي عليها.
+    const NotificationsBridge().setTapHandler(_handlePayload);
+    const NotificationsBridge().initialPayload().then((payload) {
+      if (payload != null && payload.isNotEmpty) _handlePayload(payload);
+    });
+  }
+
+  /// payload زي low:2001 أو shiftFailed: — بنحوّله لتنبيه ونفتح مكانه.
+  void _handlePayload(String payload) {
+    final parts = payload.split(':');
+    final kindName = parts.first;
+    final productId = parts.length > 1 && parts[1].isNotEmpty ? int.tryParse(parts[1]) : null;
+    final kind = AlertKind.values.firstWhere(
+      (k) => k.name == kindName,
+      orElse: () => AlertKind.syncFailed,
+    );
+    if (!mounted) return;
+    widget.onOpen?.call(AppAlert(
+      key: 'push:$payload',
+      kind: kind,
+      title: '',
+      detail: '',
+      productId: productId,
+    ));
   }
 
   Future<void> _refresh() async {
     final service = AlertService(notificationsEnabled: widget.prefs.notificationsEnabled);
     final alerts = await service.refresh();
+    final store = await AlertStore.load();
     if (!mounted) return;
     setState(() {
       _alerts = alerts;
+      _read = store.read.toSet();
       _loading = false;
     });
+  }
+
+  Future<void> _markAllRead() async {
+    final store = await AlertStore.load();
+    await store.markAllRead(_alerts);
+    if (!mounted) return;
+    setState(() => _read = store.read.toSet());
+  }
+
+  Future<void> _openAlert(AppAlert alert) async {
+    final store = await AlertStore.load();
+    await store.markRead([alert]);
+    if (!mounted) return;
+    setState(() => _read = {..._read, alert.key});
+    Navigator.of(context).pop();
+    widget.onOpen?.call(alert);
   }
 
   IconData _icon(AlertKind kind) {
@@ -52,7 +99,8 @@ class _AlertsBellState extends State<AlertsBell> {
 
   @override
   Widget build(BuildContext context) {
-    final count = _alerts.length;
+    // العداد بيعد الجديد بس — المقروء بيفضل في القايمة بعلامة مقروء.
+    final count = _alerts.where((a) => !_read.contains(a.key)).length;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -77,6 +125,7 @@ class _AlertsBellState extends State<AlertsBell> {
   }
 
   void _show() {
+    final unread = _alerts.where((a) => !_read.contains(a.key)).length;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -96,6 +145,11 @@ class _AlertsBellState extends State<AlertsBell> {
                   Text('التنبيهات (${_alerts.length})',
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const Spacer(),
+                  if (unread > 0)
+                    TextButton(
+                      onPressed: _markAllRead,
+                      child: const Text('تحديد الكل كمقروء', style: TextStyle(fontSize: 12)),
+                    ),
                   TextButton(
                     onPressed: () async {
                       await _refresh();
@@ -116,28 +170,47 @@ class _AlertsBellState extends State<AlertsBell> {
               for (final alert in _alerts)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: PharmCard(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(_icon(alert.kind),
-                            size: 20,
-                            color: alert.severity >= 2 ? PharmColors.danger : PharmColors.warn),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(alert.title,
-                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                              const SizedBox(height: 2),
-                              Text(alert.detail,
-                                  style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
-                            ],
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _openAlert(alert),
+                    child: PharmCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(_icon(alert.kind),
+                              size: 20,
+                              color: _read.contains(alert.key)
+                                  ? PharmColors.muted
+                                  : (alert.severity >= 2 ? PharmColors.danger : PharmColors.warn)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(alert.title,
+                                          style: TextStyle(
+                                              fontWeight: _read.contains(alert.key)
+                                                  ? FontWeight.w500
+                                                  : FontWeight.w700,
+                                              fontSize: 13.5)),
+                                    ),
+                                    if (_read.contains(alert.key))
+                                      const Icon(Icons.done_all, size: 14, color: PharmColors.muted),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(alert.detail,
+                                    style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                          const Icon(Icons.chevron_left, size: 18, color: PharmColors.muted),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -28,6 +28,14 @@ class PartyRepository {
     return rows.map(Customer.fromDb).toList();
   }
 
+  /// عميل واحد بمعرّفه المحلي (بعد الإضافة مثلًا).
+  Future<Customer?> customerById(int id) async {
+    final db = await _db;
+    if (db == null) return null;
+    final rows = await db.query('customers', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : Customer.fromDb(rows.first);
+  }
+
   Future<List<Supplier>> suppliers({String query = ''}) async {
     final db = await _db;
     if (db == null) return const [];

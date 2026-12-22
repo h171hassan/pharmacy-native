@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
@@ -82,11 +83,11 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الورديات والخزنة'),
+        title: Text(tr('الورديات والخزنة')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,
-          tabs: const [Tab(text: 'الوردية'), Tab(text: 'المصروفات')],
+          tabs: [Tab(text: tr('الوردية')), Tab(text: tr('المصروفات'))],
         ),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
@@ -113,13 +114,13 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               children: [
                 const Icon(Icons.lock_open_rounded, size: 40, color: PharmColors.primary),
                 const SizedBox(height: 10),
-                const Text('مفيش وردية مفتوحة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                Text(tr('مفيش وردية مفتوحة'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 4),
-                const Text('افتح وردية بعهدة الخزنة عشان تبدأ البيع والمصروفات.',
+                Text(tr('افتح وردية بعهدة الخزنة عشان تبدأ البيع والمصروفات.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: PharmColors.muted, fontSize: 12.5)),
                 const SizedBox(height: 16),
-                PrimaryButton(label: 'فتح وردية', icon: Icons.lock_open_rounded, onPressed: _openShift),
+                PrimaryButton(label: tr('فتح وردية'), icon: Icons.lock_open_rounded, onPressed: _openShift),
               ],
             ),
           )
@@ -132,26 +133,26 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                   children: [
                     const Icon(Icons.account_balance_wallet_outlined, color: PharmColors.primary),
                     const SizedBox(width: 8),
-                    const Text('وردية مفتوحة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    Text(tr('وردية مفتوحة'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                     const Spacer(),
                     InfoPill(text: _current!.userName.isEmpty ? '—' : _current!.userName, color: PharmColors.primaryDark),
                   ],
                 ),
                 const Divider(),
-                _row('عهدة الفتح', _current!.openingCash),
-                _row('مبيعات كاش', _cashSales),
-                _row('مصروفات كاش', _cashExpenses),
-                _row('المتوقع في الخزنة', _expected, bold: true),
+                _row(tr('عهدة الفتح'), _current!.openingCash),
+                _row(tr('مبيعات كاش'), _cashSales),
+                _row(tr('مصروفات كاش'), _cashExpenses),
+                _row(tr('المتوقع في الخزنة'), _expected, bold: true),
                 const SizedBox(height: 12),
-                PrimaryButton(label: 'إغلاق وعدّ فعلي', icon: Icons.lock_rounded, onPressed: _closeShift),
+                PrimaryButton(label: tr('إغلاق وعدّ فعلي'), icon: Icons.lock_rounded, onPressed: _closeShift),
               ],
             ),
           ),
         const SizedBox(height: 18),
-        const Text('آخر الورديات', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        Text(tr('آخر الورديات'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 8),
         if (_history.isEmpty)
-          const Text('مفيش ورديات سابقة', style: TextStyle(color: PharmColors.muted)),
+          Text(tr('مفيش ورديات سابقة'), style: TextStyle(color: PharmColors.muted)),
         for (final shift in _history)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -166,11 +167,11 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               children: [
                 Row(
                   children: [
-                    Text(shift.userName.isEmpty ? 'مستخدم' : shift.userName,
+                    Text(shift.userName.isEmpty ? tr('مستخدم') : shift.userName,
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     const Spacer(),
                     InfoPill(
-                      text: shift.isOpen ? 'مفتوحة' : 'مقفولة',
+                      text: shift.isOpen ? tr('مفتوحة') : tr('مقفولة'),
                       color: shift.isOpen ? PharmColors.warn : PharmColors.primary,
                     ),
                   ],
@@ -224,7 +225,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               FilledButton.icon(
                 onPressed: _addExpense,
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('مصروف'),
+                label: Text(tr('مصروف')),
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
               ),
             ],
@@ -232,7 +233,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         ),
         Expanded(
           child: _expenses.isEmpty
-              ? const Center(child: Text('مفيش مصروفات', style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش مصروفات'), style: TextStyle(color: PharmColors.muted)))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _expenses.length,
@@ -286,7 +287,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
     final value = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('عهدة فتح الخزنة'),
+        title: Text(tr('عهدة فتح الخزنة')),
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -294,10 +295,10 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           decoration: const InputDecoration(hintText: '0.00'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text.trim()) ?? 0),
-            child: const Text('فتح'),
+            child: Text(tr('فتح')),
           ),
         ],
       ),
@@ -321,7 +322,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
     final value = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('العد الفعلي للكاش'),
+        title: Text(tr('العد الفعلي للكاش')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,10 +338,10 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text.trim()) ?? 0),
-            child: const Text('إغلاق'),
+            child: Text(tr('إغلاق')),
           ),
         ],
       ),
@@ -381,22 +382,22 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('مصروف جديد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                Text(tr('مصروف جديد'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 14),
-                const FieldLabel('البند'),
-                TextField(controller: category, decoration: const InputDecoration(hintText: 'كهربا / إيجار / نظافة')),
+                FieldLabel(tr('البند')),
+                TextField(controller: category, decoration: InputDecoration(hintText: tr('كهربا / إيجار / نظافة'))),
                 const SizedBox(height: 12),
-                const FieldLabel('المبلغ'),
+                FieldLabel(tr('المبلغ')),
                 TextField(
                   controller: amount,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 ),
                 const SizedBox(height: 12),
-                const FieldLabel('طريقة الدفع'),
+                FieldLabel(tr('طريقة الدفع')),
                 Row(
                   children: [
-                    for (final m in const [('cash', 'كاش'), ('card', 'كارت'), ('wallet', 'محفظة')])
+                    for (final m in [('cash', tr('كاش')), ('card', tr('كارت')), ('wallet', tr('محفظة'))])
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 8),
                         child: ChoiceChip(
@@ -413,13 +414,13 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                 ),
                 const SizedBox(height: 16),
                 PrimaryButton(
-                  label: 'حفظ المصروف',
+                  label: tr('حفظ المصروف'),
                   icon: Icons.save_outlined,
                   onPressed: () async {
                     final value = double.tryParse(amount.text.trim()) ?? 0;
                     if (category.text.trim().isEmpty || value <= 0) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('اكتب البند والمبلغ')),
+                        SnackBar(content: Text(tr('اكتب البند والمبلغ'))),
                       );
                       return;
                     }

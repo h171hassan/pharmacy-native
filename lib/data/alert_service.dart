@@ -34,13 +34,13 @@ class AlertService {
       byProduct.putIfAbsent(batch.productId, () => []).add(batch);
     }
 
-    final lowStock = <({String name, double stock, int minStock})>[];
-    final nearExpiry = <({String name, String batch, String expiry, int daysLeft})>[];
+    final lowStock = <({int id, String name, double stock, int minStock})>[];
+    final nearExpiry = <({int id, String name, String batch, String expiry, int daysLeft})>[];
     for (final product in products) {
       final own = byProduct[product.id] ?? const <Batch>[];
       final sellable = StockMath.sellableStrips(own.map((b) => b.toLike()));
       if (sellable <= product.minStrips) {
-        lowStock.add((name: product.name, stock: sellable, minStock: product.minStrips));
+        lowStock.add((id: product.id ?? 0, name: product.name, stock: sellable, minStock: product.minStrips));
       }
       for (final batch in own) {
         final expiry = DateTime.tryParse(batch.expiryDate);
@@ -49,7 +49,7 @@ class AlertService {
             .difference(DateTime(now.year, now.month, now.day))
             .inDays;
         if (days < 0 || days > 30) continue;
-        nearExpiry.add((name: product.name, batch: batch.batchNo, expiry: batch.expiryDate, daysLeft: days));
+        nearExpiry.add((id: product.id ?? 0, name: product.name, batch: batch.batchNo, expiry: batch.expiryDate, daysLeft: days));
       }
     }
     nearExpiry.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
@@ -91,7 +91,13 @@ class AlertService {
       if (fresh.isNotEmpty) {
         await _bridge.requestPermission();
         for (var i = 0; i < fresh.length && i < 5; i++) {
-          await _bridge.show(title: fresh[i].title, body: fresh[i].detail, id: i + 1);
+          await _bridge.show(
+            title: fresh[i].title,
+            body: fresh[i].detail,
+            id: i + 1,
+            // payload بسيط: نوع التنبيه + معرّف الصنف لو موجود
+            payload: '${fresh[i].kind.name}:${fresh[i].productId ?? ''}',
+          );
         }
         await store.markSeen(fresh);
       }

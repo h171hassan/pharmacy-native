@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
 import '../../data/product_models.dart';
@@ -38,7 +39,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
     final batches = await widget.repository.batchesFor(widget.productId);
-    final subs = await widget.repository.substitutesFor(product);
+    // البدائل من السيرفر (نفس المادة الفعالة) ولو مش متاح نرجع للحساب المحلي.
+    var subs = const <ProductRow>[];
+    final serverId = product.serverId;
+    if (serverId != null && product.activeIngredient.trim().isNotEmpty) {
+      try {
+        subs = await widget.repository.alternatives(serverId);
+      } catch (_) {
+        subs = const [];
+      }
+    }
+    if (subs.isEmpty) subs = await widget.repository.substitutesFor(product);
     if (!mounted) return;
     setState(() {
       _product = product;
@@ -55,11 +66,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final product = _product;
     return Scaffold(
       appBar: AppBar(
-        title: Text(product?.name ?? 'الصنف'),
+        title: Text(product?.name ?? tr('الصنف')),
         actions: [
           if (product != null)
             IconButton(
-              tooltip: 'تعديل الصنف',
+              tooltip: tr('تعديل الصنف'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 final saved = await showProductForm(context, repository: widget.repository, initial: product);
@@ -78,12 +89,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               backgroundColor: PharmColors.primary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('تشغيلة جديدة'),
+              label: Text(tr('تشغيلة جديدة')),
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
           : product == null
-              ? const Center(child: Text('الصنف مش موجود'))
+              ? Center(child: Text(tr('الصنف مش موجود')))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                   children: [
@@ -91,20 +102,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     const SizedBox(height: 14),
                     _statsRow(),
                     const SizedBox(height: 18),
-                    const Text('التشغيلات (الأقرب انتهاءً أولًا)',
+                    Text(tr('التشغيلات (الأقرب انتهاءً أولًا)'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
                     if (_batches.isEmpty)
-                      _hint('مفيش تشغيلات للصنف ده. أضف تشغيلة عشان يظهر في الكاشير.')
+                      _hint(tr('مفيش تشغيلات للصنف ده. أضف تشغيلة عشان يظهر في الكاشير.'))
                     else
                       ..._fefoList(),
                     const SizedBox(height: 18),
-                    const Text('البدائل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text(tr('البدائل'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
                     if (_substitutes.isEmpty)
                       _hint(product.activeIngredient.trim().isEmpty
-                          ? 'مفيش مادة فعالة مسجلة للصنف، فمفيش بدائل مقترحة.'
-                          : 'مفيش بدائل بنفس المادة الفعالة.')
+                          ? tr('مفيش مادة فعالة مسجلة للصنف، فمفيش بدائل مقترحة.')
+                          : tr('مفيش بدائل بنفس المادة الفعالة.'))
                     else
                       ..._substitutes.map(_substituteTile),
                   ],
@@ -141,17 +152,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ],
           ),
           const Divider(),
-          _row('الباركود', p.barcode.isEmpty ? '—' : p.barcode, mono: true),
-          _row('الشركة', p.company.isEmpty ? '—' : p.company),
-          _row('سعر العلبة', p.boxPrice > 0
+          _row(tr('الباركود'), p.barcode.isEmpty ? 'لسه ما اتولّدش — بيتولّد من السيرفر' : p.barcode, mono: true),
+          if (p.activeIngredient.trim().isNotEmpty) _row('المادة الفعالة', p.activeIngredient),
+          _row(tr('الشركة'), p.company.isEmpty ? '—' : p.company),
+          _row(tr('سعر العلبة'), p.boxPrice > 0
               ? '${p.boxPrice.toStringAsFixed(2)} ج.م${p.unitsPerBox > 1 ? ' (${p.unitsPerBox} شريط)' : ''}'
               : '—'),
-          _row('سعر الشريط', p.stripPrice > 0 ? '${p.stripPrice.toStringAsFixed(2)} ج.م' : '—'),
+          _row(tr('سعر الشريط'), p.stripPrice > 0 ? '${p.stripPrice.toStringAsFixed(2)} ج.م' : '—'),
           if (p.canSellUnit)
             _row('سعر ${p.unitKindLabel}',
                 '${p.singleUnitPrice.toStringAsFixed(2)} ج.م${p.unitsPerStrip > 0 ? ' (${p.unitsPerStrip} ${p.unitKindLabel}/شريط)' : ''}'),
-          if (p.unitKind.isNotEmpty) _row('نوع الوحدة', p.unitKindLabel),
-          _row('شريط في العلبة', '${p.unitsPerBox}'),
+          if (p.unitKind.isNotEmpty) _row(tr('نوع الوحدة'), p.unitKindLabel),
+          _row(tr('شريط في العلبة'), '${p.unitsPerBox}'),
         ],
       ),
     );
@@ -164,11 +176,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final avgCost = StockMath.averageCost(_likes);
     return Row(
       children: [
-        _stat('صالح للصرف', '$sellable', PharmColors.primary),
+        _stat(tr('صالح للصرف'), '$sellable', PharmColors.primary),
         const SizedBox(width: 10),
-        _stat('منتهي', '$expired', expired > 0 ? PharmColors.danger : PharmColors.muted),
+        _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.danger : PharmColors.muted),
         const SizedBox(width: 10),
-        _stat('متوسط التكلفة', avgCost.toStringAsFixed(2), PharmColors.muted),
+        _stat(tr('متوسط التكلفة'), avgCost.toStringAsFixed(2), PharmColors.muted),
       ],
     );
   }
@@ -249,7 +261,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(b.batchNo.isEmpty ? 'بدون رقم' : b.batchNo,
+                Text(b.batchNo.isEmpty ? tr('بدون رقم') : b.batchNo,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                 Text(
                   '${b.expiryDate.isEmpty ? 'بدون صلاحية' : b.expiryDate} · ${b.qtyStrips} شريط · ${b.costStrip.toStringAsFixed(2)} ج.م',
@@ -259,9 +271,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
           if (expired)
-            const InfoPill(text: 'منتهي', color: PharmColors.danger)
+            InfoPill(text: tr('منتهي'), color: PharmColors.danger)
           else if (near)
-            const InfoPill(text: 'قرب ينتهي', color: PharmColors.warn),
+            InfoPill(text: tr('قرب ينتهي'), color: PharmColors.warn),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert_rounded, color: PharmColors.muted, size: 20),
             onSelected: (value) async {
@@ -273,11 +285,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 final ok = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('حذف التشغيلة'),
+                    title: Text(tr('حذف التشغيلة')),
                     content: Text('حذف التشغيلة ${b.batchNo} من الجهاز؟ العملية هتتم مزامنتها مع السيرفر.'),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حذف'))),
                     ],
                   ),
                 );
@@ -287,14 +299,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 }
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('تعديل')),
-              PopupMenuItem(value: 'delete', child: Text('حذف')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'edit', child: Text(tr('تعديل'))),
+              PopupMenuItem(value: 'delete', child: Text(tr('حذف'))),
             ],
           ),
         ],
       ),
     );
+  }
+
+  /// فرق السعر عن الصنف الحالي (أرخص/أغلى).
+  String _priceDiff(Product other) {
+    final base = _product?.stripPrice ?? 0;
+    if (base <= 0 || other.stripPrice <= 0) return '';
+    final diff = other.stripPrice - base;
+    if (diff.abs() < 0.01) return 'نفس السعر';
+    return diff < 0
+        ? 'أرخص ${diff.abs().toStringAsFixed(2)}'
+        : 'أغلى ${diff.toStringAsFixed(2)}';
+  }
+
+  String _qty(double v) {
+    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+    final text = v.toStringAsFixed(2);
+    return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
   }
 
   Widget _substituteTile(ProductRow row) {
@@ -328,8 +357,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
               ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('${row.product.stripPrice.toStringAsFixed(2)} ج.م',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                  Text(_priceDiff(row.product), style: const TextStyle(fontSize: 10.5, color: PharmColors.muted)),
+                ],
+              ),
+              const SizedBox(width: 8),
               InfoPill(
-                text: row.sellable > 0 ? '${row.sellable} شريط' : 'غير متوفر',
+                text: row.sellable > 0 ? 'متاح ${_qty(row.sellable)}' : tr('غير متوفر'),
                 color: row.sellable > 0 ? PharmColors.primary : PharmColors.danger,
               ),
             ],

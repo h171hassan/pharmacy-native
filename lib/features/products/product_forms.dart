@@ -155,7 +155,7 @@ class _ProductSheetState extends State<_ProductSheet> {
               validator: (v) => (v == null || v.trim().isEmpty) ? 'اسم الصنف مطلوب' : null,
             ),
             const SizedBox(height: 12),
-            const FieldLabel('الباركود', hint: 'اختياري'),
+            const FieldLabel('الباركود', hint: 'اختياري — لو سايبه فاضي السيرفر بيولّد باركود تلقائي'),
             TextFormField(
               controller: _barcode,
               keyboardType: TextInputType.number,

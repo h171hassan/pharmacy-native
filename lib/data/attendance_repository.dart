@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'api_client.dart';
+import 'auto_sync.dart';
+import 'local_db.dart';
 
 double _num(dynamic v) {
   if (v == null) return 0;
@@ -51,10 +55,13 @@ class AttendanceRow {
 
 /// نتيجة تسجيل حضور/انصراف.
 class ClockResult {
-  const ClockResult({required this.action, this.time = '', this.error = ''});
+  const ClockResult({required this.action, this.time = '', this.error = '', this.offline = false});
   final String action; // in | out
   final String time;
   final String error;
+
+  /// اتسجل محليًا ومستني المزامنة (الشبكة كانت مقطوعة).
+  final bool offline;
   bool get isIn => action == 'in';
 }
 
@@ -87,13 +94,21 @@ class AttendanceRepository {
       } else {
         await temp.loginPassword(email: email, password: secret);
       }
+      final cookie = temp.sessionCookie;
       final res = await temp.raw('POST', '/api/attendance/clock', body: {
         if (branchId != null) 'branch_id': branchId,
       });
+      // بنحفظ جلسة الموظف عشان نقدر نبعته في المزامنة لو الشبكة قطعت بعد كده.
+      if (cookie != null && cookie.isNotEmpty) {
+        await LocalDb.set('att_cookie', cookie);
+      }
       return ClockResult(
         action: _str(res['action']).isEmpty ? 'in' : _str(res['action']),
         time: _str(res['time'] ?? res['clock_in'] ?? res['clock_out']),
       );
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      return _queueOfflineClock(email: email, branchId: branchId);
     } finally {
       try {
         await temp.logout();
@@ -101,6 +116,52 @@ class AttendanceRepository {
         // الخروج من العميل المؤقت مش مهم لو الشبكة قطعت.
       }
     }
+  }
+
+  /// الشبكة مقطوعة: بنسجل الحضور/الانصراف محليًا ونبعته أول ما ترجع.
+  Future<ClockResult> _queueOfflineClock({required String email, int? branchId}) async {
+    final db = await LocalDb.instance();
+    final now = DateTime.now();
+    final today = now.toIso8601String().substring(0, 10);
+    var kind = 'in';
+    if (db != null) {
+      // لو فيه حضور مفتوح النهاردة لنفس الموظف → دي بصمة انصراف.
+      final open = await db.query('attendance_log',
+          where: "user_email = ? AND kind = 'in' AND at LIKE ?",
+          whereArgs: [email, '$today%'],
+          orderBy: 'id DESC',
+          limit: 1);
+      if (open.isNotEmpty) kind = 'out';
+      await db.insert('attendance_log', {
+        'user_email': email,
+        'branch_id': branchId,
+        'kind': kind,
+        'at': now.toIso8601String(),
+        'status': 'pending',
+      });
+      await db.insert('outbox', {
+        'entity': 'attendance_clock',
+        'op': 'create',
+        'local_id': null,
+        'payload': jsonEncode({
+          'email': email,
+          'branch_id': branchId,
+          'kind': kind,
+          'at': now.toIso8601String(),
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': now.toIso8601String(),
+      });
+    }
+    AutoSync.instance.kick();
+    final h = now.hour % 12 == 0 ? 12 : now.hour % 12;
+    final m = now.minute.toString().padLeft(2, '0');
+    return ClockResult(
+      action: kind,
+      time: '$h:$m',
+      offline: true,
+    );
   }
 
   /// حضور اليوم (أو الشهر) من /api/hr.

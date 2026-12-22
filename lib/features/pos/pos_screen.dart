@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
+import '../../app/qty_format.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/cart_math.dart';
+import '../../data/inventory_repository.dart';
 import '../../data/product_repository.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt.dart';
@@ -43,7 +45,12 @@ class PosScreen extends StatefulWidget {
 class _PosScreenState extends State<PosScreen> {
   final _search = TextEditingController();
   Cart _cart = const Cart();
-  List<ProductRow> _results = const [];
+  /// قايمة الأصناف اللي بتظهر تحت البحث — بتحمّل بالتدريج مع التمرير.
+  List<ProductRow> _browse = const [];
+  bool _browseLoading = false;
+  bool _browseDone = false;
+  final ScrollController _browseScroll = ScrollController();
+  static const _browsePage = 30;
   bool _searching = false;
   int _heldCount = 0;
   Map<int, ({double box, double strip})> _branchPrices = const {};
@@ -54,6 +61,12 @@ class _PosScreenState extends State<PosScreen> {
   @override
   void initState() {
     super.initState();
+    _browseScroll.addListener(() {
+      if (_browseScroll.position.pixels >= _browseScroll.position.maxScrollExtent - 200) {
+        _loadBrowse();
+      }
+    });
+    _loadBrowse(reset: true);
     _loadHeld();
     _loadBranchPrices();
     _loadPricing();
@@ -78,9 +91,11 @@ class _PosScreenState extends State<PosScreen> {
         for (final line in _cart.lines)
           PricingLine(
             productId: line.productId,
-            category: '',
-            unitPrice: line.unitPrice,
-            qty: line.strips.toDouble(),
+            category: line.category,
+            // السعر هنا لكل شريط والكمية بالشرائط — عشان الإجمالي يطلع صح
+            // مهما كانت الوحدة المختارة (علبة/شريط/قرص).
+            unitPrice: line.stripUnitPrice,
+            qty: line.strips,
           ),
       ];
 
@@ -106,6 +121,14 @@ class _PosScreenState extends State<PosScreen> {
         roundingStep: _pricing.roundingStep,
       );
 
+  /// رصيد الأصناف المعروضة في الفروع التانية (productId → {branchId: شرائط}).
+  Map<int, Map<int, double>> _otherStock = const {};
+  Map<int, String> _branchNames = const {};
+
+  /// رصيد الأصناف في الفروع التانية من السيرفر (بالاسم) — بيستخدمه العرض
+  /// لما يكون الصنف مخزونه صفر في الفرع الحالي.
+  Map<String, List<({String branch, double qty})>> _serverBranchStock = const {};
+
   ({double box, double strip})? _priceFor(ProductRow row) {
     final serverId = row.product.serverId;
     if (serverId == null) return null;
@@ -115,7 +138,74 @@ class _PosScreenState extends State<PosScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _browseScroll.dispose();
     super.dispose();
+  }
+
+  /// تحميل صفحة من الأصناف (أو إعادة من الأول لما البحث يتغير).
+  Future<void> _loadBrowse({bool reset = false}) async {
+    if (_browseLoading) return;
+    if (!reset && _browseDone) return;
+    setState(() => _browseLoading = true);
+    final offset = reset ? 0 : _browse.length;
+    final rows = await widget.products.page(
+      query: _search.text,
+      offset: offset,
+      limit: _browsePage,
+      branchId: widget.branchId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _browse = reset ? rows : [..._browse, ...rows];
+      _browseDone = rows.length < _browsePage;
+      _browseLoading = false;
+    });
+    await _loadOtherBranchStock();
+  }
+
+  /// الأصناف اللي مخزونها صفر في فرع الكاشير — بنجيب رصيدها في الفروع التانية
+  /// عشان نعرض «متوفر في: فرع … (X شريط)» وزرار طلب تحويل.
+  Future<void> _loadOtherBranchStock() async {
+    if (widget.branchId == null) return;
+    final outIds = [
+      for (final row in _browse)
+        if (row.sellable <= 0 && row.product.id != null) row.product.id!,
+    ];
+    if (outIds.isEmpty) return;
+    final stock = await widget.products.stockByBranch(outIds);
+    final names = _branchNames.isEmpty ? await widget.products.branchNames() : _branchNames;
+    // لو مفيش رصيد في الفروع التانية محليًا، بنسأل السيرفر (بيانات الفروع كلها).
+    var serverStock = _serverBranchStock;
+    final anyLocal = stock.values.any((m) => m.entries.any((e) => e.key != widget.branchId));
+    if (!anyLocal || serverStock.isEmpty) {
+      serverStock = await widget.products.stockByBranchFromServer();
+    }
+    if (!mounted) return;
+    setState(() {
+      _otherStock = stock;
+      _branchNames = names;
+      _serverBranchStock = serverStock;
+    });
+  }
+
+  /// أقرب فرع فيه رصيد للصنف + الكمية.
+  /// أقرب فرع فيه رصيد من بيانات السيرفر (بالاسم) — لو المحلي مفيهوش.
+  ({String branch, double qty})? _serverElsewhere(String productName) {
+    final rows = _serverBranchStock[productName.trim()];
+    if (rows == null || rows.isEmpty) return null;
+    final mine = _branchLabel(widget.branchId ?? 0);
+    final others = rows.where((r) => r.qty > 0 && r.branch != mine).toList()
+      ..sort((a, b) => b.qty.compareTo(a.qty));
+    return others.isEmpty ? null : others.first;
+  }
+
+  ({int branchId, double qty})? _bestOtherBranch(int productId) {
+    final map = _otherStock[productId];
+    if (map == null || map.isEmpty) return null;
+    final entries = map.entries.where((e) => e.key != widget.branchId).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    if (entries.isEmpty) return null;
+    return (branchId: entries.first.key, qty: entries.first.value);
   }
 
   Future<void> _loadHeld() async {
@@ -125,21 +215,208 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _runSearch(String value) async {
-    final q = value.trim();
-    if (q.isEmpty) {
-      setState(() => _results = const []);
-      return;
-    }
     setState(() => _searching = true);
-    final rows = await widget.products.list(query: q);
+    // القايمة بتتفلتر فورًا من نفس المصدر (بالبحث في الاسم/الباركود/المادة الفعالة).
+    await _loadBrowse(reset: true);
     if (!mounted) return;
-    setState(() {
-      _results = rows;
-      _searching = false;
-    });
+    setState(() => _searching = false);
   }
 
-  void _add(ProductRow row, {SellUnit unit = SellUnit.strip}) {
+  /// قايمة الأصناف تحت البحث: اسم، سعر الوحدة، والمخزون — والضغط بيضيف للسلة.
+  Widget _productPanel() {
+    final rows = _browse;
+    return Container(
+      height: 240,
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: PharmColors.line),
+      ),
+      child: rows.isEmpty && !_browseLoading
+          ? Center(
+              child: Text(
+                _search.text.trim().isEmpty ? 'مفيش أصناف متسحبة — اسحب من السيرفر' : 'مفيش نتائج للبحث',
+                style: const TextStyle(fontSize: 12.5, color: PharmColors.muted),
+              ),
+            )
+          : ListView.builder(
+              controller: _browseScroll,
+              itemCount: rows.length + (_browseLoading || !_browseDone ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index >= rows.length) {
+                  return const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Center(child: SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+                  );
+                }
+                final row = rows[index];
+                final p = row.product;
+                final branch = _priceFor(row);
+                final strip = (branch != null && branch.strip > 0) ? branch.strip : p.stripPrice;
+                final box = (branch != null && branch.box > 0) ? branch.box : p.boxPrice;
+                final single = p.singleUnitPrice;
+                final out = row.sellable <= 0;
+                final localElsewhere = out && p.id != null ? _bestOtherBranch(p.id!) : null;
+                final serverElsewhere = (out && localElsewhere == null) ? _serverElsewhere(p.name) : null;
+                final elsewhere = localElsewhere != null || serverElsewhere != null;
+                return InkWell(
+                  onTap: out ? null : () => _add(row),
+                  child: Opacity(
+                    opacity: out && !elsewhere ? 0.45 : 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(p.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    'شريط ${strip.toStringAsFixed(2)}',
+                                    if (box > 0) 'علبة ${box.toStringAsFixed(2)}',
+                                    if (single > 0 && p.canSellUnit) '${p.unitKindLabel} ${single.toStringAsFixed(2)}',
+                                    out
+                                        ? 'مخزون صفر'
+                                        : 'متاح ${formatPacks(row.sellable, stripsPerBox: p.unitsPerBox.toDouble(), unitsPerStrip: p.unitsPerStrip.toDouble(), unitLabel: p.unitKindLabel)}',
+                                  ].join(' · '),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: elsewhere
+                                        ? PharmColors.warn
+                                        : (out ? PharmColors.danger : PharmColors.muted),
+                                  ),
+                                ),
+                                if (elsewhere)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.swap_horiz_rounded, size: 14, color: PharmColors.warn),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            '${tr('متوفر في')}: ${localElsewhere != null ? _branchLabel(localElsewhere.branchId) : serverElsewhere!.branch}'
+                                            ' (${formatPacks(localElsewhere?.qty ?? serverElsewhere!.qty, stripsPerBox: p.unitsPerBox.toDouble(), unitsPerStrip: p.unitsPerStrip.toDouble(), unitLabel: p.unitKindLabel)})',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: PharmColors.warn,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: localElsewhere != null
+                                              ? () => _requestTransfer(row, localElsewhere)
+                                              : null,
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                                            minimumSize: const Size(0, 28),
+                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                          ),
+                                          child: Text(tr('طلب تحويل'), style: const TextStyle(fontSize: 11)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: out ? null : () => _add(row),
+                            child: const Text('شريط', style: TextStyle(fontSize: 11.5)),
+                          ),
+                          if (box > 0)
+                            TextButton(
+                              onPressed: out ? null : () => _add(row, unit: SellUnit.box),
+                              child: const Text('علبة', style: TextStyle(fontSize: 11.5)),
+                            ),
+                          if (p.canSellUnit)
+                            TextButton(
+                              onPressed: out ? null : () => _add(row, unit: SellUnit.unit),
+                              child: Text(p.unitKindLabel, style: const TextStyle(fontSize: 11.5)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  String _branchLabel(int id) {
+    final name = _branchNames[id];
+    return (name == null || name.isEmpty) ? '${tr('فرع')} $id' : name;
+  }
+
+  /// طلب تحويل من الفرع اللي فيه الصنف لفرع الكاشير — بيدخل نفس دورة التحويل.
+  Future<void> _requestTransfer(ProductRow row, ({int branchId, double qty}) source) async {
+    final product = row.product;
+    if (product.id == null) return;
+    final controller = TextEditingController(text: _qtyText(source.qty > 10 ? 10 : source.qty));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('طلب تحويل')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${product.name}\n'
+                '${tr('من')}: ${_branchLabel(source.branchId)} → ${tr('إلى')}: ${_branchLabel(widget.branchId ?? 0)}',
+                style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: tr('الكمية بالشرائط')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إرسال الطلب'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final qty = int.tryParse(controller.text.trim()) ?? 0;
+    if (qty <= 0 || widget.branchId == null) return;
+    try {
+      await InventoryRepository().createTransfer(
+        fromBranchId: source.branchId,
+        toBranchId: widget.branchId!,
+        items: [TransferItem(productId: product.id!, productName: product.name, qtyStrips: qty)],
+        note: 'طلب تحويل من الكاشير',
+        userName: widget.userName,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('طلب التحويل اتحفظ — بيتنفذ بعد الموافقة والشحن'))),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  String _qtyText(double v) {
+    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+    final text = v.toStringAsFixed(2);
+    return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  void _add(ProductRow row, {SellUnit unit = SellUnit.box}) {
     final p = row.product;
     final branch = _priceFor(row);
     final boxPrice = (branch != null && branch.box > 0) ? branch.box : p.boxPrice;
@@ -160,11 +437,13 @@ class _PosScreenState extends State<PosScreen> {
         unitsPerBox: p.unitsPerBox,
         unitsPerStrip: p.unitsPerStrip,
         unitLabel: p.unitKindLabel,
+        category: p.category,
         availableStrips: row.sellable.round(),
       ));
       _search.clear();
-      _results = const [];
     });
+    // بعد الإضافة القايمة ترجع للبداية (الأصناف اللي عليها مخزون الأول).
+    if (_browseDone) _loadBrowse(reset: true);
   }
 
   Future<void> _checkout() async {
@@ -418,62 +697,7 @@ class _PosScreenState extends State<PosScreen> {
               ),
             ),
           ),
-          if (_results.isNotEmpty)
-            Container(
-              constraints: const BoxConstraints(maxHeight: 240),
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: PharmColors.line),
-              ),
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final row in _results)
-                    ListTile(
-                      dense: true,
-                      title: Text(row.product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                        () {
-                          final branch = _priceFor(row);
-                          final strip = (branch != null && branch.strip > 0) ? branch.strip : row.product.stripPrice;
-                          final box = (branch != null && branch.box > 0) ? branch.box : row.product.boxPrice;
-                          final single = row.product.singleUnitPrice;
-                          final parts = <String>[
-                            '${row.sellable} شريط',
-                            'شريط ${strip.toStringAsFixed(2)}',
-                            if (box > 0) 'علبة ${box.toStringAsFixed(2)}',
-                            if (single > 0 && row.product.canSellUnit)
-                              '${row.product.unitKindLabel} ${single.toStringAsFixed(2)}',
-                          ];
-                          return parts.join(' · ');
-                        }(),
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton(
-                            onPressed: row.sellable > 0 ? () => _add(row) : null,
-                            child: Text(tr('شريط')),
-                          ),
-                          TextButton(
-                            onPressed: row.sellable > 0 ? () => _add(row, unit: SellUnit.box) : null,
-                            child: Text(tr('علبة')),
-                          ),
-                          // الوحدة المفردة (قرص/كبسولة/فيال…) لو ليها سعر ومقاس
-                          if (row.product.canSellUnit)
-                            TextButton(
-                              onPressed: row.sellable > 0 ? () => _add(row, unit: SellUnit.unit) : null,
-                              child: Text(row.product.unitKindLabel),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          _productPanel(),
           Expanded(
             child: _cart.isEmpty
                 ? Center(
@@ -628,6 +852,29 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   final _coupon = TextEditingController();
   final _points = TextEditingController();
   int? _customerId;
+  final _customerSearch = TextEditingController();
+  late List<Customer> _customers = [...widget.customers];
+  String? _customerError;
+  bool _savingCustomer = false;
+
+  Customer? get _selectedCustomer {
+    final id = _customerId;
+    if (id == null) return null;
+    for (final c in _customers) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  /// نتائج البحث بالاسم أو رقم الموبايل.
+  List<Customer> get _customerMatches {
+    final q = _customerSearch.text.trim();
+    if (q.isEmpty) return const [];
+    return _customers
+        .where((c) => c.name.contains(q) || (c.phone.isNotEmpty && c.phone.contains(q)))
+        .take(6)
+        .toList();
+  }
   double _couponDiscount = 0;
   String? _couponError;
   bool _checkingCoupon = false;
@@ -644,6 +891,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
 
   @override
   void dispose() {
+    _customerSearch.dispose();
     _paid.dispose();
     _coupon.dispose();
     _points.dispose();
@@ -653,10 +901,203 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   Customer? get _customer {
     final id = _customerId;
     if (id == null) return null;
-    for (final c in widget.customers) {
+    for (final c in _customers) {
       if (c.id == id) return c;
     }
     return null;
+  }
+
+  /// قسم العميل: بحث بالاسم أو الموبايل، اختيار، أو إضافة عميل جديد.
+  Widget _customerSection() {
+    final selected = _selectedCustomer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (selected != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: PharmColors.mintSoft,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: PharmColors.line),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.person_outline, size: 18, color: PharmColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${selected.name}${selected.phone.isEmpty ? '' : ' · ${selected.phone}'}'
+                    '${selected.loyaltyPoints > 0 ? ' · ${selected.loyaltyPoints} نقطة' : ''}',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _customerId = null;
+                    _customerSearch.clear();
+                    _points.clear();
+                  }),
+                  child: const Text('تغيير', style: TextStyle(fontSize: 11.5)),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          TextField(
+            controller: _customerSearch,
+            decoration: InputDecoration(
+              labelText: tr('العميل (للآجل ونقاط الولاء)'),
+              hintText: 'ابحث بالاسم أو رقم الموبايل',
+              isDense: true,
+              prefixIcon: const Icon(Icons.search, size: 18),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_customerError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_customerError!, style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+            ),
+          if (_customerMatches.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              constraints: const BoxConstraints(maxHeight: 150),
+              decoration: BoxDecoration(
+                border: Border.all(color: PharmColors.line),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final c in _customerMatches)
+                    ListTile(
+                      dense: true,
+                      title: Text(c.name, style: const TextStyle(fontSize: 12.5)),
+                      subtitle: Text(
+                        '${c.phone.isEmpty ? 'بدون تليفون' : c.phone}'
+                        '${c.balance > 0 ? ' · آجل ${c.balance.toStringAsFixed(2)}' : ''}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onTap: () => setState(() {
+                        _customerId = c.id;
+                        _customerSearch.clear();
+                        _customerError = null;
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _savingCustomer ? null : _newCustomer,
+                  icon: const Icon(Icons.person_add_alt_1, size: 16),
+                  label: Text(
+                    _customerSearch.text.trim().isEmpty
+                        ? 'عميل جديد'
+                        : 'أضفه كعميل جديد (${_customerSearch.text.trim()})',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// نموذج عميل جديد: الاسم والموبايل مطلوبين، العنوان والملاحظة اختياريين.
+  Future<void> _newCustomer() async {
+    final typed = _customerSearch.text.trim();
+    final name = TextEditingController(text: int.tryParse(typed) == null ? typed : '');
+    final phone = TextEditingController(text: int.tryParse(typed) == null ? '' : typed);
+    final address = TextEditingController();
+    final notes = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('عميل جديد'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'الاسم'),
+                ),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'رقم الموبايل'),
+                ),
+                TextField(
+                  controller: address,
+                  decoration: const InputDecoration(labelText: 'العنوان (اختياري)'),
+                ),
+                TextField(
+                  controller: notes,
+                  decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true) return;
+    final nameText = name.text.trim();
+    final phoneText = phone.text.trim();
+    if (nameText.isEmpty || phoneText.isEmpty) {
+      setState(() => _customerError = 'الاسم ورقم الموبايل مطلوبين.');
+      return;
+    }
+    // رقم مكرر → رسالة واضحة واقتراح العميل الموجود
+    final existing = _customers.where((c) => c.phone.isNotEmpty && c.phone == phoneText).toList();
+    if (existing.isNotEmpty) {
+      setState(() => _customerError =
+          'رقم الموبايل ده مستخدم للعميل «${existing.first.name}» — اختاره بدل ما تضيفه تاني.');
+      return;
+    }
+    setState(() {
+      _savingCustomer = true;
+      _customerError = null;
+    });
+    try {
+      final repo = PartyRepository();
+      final id = await repo.saveCustomer(Customer(
+        name: nameText,
+        phone: phoneText,
+        address: address.text.trim(),
+        notes: notes.text.trim(),
+      ));
+      final created = await repo.customerById(id);
+      if (!mounted) return;
+      setState(() {
+        _savingCustomer = false;
+        if (created != null) {
+          _customers = [..._customers, created];
+          _customerId = created.id;
+        } else {
+          _customerId = id;
+        }
+        _customerSearch.clear();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _savingCustomer = false;
+        _customerError = 'مش قادر أضيف العميل: $e';
+      });
+    }
   }
 
   int get _pointsToUse {
@@ -761,25 +1202,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               ),
             ],
             const SizedBox(height: 14),
-            if (widget.customers.isNotEmpty) ...[
-              DropdownButtonFormField<int?>(
-                initialValue: _customerId,
-                decoration: InputDecoration(labelText: tr('العميل (للآجل ونقاط الولاء)'), isDense: true),
-                items: [
-                  DropdownMenuItem<int?>(value: null, child: Text(tr('بدون عميل'))),
-                  for (final c in widget.customers)
-                    DropdownMenuItem<int?>(
-                      value: c.id,
-                      child: Text('${c.name}${c.loyaltyPoints > 0 ? " · ${c.loyaltyPoints} نقطة" : ""}',
-                          style: const TextStyle(fontSize: 13)),
-                    ),
-                ],
-                onChanged: (v) => setState(() {
-                  _customerId = v;
-                  _points.clear();
-                }),
-              ),
-              const SizedBox(height: 10),
+            // ===== العميل: بحث بالاسم أو الموبايل + إضافة عميل جديد =====
+            _customerSection(),
+            const SizedBox(height: 10),
+            if (true) ...[
               Row(
                 children: [
                   Expanded(

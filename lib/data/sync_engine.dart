@@ -83,7 +83,9 @@ class SyncEngine {
 
       try {
         final resolved = await _withServerIds(db, entity, payload);
-        final response = await _dispatch(entity, op, localId, resolved);
+        final response = entity == 'attendance_clock'
+            ? await _pushAttendanceClock(db, resolved)
+            : await _dispatch(entity, op, localId, resolved);
         await _markDone(db, id, entity, localId, response);
         pushed++;
       } on ApiException catch (e) {
@@ -122,6 +124,29 @@ class SyncEngine {
       pending: pending,
       message: pending > 0 ? 'فاضل $pending عملية مستنية المزامنة' : null,
     );
+  }
+
+  /// بصمة حضور مسجّلة أوفلاين: بتتبعت بجلسة الموظف نفسها (الكوكي اللي
+  /// اتخزن وقت آخر بصمة ناجحة) مش بجلسة الجهاز.
+  Future<Map<String, dynamic>> _pushAttendanceClock(Database db, Map<String, dynamic> payload) async {
+    final rows = await db.query('app_meta', where: 'key = ?', whereArgs: ['att_cookie'], limit: 1);
+    final cookie = rows.isEmpty ? null : (rows.first['value'] ?? '').toString();
+    if (cookie == null || cookie.isEmpty) {
+      throw ApiException('بصمة الموظف محتاجة تسجيل دخول مرة واحدة والنت شغال', code: 'no_att_session');
+    }
+    final temp = ApiClient(baseUrl: api.baseUrl, tenantSlug: api.tenantSlug, deviceId: api.deviceId)
+      ..sessionCookie = cookie;
+    try {
+      return await temp.raw('POST', '/api/attendance/clock', body: {
+        if (payload['branch_id'] != null) 'branch_id': payload['branch_id'],
+      });
+    } finally {
+      try {
+        await temp.logout();
+      } catch (_) {
+        // مش مهم.
+      }
+    }
   }
 
   /// تحويل المعرّفات المحلية لمعرّفات السيرفر قبل الإرسال.
@@ -167,6 +192,18 @@ class SyncEngine {
         resolvedItems.add(item);
       }
       out['items'] = resolvedItems;
+      // العميل: التطبيق بيشتغل بمعرّف محلي — بنحوّله لمعرّف السيرفر.
+      final customerLocal = (out['customer_id'] as num?)?.toInt();
+      if (customerLocal != null && customerLocal > 0) {
+        final rows = await db.query('customers', where: 'id = ?', whereArgs: [customerLocal], limit: 1);
+        if (rows.isNotEmpty) {
+          final serverCustomer = (rows.first['server_id'] as num?)?.toInt();
+          if (serverCustomer == null) {
+            throw ApiException('العميل لسه ما اتزامنش — الفاتورة هتتبعت بعده', code: 'network');
+          }
+          out['customer_id'] = serverCustomer;
+        }
+      }
       return out;
     }
 
@@ -248,10 +285,48 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/supplier-payment', payload);
       case 'purchase_order':
         return OutboxRequest('POST', '/api/purchase-orders', payload);
+      case 'salary_item_create':
+        return OutboxRequest('POST', '/api/salary-items', payload);
+      case 'salary_item_delete':
+        final id = payload['server_id'];
+        if (id == null) throw ApiException('البند مش متزامن قبل كده', code: 'missing_server_id');
+        return OutboxRequest('DELETE', '/api/salary-items/$id', payload);
       case 'sale_cancel':
         return OutboxRequest('POST', '/api/sales/${payload['sale_id']}/cancel', payload);
       case 'substitute':
         return OutboxRequest('POST', '/api/products/${payload['product_id']}/substitutes', payload);
+      // ===== الغياب والإجازات =====
+      case 'absence_create':
+        return OutboxRequest('POST', '/api/absences', payload);
+      case 'absence_update':
+        final id = payload['server_id'];
+        if (id == null) throw ApiException('الغياب مش متزامن قبل كده', code: 'missing_server_id');
+        return OutboxRequest('PUT', '/api/absences/$id', payload);
+      case 'absence_delete':
+        final id = payload['server_id'];
+        if (id == null) throw ApiException('الغياب مش متزامن قبل كده', code: 'missing_server_id');
+        return OutboxRequest('DELETE', '/api/absences/$id', payload);
+      // ===== المرتبات =====
+      case 'payroll_adjust':
+        final id = payload['server_id'];
+        if (id == null) throw ApiException('سطر المرتب مش متزامن قبل كده', code: 'missing_server_id');
+        return OutboxRequest('PUT', '/api/payroll/$id', payload);
+      case 'payroll_pay':
+        final id = payload['server_id'];
+        if (id == null) throw ApiException('سطر المرتب مش متزامن قبل كده', code: 'missing_server_id');
+        return OutboxRequest('PUT', '/api/payroll/$id', payload);
+      // ===== المستخدمون =====
+      case 'user_create':
+        return OutboxRequest('POST', '/api/users', payload);
+      case 'user_update':
+        final id = payload['server_id'] ?? payload['id'];
+        if (id == null) throw ApiException('المستخدم مش متزامن قبل كده', code: 'missing_server_id');
+        return OutboxRequest('PUT', '/api/users/$id', payload);
+      // ===== الإعدادات =====
+      case 'settings_save':
+        return OutboxRequest('POST', '/api/settings', payload);
+      case 'stocktake_apply':
+        return OutboxRequest('POST', '/api/stocktake/apply', payload);
       default:
         throw ApiException('نوع غير معروف في طابور المزامنة: $entity', code: 'unknown_entity');
     }
@@ -305,6 +380,63 @@ class SyncEngine {
           'server_id': newServerId,
           if (code.isNotEmpty) 'code': code,
         }, where: 'id = ?', whereArgs: [localId]);
+      case 'absence_create':
+        await db.update('absences', {'server_id': newServerId, 'status': 'synced'},
+            where: 'id = ?', whereArgs: [localId]);
+      case 'absence_update':
+        await db.update('absences', {'status': 'synced'}, where: 'id = ?', whereArgs: [localId]);
+      case 'absence_delete':
+        await db.delete('absences', where: 'id = ?', whereArgs: [localId]);
+      case 'payroll_adjust':
+      case 'payroll_pay':
+        await db.update('payroll_rows', {'status': 'synced'}, where: 'id = ?', whereArgs: [localId]);
+      case 'user_create':
+        await db.update('app_users', {'server_id': newServerId, 'status': 'synced'},
+            where: 'id = ?', whereArgs: [localId]);
+      case 'user_update':
+        await db.update('app_users', {'status': 'synced'}, where: 'id = ?', whereArgs: [localId]);
+      case 'settings_save':
+        break;
+      case 'stocktake_apply':
+        await db.delete('stocktake_drafts', where: 'session_id = ?', whereArgs: [localId]);
+        break;
+      case 'purchase_order':
+        // السيرفر بيرجّع الأمر من غير كود في بعض الأحيان — بنجيبه من القايمة.
+        var code = (response['code'] ?? '').toString();
+        if (code.isEmpty) {
+          try {
+            final res = await api.raw('GET', '/api/purchase-orders');
+            for (final row in ((res['rows'] as List?) ?? const []).whereType<Map>()) {
+              if ((row['id'] as num?)?.toInt() == newServerId) {
+                code = (row['code'] ?? '').toString();
+                break;
+              }
+            }
+          } catch (_) {
+            // نكمل من غير كود — الرقم موجود.
+          }
+        }
+        await db.update(
+          'purchase_orders',
+          {
+            'server_id': newServerId,
+            'code': code,
+            'sync_status': 'synced',
+          },
+          where: 'id = ?',
+          whereArgs: [localId],
+        );
+        break;
+      case 'attendance_clock':
+        // نعلّم البصمة اللي اتبعتت بس (بنفس وقتها).
+        final at = (response['at'] ?? '').toString();
+        await db.update(
+          'attendance_log',
+          {'status': 'synced'},
+          where: at.isEmpty ? "status = 'pending'" : "status = 'pending' AND at = ?",
+          whereArgs: at.isEmpty ? null : [at],
+        );
+        break;
     }
   }
 

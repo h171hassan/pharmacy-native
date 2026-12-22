@@ -1,4 +1,10 @@
+import 'dart:convert';
+
+import 'package:sqflite/sqflite.dart';
+
 import 'api_client.dart';
+import 'auto_sync.dart';
+import 'local_db.dart';
 
 double _num(dynamic v) {
   if (v == null) return 0;
@@ -47,7 +53,9 @@ class PayrollRow {
   final bool absenceKnown;
 
   factory PayrollRow.fromJson(Map<String, dynamic> j) => PayrollRow(
-        id: _num(j['id']).toInt(),
+        // /api/payroll بيرجّع payroll_id (بيقى null لو الشهر ماتولّدش)،
+        // و/api/hr بيرجّع id.
+        id: _num(j['payroll_id'] ?? j['id']).toInt(),
         userName: _str(j['user_name'] ?? j['name']),
         baseSalary: _num(j['base_salary']),
         commission: _num(j['commission']),
@@ -60,6 +68,53 @@ class PayrollRow {
         userId: j['user_id'] == null ? null : _num(j['user_id']).toInt(),
         branchName: _str(j['branch_name']),
         salesMonth: _num(j['sales_month']),
+      );
+}
+
+/// بند في المرتب: جزاء، مكافأة، عمولة، سلفة، أو خصم.
+class SalaryItem {
+  const SalaryItem({
+    required this.id,
+    required this.userId,
+    required this.period,
+    required this.kind,
+    required this.label,
+    required this.amount,
+    this.note = '',
+    this.createdAt = '',
+    this.pending = false,
+  });
+
+  final int id; // معرّف السيرفر (0 لو لسه ما اتزامنش)
+  final int userId;
+  final String period;
+  final String kind;
+  final String label;
+  final double amount;
+  final String note;
+  final String createdAt;
+  final bool pending;
+
+  bool get isAddition => amount > 0;
+
+  String get kindLabel => switch (kind) {
+        'penalty' => 'جزاء',
+        'bonus' => 'مكافأة',
+        'commission' => 'عمولة',
+        'advance' => 'سلفة',
+        'deduction' => 'خصم',
+        _ => kind,
+      };
+
+  factory SalaryItem.fromJson(Map<String, dynamic> j) => SalaryItem(
+        id: _num(j['id']).toInt(),
+        userId: _num(j['user_id']).toInt(),
+        period: _str(j['period']),
+        kind: _str(j['kind']),
+        label: _str(j['label']),
+        amount: _num(j['amount']),
+        note: _str(j['note']),
+        createdAt: _str(j['created_at']),
       );
 }
 
@@ -122,6 +177,7 @@ class PayrollSlip {
     this.pharmacyName = '',
     this.pharmacyPhone = '',
     this.pharmacyAddress = '',
+    this.items = const [],
   });
 
   final int id;
@@ -150,6 +206,9 @@ class PayrollSlip {
   final String pharmacyName;
   final String pharmacyPhone;
   final String pharmacyAddress;
+
+  /// بنود المرتب (جزاء/مكافأة/عمولة/سلفة) زي ما السيرفر رجّعها في الكشف.
+  final List<SalaryItem> items;
 
   bool get paid => status == 'paid';
 
@@ -187,6 +246,10 @@ class PayrollSlip {
       paidAt: _str(j['paid_at']),
       salesTotal: _num(j['sales_total']),
       salesCount: _num(j['sales_count']).toInt(),
+      items: ((j['items'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => SalaryItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
       pharmacyName: _str(pharmacy['name']),
       pharmacyPhone: _str(pharmacy['phone']),
       pharmacyAddress: _str(pharmacy['address']),
@@ -222,9 +285,14 @@ class PayrollSlip {
 
 /// الرواتب: التوليد والتعديل والصرف على السيرفر (مفيش حساب محلي).
 class PayrollRepository {
-  PayrollRepository({this.api});
+  PayrollRepository({this.api, this.db});
 
   ApiClient? api;
+
+  /// قاعدة بيانات محلية جاهزة (في الاختبارات).
+  Database? db;
+
+  Future<Database?> _database() async => db ?? await LocalDb.instance();
 
   Future<ApiClient> _client() async {
     final client = api ?? await ApiClient.fromSettings();
@@ -238,30 +306,284 @@ class PayrollRepository {
   /// بيرجّع (الموظفين، الرواتب) للشهر من /api/hr.
   Future<({List<HrEmployee> employees, List<PayrollRow> payrolls})> month(String period) async {
     final client = await _client();
-    final res = await client.raw('GET', '/api/hr?period=$period');
-    final employees = ((res['employees'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => HrEmployee.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-    final payrolls = ((res['payrolls'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => PayrollRow.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-    return (employees: employees, payrolls: payrolls);
+    try {
+      final res = await client.raw('GET', '/api/hr?period=$period');
+      final employees = ((res['employees'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => HrEmployee.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      final payrolls = ((res['payrolls'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => PayrollRow.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      await _cachePayrolls(period, payrolls);
+      return (employees: employees, payrolls: payrolls);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      // أوفلاين: بنعرض آخر مرتبات معروفة للشهر ده.
+      final cached = await _cachedPayrolls(period);
+      if (cached.isEmpty) rethrow;
+      return (employees: const <HrEmployee>[], payrolls: cached);
+    }
   }
 
+  Future<void> _cachePayrolls(String period, List<PayrollRow> rows) async {
+    final db = await _database();
+    if (db == null) return;
+    await db.transaction((txn) async {
+      for (final r in rows) {
+        final existing = await txn.query('payroll_rows',
+            where: 'server_id = ?', whereArgs: [r.id], limit: 1);
+        final values = <String, Object?>{
+          'server_id': r.id,
+          'user_id': r.userId,
+          'user_name': r.userName,
+          'period': period,
+          'base': r.baseSalary,
+          'commission': r.commission,
+          'bonus': r.bonus,
+          'deduction': r.deductions,
+          'absence_deduction': r.absenceDeduction,
+          'net': r.net,
+          'paid': r.paid ? 1 : 0,
+          'updated_at': DateTime.now().toIso8601String(),
+        };
+        if (existing.isEmpty) {
+          await txn.insert('payroll_rows', {...values, 'status': 'synced'});
+        } else if ((existing.first['status'] ?? 'synced') == 'synced') {
+          await txn.update('payroll_rows', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+    });
+  }
+
+  Future<List<PayrollRow>> _cachedPayrolls(String period) async {
+    final db = await _database();
+    if (db == null) return const [];
+    final rows = await db.query('payroll_rows', where: 'period = ?', whereArgs: [period], orderBy: 'user_name');
+    return rows
+        .map((r) => PayrollRow(
+              id: ((r['server_id'] as num?)?.toInt()) ?? 0,
+              userName: (r['user_name'] ?? '').toString(),
+              baseSalary: _num(r['base']),
+              commission: _num(r['commission']),
+              bonus: _num(r['bonus']),
+              deductions: _num(r['deduction']),
+              net: _num(r['net']),
+              status: ((r['paid'] as num?)?.toInt() ?? 0) == 1 ? 'paid' : 'draft',
+              absenceDeduction: _num(r['absence_deduction']),
+              absenceKnown: true,
+              userId: (r['user_id'] as num?)?.toInt(),
+            ))
+        .toList();
+  }
+
+  /// توليد مرتبات الشهر — ده حساب على السيرفر، فمحتاج نت.
   Future<void> generate(String period) async {
     final client = await _client();
     await client.raw('POST', '/api/payroll/generate', body: {'period': period});
   }
 
+  /// مرتبات الشهر من /api/payroll (كل الموظفين المفعّلين، ولو الشهر ماتولّدش
+  /// بيرجع صف لكل موظف بـ payroll_id = null).
+  Future<List<PayrollRow>> payrolls(String period) async {
+    final client = await _client();
+    try {
+      final res = await client.raw('GET', '/api/payroll?period=$period');
+      final rows = ((res['rows'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final parsed = rows.map(PayrollRow.fromJson).toList();
+      await _cachePayrolls(period, parsed.where((r) => r.id > 0).toList());
+      return parsed;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      return _cachedPayrolls(period);
+    }
+  }
+
+  /// بنود المرتب: محليًا دايمًا، وبتتحدّث من السيرفر لو الشبكة موجودة.
+  Future<List<SalaryItem>> items(int userId, String period, {bool refresh = true}) async {
+    final database = await _database();
+    if (refresh && database != null) {
+      try {
+        final client = await _client();
+        final res = await client.raw('GET', '/api/salary-items?user_id=$userId&period=$period');
+        final rows = ((res['rows'] as List?) ?? const []).whereType<Map>().toList();
+        await database.transaction((txn) async {
+          for (final raw in rows) {
+            final json = Map<String, dynamic>.from(raw);
+            final serverId = _num(json['id']).toInt();
+            if (serverId == 0) continue;
+            final existing = await txn.query('salary_items',
+                where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+            final values = <String, Object?>{
+              'server_id': serverId,
+              'user_id': _num(json['user_id']).toInt(),
+              'period': _str(json['period']),
+              'kind': _str(json['kind']),
+              'label': _str(json['label']),
+              'amount': _num(json['amount']),
+              'note': _str(json['note']),
+              'created_at': _str(json['created_at']),
+              'sync_status': 'synced',
+            };
+            if (existing.isEmpty) {
+              await txn.insert('salary_items', values);
+            } else if (_str(existing.first['sync_status']) != 'pending') {
+              await txn.update('salary_items', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+            }
+          }
+        });
+      } catch (_) {
+        // أوفلاين: بنعرض اللي محفوظ.
+      }
+    }
+    if (database == null) return const [];
+    final rows = await database.query('salary_items',
+        where: 'user_id = ? AND period = ? AND sync_status <> ?',
+        whereArgs: [userId, period, 'deleted'],
+        orderBy: 'created_at DESC');
+    return rows
+        .map((r) => SalaryItem(
+              id: (r['server_id'] as num?)?.toInt() ?? 0,
+              userId: (r['user_id'] as num?)?.toInt() ?? 0,
+              period: _str(r['period']),
+              kind: _str(r['kind']),
+              label: _str(r['label']),
+              amount: _num(r['amount']),
+              note: _str(r['note']),
+              createdAt: _str(r['created_at']),
+              pending: _str(r['sync_status']) == 'pending',
+            ))
+        .toList();
+  }
+
+  /// إضافة بند: بيتسجل محليًا وبيتبعت في الطابور.
+  Future<void> addItem({
+    required int userId,
+    required String period,
+    required String kind,
+    required String label,
+    required double amount,
+    String note = '',
+    String userName = '',
+  }) async {
+    final database = await _database();
+    final signed = (kind == 'penalty' || kind == 'deduction' || kind == 'advance') ? -amount.abs() : amount.abs();
+    final payload = {
+      'user_id': userId,
+      'period': period,
+      'kind': kind,
+      'label': label,
+      'amount': amount.abs(),
+      'note': note,
+    };
+    if (database == null) {
+      final client = await _client();
+      await client.raw('POST', '/api/salary-items', body: payload);
+      return;
+    }
+    final localId = await database.insert('salary_items', {
+      'user_id': userId,
+      'user_name': userName,
+      'period': period,
+      'kind': kind,
+      'label': label,
+      'amount': signed,
+      'note': note,
+      'created_at': DateTime.now().toIso8601String(),
+      'sync_status': 'pending',
+    });
+    await database.insert('outbox', {
+      'entity': 'salary_item_create',
+      'op': 'create',
+      'local_id': localId,
+      'payload': jsonEncode(payload),
+      'status': 'pending',
+      'attempts': 0,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    AutoSync.instance.kick();
+  }
+
+  /// مسح بند — محليًا وفي الطابور.
+  Future<void> removeItem(int serverId, {int localId = 0}) async {
+    final database = await _database();
+    if (database == null) {
+      final client = await _client();
+      await client.raw('DELETE', '/api/salary-items/$serverId');
+      return;
+    }
+    var target = localId;
+    if (target == 0 && serverId > 0) {
+      final rows = await database.query('salary_items', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+      target = rows.isEmpty ? 0 : (rows.first['id'] as num).toInt();
+    }
+    if (target == 0) {
+      // مفيش صف محلي مطابق — بنسجل حجر tombstone عشان المسح يتم في الطابور.
+      target = await database.insert('salary_items', {
+        'server_id': serverId,
+        'period': '',
+        'kind': '',
+        'label': '',
+        'amount': 0,
+        'created_at': DateTime.now().toIso8601String(),
+        'sync_status': 'deleted',
+      });
+    }
+    await database.update('salary_items', {'sync_status': 'deleted'}, where: 'id = ?', whereArgs: [target]);
+    await database.insert('outbox', {
+      'entity': 'salary_item_delete',
+      'op': 'delete',
+      'local_id': target,
+      'payload': jsonEncode({'server_id': serverId}),
+      'status': 'pending',
+      'attempts': 0,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    AutoSync.instance.kick();
+  }
+
   /// تعديل مكافأة/خصم لصف مرتب (المبالغ النهائية مش الفروق).
   Future<void> adjust(int id, {double? bonus, double? deductions}) async {
-    final client = await _client();
-    await client.raw('PUT', '/api/payroll/$id', body: {
+    final payload = <String, Object?>{
       if (bonus != null) 'bonus': bonus,
       if (deductions != null) 'deductions': deductions,
-    });
+      'server_id': id,
+    };
+    final db = await LocalDb.instance();
+    final rows = db == null
+        ? const <Map<String, Object?>>[]
+        : await db.query('payroll_rows', where: 'server_id = ?', whereArgs: [id], limit: 1);
+    if (db == null || rows.isEmpty) {
+      final client = await _client();
+      await client.raw('PUT', '/api/payroll/$id', body: payload..remove('server_id'));
+      return;
+    }
+    final row = rows.first;
+    final newBonus = bonus ?? _num(row['bonus']);
+    final newDed = deductions ?? _num(row['deduction']);
+    final net = _num(row['base']) +
+        _num(row['commission']) +
+        newBonus -
+        newDed -
+        _num(row['absence_deduction']);
+    await db.update(
+      'payroll_rows',
+      {
+        'bonus': newBonus,
+        'deduction': newDed,
+        'net': net,
+        'status': 'pending',
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [row['id']],
+    );
+    await _enqueue(db, 'payroll_adjust', (row['id'] as num).toInt(), payload);
+    AutoSync.instance.kick();
   }
 
   /// كشف مرتب واحد من السيرفر.
@@ -274,7 +596,35 @@ class PayrollRepository {
 
   /// صرف المرتب (status=paid) — السيرفر بيسجل paid_at وقيد محاسبي.
   Future<void> pay(int id) async {
-    final client = await _client();
-    await client.raw('PUT', '/api/payroll/$id', body: {'status': 'paid'});
+    final db = await LocalDb.instance();
+    final rows = db == null
+        ? const <Map<String, Object?>>[]
+        : await db.query('payroll_rows', where: 'server_id = ?', whereArgs: [id], limit: 1);
+    if (db == null || rows.isEmpty) {
+      final client = await _client();
+      await client.raw('PUT', '/api/payroll/$id', body: {'status': 'paid'});
+      return;
+    }
+    await db.update(
+      'payroll_rows',
+      {'paid': 1, 'status': 'pending', 'updated_at': DateTime.now().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [rows.first['id']],
+    );
+    await _enqueue(db, 'payroll_pay', (rows.first['id'] as num).toInt(), {'server_id': id, 'status': 'paid'});
+    AutoSync.instance.kick();
+  }
+
+  static Future<void> _enqueue(
+      DatabaseExecutor txn, String entity, int localId, Map<String, Object?> payload) async {
+    await txn.insert('outbox', {
+      'entity': entity,
+      'op': 'update',
+      'local_id': localId,
+      'payload': jsonEncode(payload),
+      'status': 'pending',
+      'attempts': 0,
+      'created_at': DateTime.now().toIso8601String(),
+    });
   }
 }

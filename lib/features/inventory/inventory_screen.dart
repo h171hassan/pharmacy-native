@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
+import '../../app/qty_format.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/inventory_math.dart';
 import '../../data/inventory_repository.dart';
+import 'purchase_orders_screen.dart';
 import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
 
@@ -16,6 +19,7 @@ class InventoryScreen extends StatefulWidget {
     this.branches = const [],
     this.currentBranchId,
     this.userName = '',
+    this.userRole = '',
   });
 
   final InventoryRepository inventory;
@@ -23,6 +27,9 @@ class InventoryScreen extends StatefulWidget {
   final List<({int id, String name})> branches;
   final int? currentBranchId;
   final String userName;
+
+  /// دور المستخدم — بيحدد مين يشوف أزرار الموافقة/الرفض.
+  final String userRole;
 
   @override
   State<InventoryScreen> createState() => _InventoryScreenState();
@@ -54,6 +61,12 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
     setState(() => _loading = true);
     final stock = await widget.inventory.stock(branchId: widget.currentBranchId, query: _search.text);
     final shortages = await widget.inventory.shortages(branchId: widget.currentBranchId);
+    // بنسحب التحويلات من السيرفر عشان الطلبات الواردة من فرع تاني تظهر هنا.
+    try {
+      await widget.inventory.refreshTransfers();
+    } catch (_) {
+      // أوفلاين: بنعرض اللي محفوظ.
+    }
     final transfers = await widget.inventory.transfers();
     if (!mounted) return;
     setState(() {
@@ -87,14 +100,14 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المخزون والتحويلات'),
+        title: Text(tr('المخزون والتحويلات')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,
-          tabs: const [
-            Tab(text: 'المخزون'),
-            Tab(text: 'التحويلات'),
-            Tab(text: 'النواقص'),
+          tabs: [
+            Tab(text: tr('المخزون')),
+            Tab(text: tr('التحويلات')),
+            Tab(text: tr('النواقص')),
           ],
         ),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
@@ -116,8 +129,8 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
           child: TextField(
             controller: _search,
             onChanged: (_) => _load(),
-            decoration: const InputDecoration(
-              hintText: 'ابحث عن صنف',
+            decoration: InputDecoration(
+              hintText: tr('ابحث عن صنف'),
               prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
             ),
           ),
@@ -128,16 +141,16 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              _chip('الكل', 'all'),
-              _chip('نواقص', 'low'),
-              _chip('ناقص تمامًا', 'out'),
-              _chip('قرب انتهاء', 'near'),
+              _chip(tr('الكل'), 'all'),
+              _chip(tr('نواقص'), 'low'),
+              _chip(tr('ناقص تمامًا'), 'out'),
+              _chip(tr('قرب انتهاء'), 'near'),
             ],
           ),
         ),
         Expanded(
           child: _filtered.isEmpty
-              ? const Center(child: Text('مفيش أصناف', style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش أصناف'), style: TextStyle(color: PharmColors.muted)))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: _filtered.length,
@@ -191,12 +204,17 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             ),
           ),
           if (line.nearExpiry)
-            const Padding(
+            Padding(
               padding: EdgeInsetsDirectional.only(end: 6),
-              child: InfoPill(text: 'قرب انتهاء', color: PharmColors.warn),
+              child: InfoPill(text: tr('قرب انتهاء'), color: PharmColors.warn),
             ),
           InfoPill(
-            text: '${line.strips} شريط',
+            text: formatPacks(
+              line.strips,
+              stripsPerBox: p.unitsPerBox.toDouble(),
+              unitsPerStrip: p.unitsPerStrip.toDouble(),
+              unitLabel: p.unitKindLabel,
+            ),
             color: line.isShortage ? PharmColors.danger : PharmColors.primary,
             filled: line.isShortage,
           ),
@@ -205,9 +223,37 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
     );
   }
 
+  /// التحويلات الواردة اللي مستنية موافقة فرعي.
+  int get _incomingPending => _transfers
+      .where((t) => t.status == 'pending' && widget.currentBranchId != null && t.toBranchId == widget.currentBranchId)
+      .length;
+
   Widget _transfersTab() {
     return Column(
       children: [
+        if (_incomingPending > 0)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: PharmColors.warn.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: PharmColors.warn.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.notifications_active_outlined, size: 18, color: PharmColors.warn),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$_incomingPending ${tr('طلب تحويل وارد مستني موافقتك')}',
+                    style: const TextStyle(fontSize: 12, color: PharmColors.warn, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(
@@ -221,7 +267,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
               FilledButton.icon(
                 onPressed: _newTransfer,
                 icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                label: const Text('تحويل جديد'),
+                label: Text(tr('تحويل جديد')),
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
               ),
             ],
@@ -229,7 +275,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _transfers.isEmpty
-              ? const Center(child: Text('مفيش تحويلات', style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش تحويلات'), style: TextStyle(color: PharmColors.muted)))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _transfers.length,
@@ -276,36 +322,77 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             ],
           ),
           const SizedBox(height: 4),
-          Text('${t.strips} شريط · ${t.items.length} صنف',
+          Text('${t.strips} ${tr('شريط')} · ${t.items.length} ${tr('صنف')}',
               style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
-          if (t.status == 'pending' || t.status == 'approved' || t.status == 'in_transit')
+          if (t.status == 'rejected' && t.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('${tr('سبب الرفض')}: ${t.note}',
+                  style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+            ),
+          if (t.approvedAt.isNotEmpty && t.status != 'pending' && t.status != 'rejected')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('${tr('تمت الموافقة')} ${t.approvedAt}',
+                  style: const TextStyle(fontSize: 11, color: PharmColors.muted)),
+            ),
+          if (_canActOn(t))
             Row(
               children: [
-                if (t.status == 'pending')
+                if (t.status == 'pending' && _isTargetBranch(t))
                   TextButton(
                     onPressed: () => _run(() => widget.inventory.approveTransfer(t.id!)),
-                    child: const Text('موافقة'),
+                    child: Text(tr('موافقة')),
                   ),
-                if (t.status == 'approved')
+                if (t.status == 'approved' && _isSourceBranch(t))
                   TextButton(
                     onPressed: () => _run(() => widget.inventory.shipTransfer(t.id!)),
-                    child: const Text('شحن'),
+                    child: Text(tr('شحن')),
                   ),
-                if (t.status == 'in_transit')
+                if (t.status == 'in_transit' && _isTargetBranch(t))
                   TextButton(
                     onPressed: () => _run(() => widget.inventory.receiveTransfer(t.id!)),
-                    child: const Text('استلام وتنفيذ'),
+                    child: Text(tr('استلام وتنفيذ')),
                   ),
-                if (t.status == 'pending')
+                if (t.status == 'pending' && _isTargetBranch(t))
                   TextButton(
-                    onPressed: () => _run(() => widget.inventory.rejectTransfer(t.id!)),
-                    child: const Text('رفض', style: TextStyle(color: PharmColors.danger)),
+                    onPressed: () => _rejectTransfer(t),
+                    child: Text(tr('رفض'), style: TextStyle(color: PharmColors.danger)),
                   ),
               ],
             ),
         ],
       ),
     );
+  }
+
+  /// المالك والمدير بس هما اللي بيقروا أزرار التحويل.
+  bool _canActOn(Transfer t) =>
+      const {'owner', 'manager'}.contains(widget.userRole) && (_isTargetBranch(t) || _isSourceBranch(t));
+
+  bool _isTargetBranch(Transfer t) => widget.currentBranchId != null && t.toBranchId == widget.currentBranchId;
+
+  bool _isSourceBranch(Transfer t) => widget.currentBranchId != null && t.fromBranchId == widget.currentBranchId;
+
+  /// رفض التحويل بسبب — السبب بيظهر للفرع الطالب.
+  Future<void> _rejectTransfer(Transfer t) async {
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('رفض التحويل')),
+        content: TextField(
+          controller: reason,
+          decoration: InputDecoration(labelText: tr('سبب الرفض')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('رفض'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run(() => widget.inventory.rejectTransfer(t.id!, reason: reason.text.trim()));
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -333,7 +420,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                 FilledButton.icon(
                   onPressed: _createPurchaseOrder,
                   icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                  label: const Text('طلب شراء'),
+                  label: Text(tr('طلب شراء')),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
                 ),
             ],
@@ -341,7 +428,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _shortages.isEmpty
-              ? const Center(child: Text('مفيش نواقص 👌', style: TextStyle(color: PharmColors.muted)))
+              ? Center(child: Text(tr('مفيش نواقص 👌'), style: TextStyle(color: PharmColors.muted)))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _shortages.length,
@@ -387,16 +474,16 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   Future<void> _newTransfer() async {
     if (widget.branches.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('التحويل محتاج فرعين على الأقل')),
+        SnackBar(content: Text(tr('التحويل محتاج فرعين على الأقل'))),
       );
       return;
     }
     final items = await _pickTransferItems();
     if (items == null || items.isEmpty || !mounted) return;
 
-    final from = await _pickBranch('من فرع', widget.currentBranchId ?? widget.branches.first.id);
+    final from = await _pickBranch(tr('من فرع'), widget.currentBranchId ?? widget.branches.first.id);
     if (from == null || !mounted) return;
-    var to = await _pickBranch('إلى فرع', widget.branches.firstWhere((b) => b.id != from).id);
+    var to = await _pickBranch(tr('إلى فرع'), widget.branches.firstWhere((b) => b.id != from).id);
     if (to == null || !mounted) return;
     if (to == from) {
       to = widget.branches.firstWhere((b) => b.id != from).id;
@@ -452,27 +539,9 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   }
 
   Future<void> _createPurchaseOrder() async {
-    final items = [
-      for (final s in _shortages)
-        PurchaseOrderItem(productId: s.productId, qtyBoxes: s.suggestedBoxes),
-    ];
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('طلب شراء من النواقص'),
-        content: Text('هيتعمل طلب شراء بـ${items.length} صنف '
-            '(${InventoryMath.totalBoxes(_shortages)} علبة). محتاج مورد من شاشة الموردين.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إنشاء')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('طلب الشراء محتاج اختيار مورد — بيتعمل من المرحلة ٦ (الموردين)')),
-    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => PurchaseOrdersScreen(products: widget.products),
+    ));
   }
 }
 
@@ -511,13 +580,13 @@ class _TransferItemsSheetState extends State<_TransferItemsSheet> {
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
       child: Column(
         children: [
-          const Text('اختار الأصناف والكميات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          Text(tr('اختار الأصناف والكميات'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           TextField(
             controller: _search,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              hintText: 'ابحث عن صنف',
+            decoration: InputDecoration(
+              hintText: tr('ابحث عن صنف'),
               prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
             ),
           ),

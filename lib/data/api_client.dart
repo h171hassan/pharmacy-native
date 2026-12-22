@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'net_status.dart';
+
 import 'storage.dart';
 
 import 'models.dart';
@@ -107,8 +109,12 @@ class ApiClient {
           res = await _http.post(uri, headers: headers, body: payload ?? '{}').timeout(limit);
       }
     } catch (_) {
+      // فشل الاتصال نفسه (مفيش نت أو السيرفر مش واصل).
+      NetStatus.instance.markOffline();
       throw ApiException('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.', code: 'network');
     }
+    // أي رد من السيرفر — حتى لو خطأ منطقي — معناه الاتصال شغال.
+    NetStatus.instance.markOnline();
 
     _captureCookie(res);
 
@@ -195,8 +201,8 @@ class ApiClient {
 
   /// طلب خام لأي مسار — بتستخدمه طبقة المزامنة (POST/PUT/DELETE).
   Future<Map<String, dynamic>> raw(String method, String path,
-          {Map<String, dynamic>? body, Duration? timeout}) =>
-      _send(method, path, body: body, timeout: timeout);
+          {Map<String, dynamic>? body, Map<String, String>? query, Duration? timeout}) =>
+      _send(method, path, body: body, query: query, timeout: timeout);
 
   /// POST /api/logout
   Future<void> logout() async {

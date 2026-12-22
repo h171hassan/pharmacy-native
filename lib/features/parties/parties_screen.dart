@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
@@ -55,11 +56,11 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الموردون والعملاء'),
+        title: Text(tr('الموردون والعملاء')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,
-          tabs: const [Tab(text: 'العملاء'), Tab(text: 'الموردون')],
+          tabs: [Tab(text: tr('العملاء')), Tab(text: tr('الموردون'))],
         ),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
@@ -71,8 +72,8 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
             child: TextField(
               controller: _search,
               onChanged: (_) => _load(),
-              decoration: const InputDecoration(
-                hintText: 'ابحث بالاسم أو التليفون',
+              decoration: InputDecoration(
+                hintText: tr('ابحث بالاسم أو التليفون'),
                 prefixIcon: Icon(Icons.search_rounded, color: PharmColors.muted),
               ),
             ),
@@ -92,7 +93,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
         backgroundColor: PharmColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: Text(_tabs.index == 0 ? 'عميل جديد' : 'مورد جديد'),
+        label: Text(_tabs.index == 0 ? tr('عميل جديد') : tr('مورد جديد')),
       ),
     );
   }
@@ -115,7 +116,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('آجل العملاء', style: TextStyle(color: Colors.white70, fontSize: 11.5)),
+                Text(tr('آجل العملاء'), style: TextStyle(color: Colors.white70, fontSize: 11.5)),
                 Text('${_totals.receivable.toStringAsFixed(2)} ج.م',
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
               ],
@@ -128,7 +129,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('مستحق للموردين', style: TextStyle(color: Colors.white70, fontSize: 11.5)),
+                  Text(tr('مستحق للموردين'), style: TextStyle(color: Colors.white70, fontSize: 11.5)),
                   Text('${_totals.payable.toStringAsFixed(2)} ج.م',
                       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                 ],
@@ -142,7 +143,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
 
   Widget _customersTab() {
     if (_customers.isEmpty) {
-      return const Center(child: Text('مفيش عملاء', style: TextStyle(color: PharmColors.muted)));
+      return Center(child: Text(tr('مفيش عملاء'), style: TextStyle(color: PharmColors.muted)));
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
@@ -153,7 +154,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
         final available = CreditMath.availableCredit(c);
         return _partyTile(
           name: c.name,
-          subtitle: c.phone.isEmpty ? 'بدون تليفون' : c.phone,
+          subtitle: c.phone.isEmpty ? tr('بدون تليفون') : c.phone,
           balance: c.balance,
           extra: 'متاح ${available.toStringAsFixed(2)}',
           isDebt: c.balance > 0,
@@ -170,7 +171,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
 
   Widget _suppliersTab() {
     if (_suppliers.isEmpty) {
-      return const Center(child: Text('مفيش موردين', style: TextStyle(color: PharmColors.muted)));
+      return Center(child: Text(tr('مفيش موردين'), style: TextStyle(color: PharmColors.muted)));
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
@@ -180,7 +181,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
         final s = _suppliers[i];
         return _partyTile(
           name: s.name,
-          subtitle: s.phone.isEmpty ? (s.email.isEmpty ? 'بدون بيانات' : s.email) : s.phone,
+          subtitle: s.phone.isEmpty ? (s.email.isEmpty ? tr('بدون بيانات') : s.email) : s.phone,
           balance: s.balance,
           extra: s.bonusTerms.isEmpty ? '' : 'بونص: ${s.bonusTerms}',
           isDebt: s.balance > 0,
@@ -216,7 +217,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           CircleAvatar(
             radius: 20,
             backgroundColor: PharmColors.mintSoft,
-            child: Text(name.isEmpty ? '؟' : name.characters.first,
+            child: Text(name.isEmpty ? tr('؟') : name.characters.first,
                 style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 11),
@@ -284,15 +285,15 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
               controller: controller,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              decoration: const InputDecoration(hintText: 'المبلغ'),
+              decoration: InputDecoration(hintText: tr('المبلغ')),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text.trim())),
-            child: const Text('تأكيد'),
+            child: Text(tr('تأكيد')),
           ),
         ],
       ),
@@ -399,24 +400,24 @@ class _CustomerSheetState extends State<_CustomerSheet> {
   @override
   Widget build(BuildContext context) {
     return _SheetBase(
-      title: widget.initial == null ? 'عميل جديد' : 'تعديل عميل',
+      title: widget.initial == null ? tr('عميل جديد') : tr('تعديل عميل'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const FieldLabel('الاسم'),
-          TextField(controller: _name, decoration: const InputDecoration(hintText: 'اسم العميل')),
+          FieldLabel(tr('الاسم')),
+          TextField(controller: _name, decoration: InputDecoration(hintText: tr('اسم العميل'))),
           const SizedBox(height: 12),
-          const FieldLabel('التليفون'),
+          FieldLabel(tr('التليفون')),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
           ),
           const SizedBox(height: 12),
-          const FieldLabel('العنوان'),
+          FieldLabel(tr('العنوان')),
           TextField(controller: _address),
           const SizedBox(height: 12),
-          const FieldLabel('حد الائتمان (جنيه)'),
+          FieldLabel(tr('حد الائتمان (جنيه)')),
           TextField(
             controller: _limit,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -424,7 +425,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
           ),
           const SizedBox(height: 18),
           PrimaryButton(
-            label: 'حفظ',
+            label: tr('حفظ'),
             icon: Icons.save_outlined,
             onPressed: () {
               if (_name.text.trim().isEmpty) return;
@@ -474,24 +475,24 @@ class _SupplierSheetState extends State<_SupplierSheet> {
   @override
   Widget build(BuildContext context) {
     return _SheetBase(
-      title: widget.initial == null ? 'مورد جديد' : 'تعديل مورد',
+      title: widget.initial == null ? tr('مورد جديد') : tr('تعديل مورد'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const FieldLabel('الاسم'),
-          TextField(controller: _name, decoration: const InputDecoration(hintText: 'اسم المورد')),
+          FieldLabel(tr('الاسم')),
+          TextField(controller: _name, decoration: InputDecoration(hintText: tr('اسم المورد'))),
           const SizedBox(height: 12),
-          const FieldLabel('التليفون'),
+          FieldLabel(tr('التليفون')),
           TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr),
           const SizedBox(height: 12),
-          const FieldLabel('البريد'),
+          FieldLabel(tr('البريد')),
           TextField(controller: _email, textDirection: TextDirection.ltr),
           const SizedBox(height: 12),
-          const FieldLabel('شروط البونص'),
-          TextField(controller: _bonus, decoration: const InputDecoration(hintText: 'مثال: ١٠+١')),
+          FieldLabel(tr('شروط البونص')),
+          TextField(controller: _bonus, decoration: InputDecoration(hintText: tr('مثال: ١٠+١'))),
           const SizedBox(height: 18),
           PrimaryButton(
-            label: 'حفظ',
+            label: tr('حفظ'),
             icon: Icons.save_outlined,
             onPressed: () {
               if (_name.text.trim().isEmpty) return;

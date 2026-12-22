@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
+import 'auto_sync.dart';
 import 'local_db.dart';
 
 double _num(dynamic v) {
@@ -125,19 +128,38 @@ class StocktakeRepository {
   }
 
   /// اعتماد الجرد: بيبعت العد للسيرفر ويسوّي المخزون، وبعد النجاح بيمسح المسودة.
-  Future<void> apply(int sessionId, List<StocktakeLine> lines) async {
+  ///
+  /// لو الشبكة قطعت وقت الاعتماد، العد بيفضل محفوظ كمسودة وبيتحفظ في الطابور
+  /// وبينعاد تلقائيًا أول ما النت يرجع — بنفس جلسة الجرد اللي اتفتحت أونلاين.
+  Future<bool> apply(int sessionId, List<StocktakeLine> lines) async {
     final api = await _client();
     // اعتماد الجرد على السيرفر بطيء (مقيس: ١١٩ بند بياخد من ٦٠ لـ١٢٠ ثانية)،
     // فبنستنى لحد ٣ دقايق بدل ٢٥ ثانية — وإلا الشاشة تقول «تعذر الاتصال»
     // والمخزون يكون اتسوّى فعلًا على السيرفر.
-    await api.raw('POST', '/api/stocktake/apply',
-        body: {
-          'id': sessionId,
-          'items': lines.map((l) => {'id': l.id, 'counted_qty': l.counted}).toList(),
-        },
-        timeout: const Duration(minutes: 3));
+    final body = {
+      'id': sessionId,
+      'items': lines.map((l) => {'id': l.id, 'counted_qty': l.counted}).toList(),
+    };
+    try {
+      await api.raw('POST', '/api/stocktake/apply', body: body, timeout: const Duration(minutes: 3));
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final db = await _database();
+      await db.insert('outbox', {
+        'entity': 'stocktake_apply',
+        'op': 'create',
+        'local_id': sessionId,
+        'payload': jsonEncode(body),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      AutoSync.instance.kick();
+      return false;
+    }
     final db = await _database();
     await db.delete('stocktake_drafts', where: 'session_id = ?', whereArgs: [sessionId]);
+    return true;
   }
 
   Future<int> draftCount(int sessionId) async {

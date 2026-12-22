@@ -23,12 +23,35 @@ class NotificationsBridge {
     }
   }
 
-  Future<void> show({required String title, required String body, int id = 0}) async {
+  Future<void> show({required String title, required String body, int id = 0, String payload = ''}) async {
     if (!supported) return;
     try {
-      await channel.invokeMethod<void>('notify.show', {'title': title, 'body': body, 'id': id});
+      await channel.invokeMethod<void>('notify.show',
+          {'title': title, 'body': body, 'id': id, 'payload': payload});
     } catch (_) {
       // لو الإشعارات مش متاحة، التنبيه لسه ظاهر جوه التطبيق.
+    }
+  }
+
+  /// الضغط على إشعار النظام — بترجّع payload التنبيه (زي low:2001).
+  void setTapHandler(void Function(String payload) handler) {
+    if (!supported) return;
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'notify.tapped') {
+        final payload = call.arguments?.toString() ?? '';
+        if (payload.isNotEmpty) handler(payload);
+      }
+      return null;
+    });
+  }
+
+  /// لو التطبيق اتفتح من إشعار والتطبيق كان مقفول.
+  Future<String?> initialPayload() async {
+    if (!supported) return null;
+    try {
+      return await channel.invokeMethod<String>('notify.initial');
+    } catch (_) {
+      return null;
     }
   }
 

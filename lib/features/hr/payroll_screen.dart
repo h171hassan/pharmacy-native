@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme.dart';
 import '../../data/payroll_repository.dart';
+import 'employee_detail_screen.dart';
 import '../../widgets/common.dart';
 
 /// الموظفون والرواتب — للمالك والمدير فقط.
@@ -45,10 +46,17 @@ class _PayrollScreenState extends State<PayrollScreen> {
       _error = null;
     });
     try {
+      // المرتبات من /api/payroll (كل الموظفين المفعّلين)، والموظفين من /api/hr.
+      List<PayrollRow> rows = const [];
+      try {
+        rows = await _repo.payrolls(_period);
+      } catch (_) {
+        // لو الـendpoint الجديد مش متاح بعد، بنكمل بالقديم.
+      }
       final data = await _repo.month(_period);
       if (!mounted) return;
       setState(() {
-        _rows = data.payrolls;
+        _rows = rows.isNotEmpty ? rows : data.payrolls;
         _employees = data.employees;
         _loading = false;
       });
@@ -307,6 +315,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                         padding: const EdgeInsets.only(bottom: 6),
                         child: PharmCard(
                           padding: const EdgeInsets.all(10),
+                          onTap: () => _openEmployee(e),
                           child: Row(
                             children: [
                               Expanded(
@@ -336,6 +345,23 @@ class _PayrollScreenState extends State<PayrollScreen> {
               ),
       ),
     );
+  }
+
+  /// فتح بيانات الموظف وبنود مرتبه.
+  Future<void> _openEmployee(HrEmployee e) async {
+    PayrollRow? row;
+    for (final r in _rows) {
+      if (r.userId == e.id) row = r;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => EmployeeDetailScreen(
+        employee: e,
+        period: _period,
+        payroll: row,
+        repository: _repo,
+      ),
+    ));
+    if (mounted) await _load();
   }
 
   Widget _payrollCard(PayrollRow r) {

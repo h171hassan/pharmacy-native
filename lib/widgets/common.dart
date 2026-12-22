@@ -71,16 +71,19 @@ class AuthBackground extends StatelessWidget {
 
 /// كارت أبيض بحدود رقيقة — نفس شكل كروت الواجهة الحالية.
 class PharmCard extends StatelessWidget {
-  const PharmCard({super.key, required this.child, this.padding = const EdgeInsets.all(22)});
+  const PharmCard({super.key, required this.child, this.padding = const EdgeInsets.all(22), this.onTap});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+
+  /// لو موجود، الكارت كله بيتضغط.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final surface = dark ? const Color(0xFF1B2724) : Colors.white;
-    return Container(
+    final card = Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
@@ -97,6 +100,8 @@ class PharmCard extends StatelessWidget {
       ),
       child: child,
     );
+    if (onTap == null) return card;
+    return InkWell(borderRadius: BorderRadius.circular(20), onTap: onTap, child: card);
   }
 }
 

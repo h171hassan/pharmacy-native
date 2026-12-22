@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart' hide Batch;
 
+import 'api_client.dart';
 import 'local_db.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
@@ -30,13 +31,99 @@ enum ProductFilter { all, available, low, out, nearExpiry }
 
 /// مستودع الأصناف — كل كتابة بتتم محليًا الأول ومعاها سطر في طابور المزامنة.
 class ProductRepository {
-  ProductRepository({Database? db}) : _injected = db;
+  ProductRepository({Database? db, this.api}) : _injected = db;
 
   final Database? _injected;
 
+  /// لو موجود، بيستخدمه لبدائل الصنف من السيرفر (نفس المادة الفعالة).
+  ApiClient? api;
+
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
-  Future<List<ProductRow>> list({String query = '', ProductFilter filter = ProductFilter.all}) async {
+  /// بدائل الصنف من السيرفر (نفس المادة الفعالة). بترجّع الصفوف جاهزة بالرصيد
+  /// المحلي لو موجود، وبترجع فاضي لو السيرفر مش متاح — الشاشة بتستخدم البدائل
+  /// المحلية كبديل في الحالة دي.
+  Future<List<ProductRow>> alternatives(int serverId) async {
+    final ApiClient client;
+    try {
+      client = api ?? await ApiClient.fromSettings();
+    } catch (_) {
+      return const [];
+    }
+    final res = await client.raw('GET', '/api/products/$serverId/alternatives');
+    final rows = ((res['alternatives'] as List?) ?? const []).whereType<Map>().toList();
+    if (rows.isEmpty) return const [];
+    final db = await _db;
+    final out = <ProductRow>[];
+    for (final raw in rows) {
+      final serverProduct = Product.fromApi(Map<String, dynamic>.from(raw));
+      // بنربط بالصنف المحلي عشان الرصيد والتشغيلات تبقى من الداتابيز.
+      Map<String, Object?>? local;
+      if (db != null) {
+        final found = await db.query('products', where: 'server_id = ?', whereArgs: [serverProduct.serverId], limit: 1);
+        if (found.isNotEmpty) local = found.first;
+      }
+      final product = local == null ? serverProduct : Product.fromDb(local).copyWith(
+            name: serverProduct.name,
+            priceStrip: serverProduct.priceStrip,
+            priceBox: serverProduct.priceBox,
+            unitsPerBox: serverProduct.unitsPerBox,
+            unitKind: serverProduct.unitKind,
+            priceUnit: serverProduct.priceUnit,
+            unitsPerStrip: serverProduct.unitsPerStrip,
+            activeIngredient: serverProduct.activeIngredient,
+            barcode: serverProduct.barcode,
+          );
+      final batches = product.id == null ? const <Batch>[] : await batchesFor(product.id!, db: db);
+      out.add(ProductRow(product: product, batches: batches));
+    }
+    return out;
+  }
+
+  /// صفحة أصناف للكاشير: الأصناف اللي عليها مخزون الأول، وبعدها اللي مخزونه صفر،
+  /// مع بحث اختياري. بترجّع [limit] صنف بداية من [offset] — للتحميل بالتدريج.
+  Future<List<ProductRow>> page({String query = '', int offset = 0, int limit = 30, int? branchId}) async {
+    final db = await _db;
+    if (db == null) return const [];
+    final q = query.trim();
+    final args = <Object?>[];
+    var filterSql = 'p.is_active = 1';
+    if (q.isNotEmpty) {
+      filterSql += ' AND (p.name LIKE ? OR p.barcode LIKE ? OR p.active_ingredient LIKE ? OR p.company LIKE ?)';
+      final like = '%$q%';
+      args.addAll([like, like, like, like]);
+    }
+    final rows = await db.rawQuery('''
+      SELECT p.*, COALESCE((SELECT SUM(b.qty_strips) FROM batches b WHERE b.product_id = p.id), 0) AS stock_sum
+      FROM products p
+      WHERE $filterSql
+      ORDER BY (stock_sum > 0) DESC, p.name COLLATE NOCASE
+      LIMIT ? OFFSET ?
+    ''', [...args, limit, offset]);
+    if (rows.isEmpty) return const [];
+    final products = rows.map(Product.fromDb).toList();
+    final ids = products.map((p) => p.id).whereType<int>().toList();
+    final batchRows = ids.isEmpty
+        ? const <Map<String, Object?>>[]
+        : await db.query('batches', where: 'product_id IN (${List.filled(ids.length, '?').join(',')})', whereArgs: ids);
+    final byProduct = <int, List<Batch>>{};
+    for (final row in batchRows) {
+      final batch = Batch.fromDb(row);
+      byProduct.putIfAbsent(batch.productId, () => []).add(batch);
+    }
+    return [
+      for (final product in products)
+        ProductRow(
+          product: product,
+          // رصيد الفرع الحالي بس — البيع من فرع مايخصمش من فرع تاني.
+          batches: (byProduct[product.id] ?? const [])
+              .where((b) => branchId == null || b.branchId == null || b.branchId == branchId)
+              .toList(),
+        ),
+    ];
+  }
+
+  Future<List<ProductRow>> list({String query = '', ProductFilter filter = ProductFilter.all, int? branchId}) async {
     final db = await _db;
     if (db == null) return const [];
     final q = query.trim();
@@ -51,7 +138,10 @@ class ProductRepository {
     final result = <ProductRow>[];
     for (final r in rows) {
       final product = Product.fromDb(r);
-      final batches = await batchesFor(product.id!, db: db);
+      final all = await batchesFor(product.id!, db: db);
+      final batches = branchId == null
+          ? all
+          : all.where((b) => b.branchId == null || b.branchId == branchId).toList();
       result.add(ProductRow(product: product, batches: batches));
     }
     if (filter == ProductFilter.all) return result;
@@ -72,6 +162,102 @@ class ProductRepository {
   }
 
   /// أسعار الفرع لكل صنف: serverId → (سعر العلبة، سعر الشريط).
+  /// رصيد كل فرع لصنف أو أكتر: productId → {branchId: شرائط}.
+  /// بيستخدمه الكاشير عشان يقول «متوفر في فرع كذا» لما رصيد فرعه صفر.
+  Future<Map<int, Map<int, double>>> stockByBranch(List<int> productIds) async {
+    final db = await _db;
+    if (db == null || productIds.isEmpty) return const {};
+    final placeholders = List.filled(productIds.length, '?').join(',');
+    final rows = await db.rawQuery(
+      'SELECT product_id, branch_id, SUM(qty_strips) AS q FROM batches '
+      'WHERE product_id IN ($placeholders) AND branch_id IS NOT NULL GROUP BY product_id, branch_id',
+      productIds,
+    );
+    final out = <int, Map<int, double>>{};
+    for (final row in rows) {
+      final productId = (row['product_id'] as num?)?.toInt();
+      final branchId = (row['branch_id'] as num?)?.toInt();
+      if (productId == null || branchId == null) continue;
+      final qty = (row['q'] as num?)?.toDouble() ?? 0;
+      if (qty <= 0) continue;
+      out.putIfAbsent(productId, () => {})[branchId] = qty;
+    }
+    return out;
+  }
+
+  /// رصيد الأصناف في كل الفروع من السيرفر (/api/branches-stock).
+  ///
+  /// الـendpoint بيرجّع أسماء الأصناف والفروع (مش معرّفات)، فبنطابقها مع
+  /// الأصناف المحلية بالاسم. بيرجّع: اسم الصنف → [(اسم الفرع، شرائط)].
+  Future<Map<String, List<({String branch, double qty})>>> stockByBranchFromServer({ApiClient? api}) async {
+    final cached = await LocalDb.get('branch_stock_cache');
+    Map<String, List<({String branch, double qty})>> fromCache() {
+      if (cached == null || cached.isEmpty) return const {};
+      try {
+        final decoded = jsonDecode(cached) as Map;
+        return {
+          for (final e in decoded.entries)
+            '${e.key}': [
+              for (final row in (e.value as List))
+                (branch: '${(row as Map)['branch']}', qty: (row['qty'] as num?)?.toDouble() ?? 0),
+            ],
+        };
+      } catch (_) {
+        return const {};
+      }
+    }
+
+    final client = api ?? await ApiClient.fromSettings();
+    try {
+      final res = await client.raw('GET', '/api/branches-stock');
+      final rows = ((res['rows'] ?? res['stock'] ?? res['branch_stock']) as List?) ?? const [];
+      final out = <String, List<({String branch, double qty})>>{};
+      for (final raw in rows.whereType<Map>()) {
+        final name = '${raw['product_name'] ?? raw['name'] ?? ''}'.trim();
+        final branch = '${raw['branch_name'] ?? ''}'.trim();
+        final qty = (raw['stock'] as num?)?.toDouble() ?? double.tryParse('${raw['stock'] ?? ''}') ?? 0;
+        if (name.isEmpty || branch.isEmpty) continue;
+        out.putIfAbsent(name, () => []).add((branch: branch, qty: qty));
+      }
+      if (out.isNotEmpty) {
+        final encoded = {
+          for (final e in out.entries)
+            e.key: [for (final v in e.value) {'branch': v.branch, 'qty': v.qty}],
+        };
+        await LocalDb.set('branch_stock_cache', jsonEncode(encoded));
+      }
+      return out;
+    } catch (_) {
+      return fromCache();
+    }
+  }
+
+  /// أسماء الفروع (كاش محلي) — بتتسحب من /api/branches مرة واحدة.
+  Future<Map<int, String>> branchNames({ApiClient? api}) async {
+    final cached = await LocalDb.get('branch_names_cache');
+    if (cached != null && cached.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(cached) as Map;
+        return {for (final e in decoded.entries) int.parse('${e.key}'): '${e.value}'};
+      } catch (_) {
+        // كاش قديم تالف — بنسحبه تاني.
+      }
+    }
+    final client = api ?? await ApiClient.fromSettings();
+    try {
+      final res = await client.raw('GET', '/api/branches');
+      final rows = ((res['rows'] as List?) ?? const []).whereType<Map>();
+      final map = {
+        for (final r in rows)
+          if ((r['id'] as num?) != null) (r['id'] as num).toInt(): '${r['name'] ?? ''}',
+      };
+      if (map.isNotEmpty) await LocalDb.set('branch_names_cache', jsonEncode(map));
+      return map;
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<Map<int, ({double box, double strip})>> branchPrices(int? branchId) async {
     final db = await _db;
     if (db == null || branchId == null) return const {};

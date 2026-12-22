@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../app/i18n.dart';
 
 import 'package:flutter/services.dart';
 import 'windows_print.dart';
@@ -266,9 +267,10 @@ String formatText(ReceiptData data, {int width = 42}) => _formatReceiptText(data
 
 String _formatReceiptText(ReceiptData data, int width) {
   final b = StringBuffer();
-  b.writeln('فاتورة: ${data.invoiceNo}');
-  b.writeln('التاريخ: ${_fmtDate(data.dateTime)}');
-  if (data.cashierName.isNotEmpty) b.writeln('الكاشير: ${data.cashierName}');
+  // لافتات الإيصال بتتبع لغة التطبيق، وأسماء الأصناف والعملاء تفضل زي ما هي.
+  b.writeln('${tr('فاتورة')}: ${data.invoiceNo}');
+  b.writeln('${tr('التاريخ')}: ${_fmtDate(data.dateTime)}');
+  if (data.cashierName.isNotEmpty) b.writeln('${tr('الكاشير')}: ${data.cashierName}');
   b.writeln('-' * width);
   for (final line in data.lines) {
     final left = '${line.qty} × ${line.name}';
@@ -276,14 +278,14 @@ String _formatReceiptText(ReceiptData data, int width) {
     b.writeln(_pair(left, right, width));
   }
   b.writeln('-' * width);
-  if (data.discount > 0) b.writeln(_pair('الخصم', data.discount.toStringAsFixed(2), width));
-  b.writeln(_pair('الإجمالي', data.total.toStringAsFixed(2), width));
+  if (data.discount > 0) b.writeln(_pair(tr('الخصم'), data.discount.toStringAsFixed(2), width));
+  b.writeln(_pair(tr('الإجمالي'), data.total.toStringAsFixed(2), width));
   if (data.paymentMethod.isNotEmpty) {
-    b.writeln(_pair('طريقة الدفع', _methodLabel(data.paymentMethod), width));
+    b.writeln(_pair(tr('طريقة الدفع'), _methodLabel(data.paymentMethod), width));
   }
   if (data.paid > 0) {
-    b.writeln(_pair('المدفوع', data.paid.toStringAsFixed(2), width));
-    b.writeln(_pair('الباقي', data.change.toStringAsFixed(2), width));
+    b.writeln(_pair(tr('المدفوع'), data.paid.toStringAsFixed(2), width));
+    b.writeln(_pair(tr('الباقي'), data.change.toStringAsFixed(2), width));
   }
   return b.toString();
 }
@@ -298,11 +300,11 @@ String _pair(String left, String right, int width) {
 String _methodLabel(String method) {
   switch (method) {
     case 'cash':
-      return 'كاش';
+      return tr('كاش');
     case 'card':
-      return 'كارت';
+      return tr('كارت');
     case 'wallet':
-      return 'محفظة';
+      return tr('محفظة');
     default:
       return method;
   }

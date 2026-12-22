@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
 import '../../data/insurance_models.dart';
@@ -67,14 +68,14 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('التأمين والمزمنة والمراقبة'),
+        title: Text(tr('التأمين والمزمنة والمراقبة')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,
-          tabs: const [
-            Tab(text: 'المطالبات'),
-            Tab(text: 'المزمنة'),
-            Tab(text: 'المراقبة'),
+          tabs: [
+            Tab(text: tr('المطالبات')),
+            Tab(text: tr('المزمنة')),
+            Tab(text: tr('المراقبة')),
           ],
         ),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
@@ -107,9 +108,9 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
   int get _tab => _tabs.index;
 
   String get _addLabel => switch (_tab) {
-        0 => 'شركة تأمين',
-        1 => 'دواء مزمن',
-        _ => 'قيد مراقبة',
+        0 => tr('شركة تأمين'),
+        1 => tr('دواء مزمن'),
+        _ => tr('قيد مراقبة'),
       };
 
   IconData get _addIcon => switch (_tab) {
@@ -143,20 +144,20 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: const Text('شركة تأمين جديدة'),
+          title: Text(tr('شركة تأمين جديدة')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الشركة')),
+              TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم الشركة'))),
               TextField(controller: phone, keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'الهاتف')),
+                  decoration: InputDecoration(labelText: tr('الهاتف'))),
               TextField(controller: coverage, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'نسبة التغطية %')),
+                  decoration: InputDecoration(labelText: tr('نسبة التغطية %'))),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إضافة'))),
           ],
         ),
       ),
@@ -168,7 +169,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         phone: phone.text,
         coveragePercent: double.tryParse(coverage.text.trim()) ?? 0,
       );
-      _toast('اتضافت شركة التأمين — هتتزامن مع السيرفر');
+      _toast(tr('اتضافت شركة التأمين — هتتزامن مع السيرفر'));
       await _load();
     } catch (e) {
       _toast('مش قادر أضيف: $e');
@@ -180,11 +181,11 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
     final customers = await PartyRepository().customers();
     if (!mounted) return;
     if (products.isEmpty) {
-      _toast('مفيش أصناف — اسحب الأصناف من السيرفر الأول');
+      _toast(tr('مفيش أصناف — اسحب الأصناف من السيرفر الأول'));
       return;
     }
     if (customers.isEmpty) {
-      _toast('مفيش عملاء — ضيف عميل من شاشة العملاء الأول');
+      _toast(tr('مفيش عملاء — ضيف عميل من شاشة العملاء الأول'));
       return;
     }
     final dose = TextEditingController();
@@ -197,14 +198,14 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         builder: (ctx, setLocal) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            title: const Text('دواء مزمن جديد'),
+            title: Text(tr('دواء مزمن جديد')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<int>(
                     initialValue: customerId,
-                    decoration: const InputDecoration(labelText: 'العميل'),
+                    decoration: InputDecoration(labelText: tr('العميل')),
                     items: [
                       for (final c in customers)
                         DropdownMenuItem(value: c.id ?? 0, child: Text(c.name, style: const TextStyle(fontSize: 13))),
@@ -213,7 +214,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                   ),
                   DropdownButtonFormField<int>(
                     initialValue: productId,
-                    decoration: const InputDecoration(labelText: 'الصنف'),
+                    decoration: InputDecoration(labelText: tr('الصنف')),
                     items: [
                       for (final p in products.where((p) => p.product.serverId != null))
                         DropdownMenuItem(
@@ -222,15 +223,15 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                     ],
                     onChanged: (v) => setLocal(() => productId = v ?? 0),
                   ),
-                  TextField(controller: dose, decoration: const InputDecoration(labelText: 'الجرعة')),
+                  TextField(controller: dose, decoration: InputDecoration(labelText: tr('الجرعة'))),
                   TextField(controller: refill, keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'كل كم يوم')),
+                      decoration: InputDecoration(labelText: tr('كل كم يوم'))),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إضافة'))),
             ],
           ),
         ),
@@ -248,7 +249,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         dose: dose.text,
         refillDays: int.tryParse(refill.text.trim()) ?? 30,
       );
-      _toast('اتضاف الدواء المزمن — هيتزامن مع السيرفر');
+      _toast(tr('اتضاف الدواء المزمن — هيتزامن مع السيرفر'));
       await _load();
     } catch (e) {
       _toast('مش قادر أضيف: $e');
@@ -260,7 +261,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
     if (!mounted) return;
     final controlled = products.where((p) => p.product.serverId != null).toList();
     if (controlled.isEmpty) {
-      _toast('مفيش أصناف — اسحب الأصناف من السيرفر الأول');
+      _toast(tr('مفيش أصناف — اسحب الأصناف من السيرفر الأول'));
       return;
     }
     final qty = TextEditingController();
@@ -276,14 +277,14 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         builder: (ctx, setLocal) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            title: const Text('قيد مراقبة جديد'),
+            title: Text(tr('قيد مراقبة جديد')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<int>(
                     initialValue: productId,
-                    decoration: const InputDecoration(labelText: 'الصنف'),
+                    decoration: InputDecoration(labelText: tr('الصنف')),
                     items: [
                       for (final p in controlled)
                         DropdownMenuItem(
@@ -293,27 +294,27 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: type,
-                    decoration: const InputDecoration(labelText: 'النوع'),
-                    items: const [
-                      DropdownMenuItem(value: 'receive', child: Text('استلام')),
-                      DropdownMenuItem(value: 'dispense', child: Text('صرف')),
-                      DropdownMenuItem(value: 'adjust', child: Text('تسوية')),
-                      DropdownMenuItem(value: 'destroy', child: Text('إتلاف')),
+                    decoration: InputDecoration(labelText: tr('النوع')),
+                    items: [
+                      DropdownMenuItem(value: 'receive', child: Text(tr('استلام'))),
+                      DropdownMenuItem(value: 'dispense', child: Text(tr('صرف'))),
+                      DropdownMenuItem(value: 'adjust', child: Text(tr('تسوية'))),
+                      DropdownMenuItem(value: 'destroy', child: Text(tr('إتلاف'))),
                     ],
                     onChanged: (v) => setLocal(() => type = v ?? 'receive'),
                   ),
                   TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(signed: true),
-                      decoration: const InputDecoration(labelText: 'الكمية (+/-)')),
-                  TextField(controller: patient, decoration: const InputDecoration(labelText: 'المريض')),
-                  TextField(controller: doctor, decoration: const InputDecoration(labelText: 'الطبيب')),
-                  TextField(controller: rxNo, decoration: const InputDecoration(labelText: 'رقم الروشتة')),
-                  TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة')),
+                      decoration: InputDecoration(labelText: tr('الكمية (+/-)'))),
+                  TextField(controller: patient, decoration: InputDecoration(labelText: tr('المريض'))),
+                  TextField(controller: doctor, decoration: InputDecoration(labelText: tr('الطبيب'))),
+                  TextField(controller: rxNo, decoration: InputDecoration(labelText: tr('رقم الروشتة'))),
+                  TextField(controller: note, decoration: InputDecoration(labelText: tr('ملاحظة'))),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إضافة'))),
             ],
           ),
         ),
@@ -332,7 +333,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         rxNo: rxNo.text,
         note: note.text,
       );
-      _toast('اتسجل القيد — هيتزامن مع السيرفر');
+      _toast(tr('اتسجل القيد — هيتزامن مع السيرفر'));
       await _load();
     } catch (e) {
       _toast('مش قادر أسجل: $e');
@@ -364,7 +365,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         ),
         const SizedBox(height: 12),
         if (_companies.isNotEmpty) ...[
-          const Text('شركات التأمين', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          Text(tr('شركات التأمين'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -376,12 +377,12 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
           ),
           const SizedBox(height: 16),
         ],
-        const Text('المطالبات', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        Text(tr('المطالبات'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 8),
         if (_claims.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(20),
-            child: Text('مفيش مطالبات', style: TextStyle(color: PharmColors.muted)),
+            child: Text(tr('مفيش مطالبات'), style: TextStyle(color: PharmColors.muted)),
           ),
         for (final claim in _claims) _claimTile(claim),
       ],
@@ -406,7 +407,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(claim.saleCode.isEmpty ? 'فاتورة' : claim.saleCode,
+                Text(claim.saleCode.isEmpty ? tr('فاتورة') : claim.saleCode,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 Text('${claim.companyName} · ${claim.amount.toStringAsFixed(2)} ج.م',
                     style: const TextStyle(color: PharmColors.muted, fontSize: 11.5)),
@@ -416,12 +417,12 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
           InfoPill(text: claim.statusLabel, color: color),
           if (claim.status == 'pending') ...[
             IconButton(
-              tooltip: 'تسوية',
+              tooltip: tr('تسوية'),
               icon: const Icon(Icons.check_circle_outline, color: PharmColors.primary),
               onPressed: () => _settle(claim, 'settled'),
             ),
             IconButton(
-              tooltip: 'رفض',
+              tooltip: tr('رفض'),
               icon: const Icon(Icons.cancel_outlined, color: PharmColors.danger),
               onPressed: () => _settle(claim, 'rejected'),
             ),
@@ -445,7 +446,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         if (_chronic.isEmpty)
-          const Text('مفيش أدوية مزمنة مسجلة', style: TextStyle(color: PharmColors.muted)),
+          Text(tr('مفيش أدوية مزمنة مسجلة'), style: TextStyle(color: PharmColors.muted)),
         for (final med in _chronic)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -472,9 +473,9 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                     ],
                   ),
                 ),
-                if (med.isDue()) const InfoPill(text: 'مستحق', color: PharmColors.warn),
+                if (med.isDue()) InfoPill(text: tr('مستحق'), color: PharmColors.warn),
                 IconButton(
-                  tooltip: 'تسجيل صرف',
+                  tooltip: tr('تسجيل صرف'),
                   icon: const Icon(Icons.medication_outlined, color: PharmColors.primary),
                   onPressed: () async {
                     await widget.repository.dispenseChronic(med);
@@ -492,14 +493,14 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        const Text('سجل الأدوية المراقبة / الجدول',
+        Text(tr('سجل الأدوية المراقبة / الجدول'),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 4),
-        const Text('الصرف من الكاشير بيتسجل تلقائيًا، والقيد اليدوي للاستلام والجرد والإتلاف.',
+        Text(tr('الصرف من الكاشير بيتسجل تلقائيًا، والقيد اليدوي للاستلام والجرد والإتلاف.'),
             style: TextStyle(color: PharmColors.muted, fontSize: 11.5)),
         const SizedBox(height: 12),
         if (_controlled.isEmpty)
-          const Text('مفيش قيود', style: TextStyle(color: PharmColors.muted)),
+          Text(tr('مفيش قيود'), style: TextStyle(color: PharmColors.muted)),
         for (final entry in _controlled)
           Container(
             margin: const EdgeInsets.only(bottom: 8),

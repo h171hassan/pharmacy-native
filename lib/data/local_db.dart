@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 13,
+        version: 17,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -65,6 +65,9 @@ class LocalDb {
           await _createReportTables(db);
           await _createBranchPriceTables(db);
           await _createOfferTables(db);
+          await _createHrTables(db);
+          await _createPurchaseOrderTables(db);
+          await _createSalaryItemTable(db);
           await db.execute('''
             CREATE TABLE session_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,6 +91,10 @@ class LocalDb {
           if (from < 11) await _createOfferTables(db);
           if (from < 12) await _addProductUnitColumns(db);
           if (from < 13) await _addSaleItemUnitFactor(db);
+          if (from < 14) await _createHrTables(db);
+          if (from < 15) await _createPurchaseOrderTables(db);
+          if (from < 16) await _createSalaryItemTable(db);
+          if (from < 17) await _addTransferMetaColumns(db);
         },
         ),
       );
@@ -97,6 +104,143 @@ class LocalDb {
       _db = null;
       return null;
     }
+  }
+
+
+
+
+  /// v17: بيانات الموافقة والرفض وأسماء الفروع على التحويل.
+  static Future<void> _addTransferMetaColumns(Database db) async {
+    for (final column in const ['from_name', 'to_name', 'approved_at', 'received_at']) {
+      try {
+        await db.execute('ALTER TABLE transfers ADD COLUMN $column TEXT');
+      } catch (_) {
+        // العمود موجود.
+      }
+    }
+    for (final column in const ['approved_by', 'requested_by']) {
+      try {
+        await db.execute('ALTER TABLE transfers ADD COLUMN $column INTEGER DEFAULT 0');
+      } catch (_) {
+        // العمود موجود.
+      }
+    }
+  }
+
+  /// v16: بنود المرتب (جزاء/مكافأة/عمولة/سلفة) — المصدر الرسمي للخصم والمكافأة.
+  static Future<void> _createSalaryItemTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS salary_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        user_id INTEGER,
+        user_name TEXT,
+        period TEXT,
+        kind TEXT,
+        label TEXT,
+        amount REAL DEFAULT 0,
+        note TEXT,
+        created_at TEXT,
+        sync_status TEXT DEFAULT 'synced'
+      )
+    ''');
+  }
+
+  /// v15: أوامر الشراء محليًا (بتتزامن في الطابور).
+  static Future<void> _createPurchaseOrderTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS purchase_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        code TEXT,
+        supplier_id INTEGER,
+        supplier_name TEXT,
+        status TEXT DEFAULT 'ordered',
+        total REAL DEFAULT 0,
+        note TEXT,
+        created_at TEXT,
+        sync_status TEXT DEFAULT 'synced'
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS purchase_order_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER,
+        product_id INTEGER,
+        product_name TEXT,
+        qty_boxes REAL DEFAULT 0,
+        bonus_boxes REAL DEFAULT 0,
+        cost_box REAL DEFAULT 0,
+        batch_no TEXT,
+        expiry_date TEXT
+      )
+    ''');
+  }
+
+  /// v14: جداول الشغل أوفلاين — الغياب، المرتبات، فريق المستخدمين، وسجل الحضور.
+  static Future<void> _createHrTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS absences (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        user_id INTEGER,
+        user_name TEXT,
+        from_date TEXT,
+        to_date TEXT,
+        kind TEXT,
+        paid INTEGER DEFAULT 0,
+        note TEXT,
+        days REAL DEFAULT 0,
+        status TEXT DEFAULT 'synced',
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS payroll_rows (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        user_id INTEGER,
+        user_name TEXT,
+        period TEXT,
+        base REAL DEFAULT 0,
+        commission REAL DEFAULT 0,
+        bonus REAL DEFAULT 0,
+        deduction REAL DEFAULT 0,
+        absence_deduction REAL DEFAULT 0,
+        absence_days REAL DEFAULT 0,
+        net REAL DEFAULT 0,
+        paid INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'synced',
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_id INTEGER,
+        name TEXT,
+        email TEXT,
+        role TEXT,
+        salary REAL DEFAULT 0,
+        commission REAL DEFAULT 0,
+        branch_id INTEGER,
+        active INTEGER DEFAULT 1,
+        status TEXT DEFAULT 'synced',
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS attendance_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_email TEXT,
+        user_name TEXT,
+        branch_id INTEGER,
+        kind TEXT,
+        at TEXT,
+        status TEXT DEFAULT 'pending',
+        error TEXT
+      )
+    ''');
   }
 
   /// v13: معامل الوحدة على سطر البيع (علبة = عدد الشرايط، قرص = ١÷أقراص الشريط).
@@ -152,6 +296,9 @@ class LocalDb {
 
   /// بتبني كل الجداول على قاعدة معطاة (للاختبارات).
   static Future<void> createSchema(Database db) async {
+    await _createHrTables(db);
+    await _createPurchaseOrderTables(db);
+    await _createSalaryItemTable(db);
     await db.execute('''
       CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)
     ''');
@@ -471,7 +618,13 @@ class LocalDb {
         status TEXT DEFAULT 'pending',
         note TEXT,
         user_name TEXT,
-        created_at TEXT
+        created_at TEXT,
+        from_name TEXT,
+        to_name TEXT,
+        approved_by INTEGER DEFAULT 0,
+        approved_at TEXT,
+        received_at TEXT,
+        requested_by INTEGER DEFAULT 0
       )
     ''');
     await db.execute('''
@@ -558,6 +711,24 @@ class LocalDb {
       return rows.isEmpty ? null : rows.first['value'] as String?;
     } catch (_) {
       return null;
+    }
+  }
+
+  static Future<void> set(String key, String value) async {
+    final db = await instance();
+    if (db == null) return;
+    await _put(db, key, value);
+  }
+
+  /// عدد العمليات المستنية المزامنة في الطابور المحلي.
+  static Future<int> pendingOutboxCount() async {
+    final db = await instance();
+    if (db == null) return 0;
+    try {
+      final rows = await db.rawQuery("SELECT COUNT(*) AS c FROM outbox WHERE status = 'pending'");
+      return (rows.first['c'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
     }
   }
 

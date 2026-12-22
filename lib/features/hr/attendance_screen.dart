@@ -124,9 +124,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = result.isIn
-            ? 'تم تسجيل الحضور${result.time.isEmpty ? '' : ' الساعة ${result.time}'}'
-            : 'تم تسجيل الانصراف${result.time.isEmpty ? '' : ' الساعة ${result.time}'}';
+        final what = result.isIn ? 'الحضور' : 'الانصراف';
+        final at = result.time.isEmpty ? '' : ' الساعة ${result.time}';
+        _notice = result.offline
+            ? 'اتسجل $what$at محليًا — هيتزامن مع السيرفر أول ما النت يرجع'
+            : 'تم تسجيل $what$at';
         _secret.clear();
       });
       await _load();
@@ -397,6 +399,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
         kind: kind,
         paid: paid,
         note: note.text.trim(),
+        userName: _userNameOf(userId),
       );
       if (!mounted) return;
       setState(() => _absenceBusy = false);
@@ -408,6 +411,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
         _absenceError = 'مش قادر أسجل الغياب (${_short(e)}).';
       });
     }
+  }
+
+  String _userNameOf(int id) {
+    for (final u in _employees) {
+      if (u.id == id) return u.name;
+    }
+    return '';
   }
 
   Future<void> _removeAbsence(AbsenceRow row) async {
@@ -425,7 +435,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
     if (ok != true) return;
     setState(() => _absenceBusy = true);
     try {
-      await _absences.remove(row.id);
+      await _absences.remove(row.id, localId: row.localId);
       if (!mounted) return;
       setState(() => _absenceBusy = false);
       await _loadAbsences();

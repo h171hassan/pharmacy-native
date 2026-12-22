@@ -13,6 +13,8 @@ import android.os.Build.VERSION_CODES
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.app.PendingIntent
+import android.content.Intent
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -36,6 +38,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        intent?.getStringExtra("alert_payload")?.let { pendingAlertPayload = it }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -63,7 +66,9 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, notificationsChannel)
+        val notificationsChannelInstance = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, notificationsChannel)
+        notificationsMethodChannel = notificationsChannelInstance
+        notificationsChannelInstance
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "notify.permission" -> result.success(ensureNotificationPermission())
@@ -71,8 +76,15 @@ class MainActivity : FlutterActivity() {
                         val title = call.argument<String>("title") ?: "نظام الصيدلية"
                         val body = call.argument<String>("body") ?: ""
                         val id = call.argument<Int>("id") ?: 1
-                        showNotification(title, body, id)
+                        val payload = call.argument<String>("payload") ?: ""
+                        showNotification(title, body, id, payload)
                         result.success(true)
+                    }
+                    // الضغط على الإشعار بيوصل هنا لو التطبيق كان مقفول.
+                    "notify.initial" -> {
+                        val payload = pendingAlertPayload
+                        pendingAlertPayload = null
+                        result.success(payload)
                     }
                     "notify.cancelAll" -> {
                         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -86,6 +98,8 @@ class MainActivity : FlutterActivity() {
 
     private val notificationsChannel = "pharmacy_native/notifications"
     private val channelId = "pharmacy_alerts"
+    private var pendingAlertPayload: String? = null
+    private var notificationsMethodChannel: MethodChannel? = null
 
     /** بيطلب إذن الإشعارات (أندرويد ١٣+) ويرجّع الحالة النهائية. */
     private fun ensureNotificationPermission(): Boolean {
@@ -102,8 +116,17 @@ class MainActivity : FlutterActivity() {
         return granted
     }
 
+    /// الضغط على إشعار بيفتح التطبيق على نفس الشاشة (payload = نوع التنبيه + الصنف).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val payload = intent.getStringExtra("alert_payload")
+        if (!payload.isNullOrEmpty()) {
+            notificationsMethodChannel?.invokeMethod("notify.tapped", payload)
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun showNotification(title: String, body: String, id: Int) {
+    private fun showNotification(title: String, body: String, id: Int, payload: String = "") {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= VERSION_CODES.O) {
             val channel = NotificationChannel(channelId, "تنبيهات الصيدلية", NotificationManager.IMPORTANCE_DEFAULT)
@@ -115,9 +138,20 @@ class MainActivity : FlutterActivity() {
         } else {
             Notification.Builder(this)
         }
+        val launch = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("alert_payload", payload)
+        }
+        val pending = PendingIntent.getActivity(
+            this,
+            id,
+            launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         builder.setContentTitle(title)
             .setContentText(body)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentIntent(pending)
             .setAutoCancel(true)
         try {
             manager.notify(id, builder.build())

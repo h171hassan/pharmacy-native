@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
 import '../../data/report_models.dart';
@@ -89,10 +90,10 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('التقارير والجرد'),
+          title: Text(tr('التقارير والجرد')),
           bottom: TabBar(
             controller: _tabs,
-            tabs: const [Tab(text: 'التقارير'), Tab(text: 'الجرد')],
+            tabs: [Tab(text: tr('التقارير')), Tab(text: tr('الجرد'))],
           ),
         ),
         body: TabBarView(
@@ -127,7 +128,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 child: TextButton.icon(
                   onPressed: _load,
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('حاول تجيب تقرير جديد'),
+                  label: Text(tr('حاول تجيب تقرير جديد')),
                 ),
               ),
           ],
@@ -144,7 +145,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       children: [
         if (widget.branchId != null)
           FilterChip(
-            label: Text(_allBranches ? 'كل الفروع' : (widget.branchName.isEmpty ? 'فرعي' : widget.branchName)),
+            label: Text(_allBranches ? tr('كل الفروع') : (widget.branchName.isEmpty ? tr('فرعي') : widget.branchName)),
             selected: !_allBranches,
             onSelected: (_) {
               setState(() => _allBranches = !_allBranches);
@@ -198,14 +199,14 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('الضريبة والتقريب', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          Text(tr('الضريبة والتقريب'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           const SizedBox(height: 6),
-          _kv('الإجمالي قبل الخصم', _money(s.subtotal)),
-          _kv('خصم العروض', _money(s.offers)),
-          _kv('إجمالي الخصم', _money(s.discount)),
-          _kv('الضريبة', _money(s.tax)),
-          _kv('فرق التقريب', _money(s.rounding)),
-          _kv('الإجمالي المدفوع', _money(s.total), bold: true),
+          _kv(tr('الإجمالي قبل الخصم'), _money(s.subtotal)),
+          _kv(tr('خصم العروض'), _money(s.offers)),
+          _kv(tr('إجمالي الخصم'), _money(s.discount)),
+          _kv(tr('الضريبة'), _money(s.tax)),
+          _kv(tr('فرق التقريب'), _money(s.rounding)),
+          _kv(tr('الإجمالي المدفوع'), _money(s.total), bold: true),
         ],
       ),
     );
@@ -234,11 +235,11 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         children: [
-          _stat('المبيعات', d.summary.total, '${d.summary.invoices} فاتورة'),
-          _stat('مجمل الربح', d.grossProfit, 'تكلفة ${_money(d.cogs)}'),
-          _stat('المصروفات', d.expenses,
+          _stat(tr('المبيعات'), d.summary.total, '${d.summary.invoices} فاتورة'),
+          _stat(tr('مجمل الربح'), d.grossProfit, 'تكلفة ${_money(d.cogs)}'),
+          _stat(tr('المصروفات'), d.expenses,
               _allBranches ? '' : 'المصروفات غير المسندة لفرع مش داخلة في فلتر الفرع'),
-          _stat('صافي تقريبي', d.net, '', accent: true),
+          _stat(tr('صافي تقريبي'), d.net, '', accent: true),
         ],
       ),
       const SizedBox(height: 10),
@@ -247,7 +248,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       const SizedBox(height: 12),
       _methodBreakdown(d.summary),
       const SizedBox(height: 12),
-      _section('الأصناف وتصنيف ABC', [
+      _section(tr('الأصناف وتصنيف ABC'), [
         for (final p in d.top)
           _row([
             _chip(p.cls),
@@ -255,8 +256,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             Text('${_qty(p.qty)} · ${_money(p.revenue)} · ربح ${_money(p.profit)}',
                 style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
           ]),
-      ], empty: 'مفيش مبيعات في الفترة دي'),
-      _section('الربح بالتشغيلة', [
+      ], empty: tr('مفيش مبيعات في الفترة دي')),
+      _section(tr('الربح بالتشغيلة'), [
         for (final p in d.byBatch)
           _row([
             Expanded(child: Text('${p.name} — تشغيلة ${p.batchNo.isEmpty ? "—" : p.batchNo}',
@@ -264,31 +265,31 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             Text('${_qty(p.qty)} · ربح ${_money(p.profit)}',
                 style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
           ]),
-      ], empty: 'مفيش بيانات تشغيلات'),
-      _section('رواكد (مفيش بيع ٩٠ يوم)', [
+      ], empty: tr('مفيش بيانات تشغيلات')),
+      _section(tr('رواكد (مفيش بيع ٩٠ يوم)'), [
         for (final p in d.dead)
           _row([
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text('مخزون ${_qty(p.stock)} · ${p.lastSale.isEmpty ? "لم يُبع" : p.lastSale}',
                 style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
           ]),
-      ], empty: 'مفيش رواكد'),
-      _section('أقرب صلاحيات', [
+      ], empty: tr('مفيش رواكد')),
+      _section(tr('أقرب صلاحيات'), [
         for (final p in d.expiry)
           _row([
             Expanded(child: Text('${p.name} — ${p.batchNo}', maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text('${p.expiryDate} · ${_qty(p.qty)}',
                 style: const TextStyle(fontSize: 12, color: PharmColors.warn)),
           ]),
-      ], empty: 'مفيش صلاحيات قريبة'),
-      _section('حركة المخزون', [
+      ], empty: tr('مفيش صلاحيات قريبة')),
+      _section(tr('حركة المخزون'), [
         for (final m in d.movements.take(40))
           _row([
             Expanded(child: Text(m.productName, maxLines: 1, overflow: TextOverflow.ellipsis)),
             Text('${_movementLabel(m.type)} ${_qty(m.qty)} · ${m.createdAt}',
                 style: const TextStyle(fontSize: 12, color: PharmColors.muted)),
           ]),
-      ], empty: 'مفيش حركة مخزون'),
+      ], empty: tr('مفيش حركة مخزون')),
       const SizedBox(height: 20),
     ];
   }
@@ -316,12 +317,12 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
 
   Widget _methodBreakdown(ReportSummary s) {
     final items = [
-      ['كاش', s.cash],
-      ['كارت', s.card],
-      ['محفظة', s.wallet],
-      ['آجل', s.credit],
-      ['تأمين', s.insurance],
-      ['خصم', s.discount],
+      [tr('كاش'), s.cash],
+      [tr('كارت'), s.card],
+      [tr('محفظة'), s.wallet],
+      [tr('آجل'), s.credit],
+      [tr('تأمين'), s.insurance],
+      [tr('خصم'), s.discount],
     ];
     return PharmCard(
       padding: const EdgeInsets.all(12),
@@ -379,19 +380,19 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   String _movementLabel(String type) {
     switch (type) {
       case 'sale':
-        return 'بيع';
+        return tr('بيع');
       case 'return':
-        return 'مرتجع';
+        return tr('مرتجع');
       case 'transfer_in':
-        return 'تحويل داخل';
+        return tr('تحويل داخل');
       case 'transfer_out':
-        return 'تحويل خارج';
+        return tr('تحويل خارج');
       case 'purchase':
-        return 'شراء';
+        return tr('شراء');
       case 'stocktake':
-        return 'جرد';
+        return tr('جرد');
       default:
-        return type.isEmpty ? 'حركة' : type;
+        return type.isEmpty ? tr('حركة') : type;
     }
   }
 

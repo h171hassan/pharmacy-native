@@ -10,6 +10,7 @@ import '../data/storage.dart';
 import '../data/print_service.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
+import '../data/alerts.dart';
 import '../data/api_client.dart';
 import '../data/branch_admin_repository.dart';
 import '../data/catalog_sync.dart';
@@ -19,6 +20,7 @@ import '../features/shifts/shifts_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/branches/branches_screen.dart';
 import '../features/hr/attendance_card.dart';
+import '../features/accounting/accounting_screen.dart';
 import '../features/hr/payroll_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../data/inventory_repository.dart';
@@ -32,8 +34,10 @@ import '../features/settings/app_settings_screen.dart';
 import '../features/alerts/alerts_bell.dart';
 import '../features/settings/license_status_screen.dart';
 import '../features/pos/pos_screen.dart';
+import '../features/products/product_detail_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
+import '../widgets/sync_bar.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
 class HomeScreen extends StatelessWidget {
@@ -123,7 +127,7 @@ class HomeScreen extends StatelessWidget {
               },
               icon: const Icon(Icons.sync_rounded),
             ),
-          AlertsBell(prefs: prefs),
+          AlertsBell(prefs: prefs, onOpen: (alert) => _openAlert(context, alert)),
           IconButton(
             tooltip: tr('إعدادات التطبيق'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
@@ -149,6 +153,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _licenseCard(),
             const SizedBox(height: 14),
+            const SyncBar(),
             if (pullNote != null && pullNote!.isNotEmpty) ...[
               ErrorBanner(pullNote!),
               const SizedBox(height: 12),
@@ -161,14 +166,13 @@ class HomeScreen extends StatelessWidget {
               branchId: user.branchId,
             ),
             const SizedBox(height: 4),
-            _phaseBanner(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Text(tr('أقسام النظام'),
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 const Spacer(),
-                Text('${_modules.length} أقسام — المراحل الجاية',
+                Text('${_modules.length} ${tr('أقسام')}',
                     style: const TextStyle(color: PharmColors.muted, fontSize: 12)),
               ],
             ),
@@ -193,6 +197,16 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 10),
               _ownerTile(
                 context,
+                title: tr('الحسابات العامة'),
+                subtitle: tr('دليل الحسابات، ميزان المراجعة، دفتر اليومية'),
+                icon: Icons.account_balance_outlined,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => AccountingScreen(role: user.role, api: api),
+                )),
+              ),
+              const SizedBox(height: 10),
+              _ownerTile(
+                context,
                 title: tr('الموظفون والرواتب'),
                 subtitle: tr('توليد رواتب الشهر، مكافأة/خصم، وصرف — للمالك والمدير'),
                 icon: Icons.badge_outlined,
@@ -212,6 +226,52 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// الضغط على تنبيه بيفتح مكانه: الصنف، الوردية، أو المزامنة.
+  void _openAlert(BuildContext context, AppAlert alert) {
+    switch (alert.kind) {
+      case AlertKind.lowStock:
+      case AlertKind.nearExpiry:
+        if (alert.productId != null) {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ProductDetailScreen(
+              repository: ProductRepository(),
+              productId: alert.productId!,
+            ),
+          ));
+          return;
+        }
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => InventoryScreen(inventory: InventoryRepository(), products: ProductRepository()),
+        ));
+        return;
+      case AlertKind.shiftDifference:
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ShiftsScreen(
+            repository: ShiftRepository(),
+            userName: user.name,
+            branchId: user.branchId,
+          ),
+        ));
+        return;
+      case AlertKind.syncFailed:
+        _syncFromAlert(context);
+        return;
+    }
+  }
+
+  Future<void> _syncFromAlert(BuildContext context) async {
+    final sync = onSync;
+    if (sync == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('بجرب المزامنة…')));
+    try {
+      final result = await sync();
+      messenger.showSnackBar(SnackBar(content: Text(result)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('المزامنة فشلت: $e')));
+    }
   }
 
   /// كارت الفروع — للمالك بس (الكاشير والصيدلي مايشوفوهوش).
@@ -428,38 +488,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _phaseBanner() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: PharmColors.mint,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: PharmColors.line),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.rocket_launch_outlined, color: PharmColors.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr('التطبيق كامل: كل الأقسام شغالة'),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
-                const SizedBox(height: 4),
-                Text(
-                  tr('التفعيل والدخول، الأصناف، الكاشير، الفواتير والمرتجعات، المخزون والتحويلات، الموردون والعملاء، التأمين، الورديات والخزنة، التقارير والجرد، والإعدادات والفريق — كلها على نفس القاعدة المحلية.'),
-                  style: TextStyle(color: PharmColors.muted.withValues(alpha: 0.95), fontSize: 12.5, height: 1.6),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _moduleTile(BuildContext context, _Module m) {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -532,6 +560,7 @@ class HomeScreen extends StatelessWidget {
               branches: user.branchList,
               currentBranchId: user.branchId,
               userName: user.name,
+              userRole: user.role,
             ),
           ));
           return;
