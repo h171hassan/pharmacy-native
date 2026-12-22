@@ -132,6 +132,22 @@ const Map<String, String> kEnglishStrings = {
   'رقم النسخة المستخدم في المقارنة: {code}': 'Build code used for comparison: {code}',
   'مفيش إعلان تحديث من السيرفر': 'No update announced by the server',
   '{name}: المتاح {available} وانت طالب {requested}': '{name}: available {available}, requested {requested}',
+  'الملف فاضي': 'The file is empty',
+  'صيغة xls القديمة مش مدعومة — افتح الملف في إكسل واحفظه xlsx أو csv':
+      'The old xls format is not supported — open it in Excel and save as xlsx or csv',
+  'نوع الملف مش مدعوم — المسموح xlsx أو csv': 'Unsupported file type — use xlsx or csv',
+  'الملف مفيهوش صفوف بيانات — لازم أول سطر يكون أسماء الأعمدة':
+      'The file has no data rows — the first row must be the column headers',
+  'مش قادر أفتح ملف الإكسل ({error})': 'Could not open the Excel file ({error})',
+  'الملف مفيهوش شيت فيه بيانات': 'The file has no sheet with data',
+  'عمود الاسم (name) مش موجود في أول سطر — نزّل القالب واملا الأعمدة زي ما هي':
+      'The name column is missing in the first row — download the template and keep its columns',
+  'لازم عمود سعر (price_box أو price_strip) في أول سطر':
+      'A price column (price_box or price_strip) is required in the first row',
+  'مش قادر أفتح الملف المختار ({error})': 'Could not open the selected file ({error})',
+  'سطر {line}: {error}': 'Row {line}: {error}',
+  'انتهت الجلسة — سجّل الدخول تاني': 'Your session expired — sign in again',
+  'التحويل لازم يتشحن قبل الاستلام': 'The transfer must be shipped before it can be received',
   'اتفتح لينك التنزيل': 'The download link opened',
   'كود': 'Code',
   'فرع': 'Branch',

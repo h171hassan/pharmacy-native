@@ -13,18 +13,26 @@ class LoginScreen extends StatefulWidget {
     required this.license,
     required this.onLogin,
     required this.offlineNote,
+    this.initialEmail = '',
+    this.sessionExpired = false,
   });
 
   final LicenseStatus? license;
   final Future<void> Function({required String email, required String password, required String pin}) onLogin;
   final String? offlineNote;
 
+  /// آخر بريد دخل بيه — بيتحط جاهز في الخانة.
+  final String initialEmail;
+
+  /// الجلسة كانت موجودة وانتهت (مش أول تشغيل).
+  final bool sessionExpired;
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.initialEmail);
   final _password = TextEditingController();
   final _pin = TextEditingController();
 

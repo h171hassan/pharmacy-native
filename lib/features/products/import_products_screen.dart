@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -49,13 +50,24 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
       if (picked.isEmpty) return;
       final file = picked.first;
       // file_picker 13: الملف بيوصل كـXFile — بنقرا البايتات منه.
-      final bytes = await file.xFile.readAsBytes();
+      final Uint8List bytes;
+      try {
+        bytes = await file.xFile.readAsBytes();
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _error = trf('مش قادر أفتح الملف المختار ({error})', {'error': '$e'}));
+        return;
+      }
       final rows = await _service.parse(bytes, file.name);
       if (!mounted) return;
       setState(() {
         _rows = rows;
         _fileName = file.name;
+        _error = null;
       });
+    } on ImportException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = '${tr('مش قادر أقرا الملف')}: $e');

@@ -76,7 +76,7 @@ void main() {
     });
 
     test('«حاول تاني» بعد ما السيرفر بقى يقبل → الفاتورة ترجع محسوبة', () async {
-      await seedProduct();
+      await seedProduct(qty: 10);
       final repo = SaleRepository(db: db);
       final sale = await repo.createSale(
         Cart().add(const CartLine(productId: 1, name: 'صنف', unitPrice: 100, qty: 1)),
@@ -97,6 +97,8 @@ void main() {
       expect(row['status'], 'completed');
       expect(row['invoice_no'], 'TT03-000200');
       expect(await ShiftRepository(db: db).cashSalesSince('2000-01-01T00:00:00'), 100);
+      // الخصم اتعمل مرة واحدة: ١٠ − ١ = ٩ (الرفض رجّعها ١٠، والإعادة خصمتها تاني).
+      expect((await db.query('batches')).first['qty_strips'], 9);
     });
   });
 

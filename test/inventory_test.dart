@@ -123,6 +123,58 @@ void main() {
       expect(transferRow['status'], 'received');
     });
 
+    test('الاستلام مرتين مايحركش الكمية مرتين', () async {
+      final products = ProductRepository(db: db);
+      final pid = await products.saveProduct(Product(name: 'صنف مكرر', priceStrip: 10));
+      await products.saveBatch(Batch(productId: pid, batchNo: 'B1', expiryDate: '2027-05-01', qtyStrips: 10, branchId: 1003));
+
+      final inv = InventoryRepository(db: db);
+      final transferId = await inv.createTransfer(
+        fromBranchId: 1003,
+        toBranchId: 1004,
+        items: [TransferItem(productId: pid, productName: 'صنف مكرر', qtyStrips: 4)],
+      );
+      await inv.approveTransfer(transferId);
+      await inv.shipTransfer(transferId);
+      await inv.receiveTransfer(transferId);
+      // استلام تاني بالغلط (ضغطة مكررة)
+      await inv.receiveTransfer(transferId);
+
+      final source = await db.query('batches', where: 'product_id = ? AND branch_id = ?', whereArgs: [pid, 1003]);
+      final target = await db.query('batches', where: 'product_id = ? AND branch_id = ?', whereArgs: [pid, 1004]);
+      expect((source.first['qty_strips'] as num).toInt(), 6, reason: 'الخصم مرة واحدة');
+      expect(target.fold<num>(0, (s, r) => s + (r['qty_strips'] as num)).toInt(), 4,
+          reason: 'الإضافة مرة واحدة');
+      final receives = await db.query('outbox', where: "entity = 'transfer_receive'");
+      expect(receives.length, lessThanOrEqualTo(1));
+    });
+
+    test('الاستلام قبل الشحن بيترفض', () async {
+      final products = ProductRepository(db: db);
+      final pid = await products.saveProduct(Product(name: 'صنف', priceStrip: 10));
+      await products.saveBatch(Batch(productId: pid, batchNo: 'B1', expiryDate: '2027-05-01', qtyStrips: 10, branchId: 1003));
+      final inv = InventoryRepository(db: db);
+      final transferId = await inv.createTransfer(
+        fromBranchId: 1003,
+        toBranchId: 1004,
+        items: [TransferItem(productId: pid, productName: 'صنف', qtyStrips: 2)],
+      );
+      await expectLater(inv.receiveTransfer(transferId), throwsA(isA<StateError>()));
+    });
+
+    test('النواقص بتتحسب برصيد فرع السيرفر لو مفيش تشغيلات محلية', () async {
+      final products = ProductRepository(db: db);
+      final low = await products.saveProduct(Product(name: 'ناقص', priceStrip: 10, minStrips: 20));
+      await db.update('products', {'stock_strips': 5, 'server_id': 700}, where: 'id = ?', whereArgs: [low]);
+      final ok = await products.saveProduct(Product(name: 'متوفر', priceStrip: 10, minStrips: 20));
+      await db.update('products', {'stock_strips': 40, 'server_id': 701}, where: 'id = ?', whereArgs: [ok]);
+
+      final shortages = await InventoryRepository(db: db).shortages(branchId: 1003);
+      expect(shortages.map((s) => s.name), contains('ناقص'));
+      expect(shortages.map((s) => s.name), isNot(contains('متوفر')));
+      expect(shortages.firstWhere((s) => s.name == 'ناقص').stockStrips, 5);
+    });
+
     test('التحويل بيرفض لو رصيد المصدر مش كفاية', () async {
       final products = ProductRepository(db: db);
       final pid = await products.saveProduct(Product(name: 'قليل', priceStrip: 10));
@@ -149,4 +201,5 @@ void main() {
       );
     });
   });
+
 }

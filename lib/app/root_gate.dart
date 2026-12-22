@@ -49,6 +49,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   String? _bootError;
   String? _offlineNote;
   bool _ready = false;
+
+  /// الجلسة انتهت فعلًا (مش أول تشغيل) — الشاشة بتقول كده للمستخدم.
+  bool _sessionExpired = false;
   String _versionLabel = '—';
 
   @override
@@ -93,6 +96,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       deviceId: _settings.installId,
       tenantSlug: _settings.tenantSlug,
     )..sessionCookie = _settings.sessionCookie;
+    // السيرفر بيجدّد الجلسة ٣٠ يوم مع أي استخدام — بنخزن النسخة المحدثة.
+    _api.onSessionCookie = (cookie) {
+      _settings.saveCookie(cookie);
+    };
   }
 
   /// بيقرا كود الصيدلية وبادئة الباركود من السيرفر ويخزنهم محليًا.
@@ -147,8 +154,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
             });
             return;
           }
-          // الجلسة انتهت — ندخل من جديد.
+          // الجلسة انتهت فعلًا (السيرفر بيرفضها) — شاشة دخول بالبريد مليان.
+          // مفيش refresh token: الجلسة بتتجدد من نفسها طول ما بتُستخدم.
           await _settings.clearSession();
+          _sessionExpired = true;
         }
       }
       setState(() {
@@ -266,6 +275,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       rethrow;
     }
+    await _settings.saveLastEmail(email);
     await _settings.saveSession(_api.sessionCookie, null);
     try {
       final boot = await _api.bootstrap();
@@ -388,7 +398,11 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       case _Stage.login:
         return LoginScreen(
           license: _license,
-          offlineNote: _offlineNote,
+          offlineNote: _sessionExpired
+              ? tr('انتهت الجلسة — سجّل الدخول تاني')
+              : _offlineNote,
+          initialEmail: _settings.lastEmail,
+          sessionExpired: _sessionExpired,
           onLogin: _login,
         );
       case _Stage.home:

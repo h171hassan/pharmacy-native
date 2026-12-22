@@ -15,6 +15,7 @@ class AppSettings {
     required this.tenantSlug,
     required this.deviceName,
     this.sessionCookie,
+    this.lastEmail = '',
     this.licenseJson,
     this.userJson,
     this.printerHost = '',
@@ -33,6 +34,9 @@ class AppSettings {
   String tenantSlug;
   String deviceName;
   String? sessionCookie;
+
+  /// آخر بريد دخل بيه — بيملا شاشة الدخول لو الجلسة انتهت.
+  String lastEmail;
   Map<String, dynamic>? licenseJson;
   Map<String, dynamic>? userJson;
 
@@ -60,6 +64,7 @@ class AppSettings {
   static const _kTenant = 'pharm_tenant_slug';
   static const _kDeviceName = 'pharm_device_name';
   static const _kSession = 'pharm_session_cookie';
+  static const _kLastEmail = 'pharm_last_email';
   static const _kLicense = 'pharm_license_cache';
   static const _kUser = 'pharm_user_cache';
   static const _kPrinterHost = 'pharm_printer_host';
@@ -99,6 +104,7 @@ class AppSettings {
       tenantSlug: p.getString(_kTenant) ?? '',
       deviceName: p.getString(_kDeviceName) ?? '',
       sessionCookie: p.getString(_kSession),
+      lastEmail: p.getString(_kLastEmail) ?? '',
       licenseJson: license,
       userJson: user,
       printerHost: p.getString(_kPrinterHost) ?? '',
@@ -189,6 +195,23 @@ class AppSettings {
     final p = await SharedPreferences.getInstance();
     await p.setString(_kLicense, jsonEncode(status.raw));
     await LocalDb.saveLicense(status, deviceName: deviceName, tenantSlug: tenantSlug);
+  }
+
+  /// يحفظ آخر بريد مستخدم عشان شاشة الدخول تتفتح مليانة.
+  Future<void> saveLastEmail(String email) async {
+    final clean = email.trim();
+    if (clean.isEmpty) return;
+    lastEmail = clean;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kLastEmail, clean);
+  }
+
+  /// بيحدّث الكوكي بس (السيرفر بيجدده مع أي طلب) من غير ما يلمس بيانات المستخدم.
+  Future<void> saveCookie(String cookie) async {
+    if (cookie.isEmpty) return;
+    sessionCookie = cookie;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kSession, cookie);
   }
 
   Future<void> saveSession(String? cookie, SessionUser? user) async {

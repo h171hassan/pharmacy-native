@@ -58,6 +58,10 @@ class ApiClient {
   /// كوكي الجلسة (pharm_session) — بيتخزن على الجهاز وبيتبعت في كل طلب.
   String? sessionCookie;
 
+  /// بيتنادى لما السيرفر يرجّع Set-Cookie جديد (بيجدّد الجلسة مع أي طلب) —
+  /// عشان النسخة المحدثة تتخزن على الجهاز فورًا.
+  void Function(String cookie)? onSessionCookie;
+
   /// العنوان الافتراضي — معرّف في مكان واحد بس (`AppConfig`).
   static String get defaultBaseUrl => AppConfig.baseUrl;
   static const Duration _timeout = Duration(seconds: 25);
@@ -183,7 +187,11 @@ class ApiClient {
     final raw = res.headers['set-cookie'];
     if (raw == null || raw.isEmpty) return;
     final match = RegExp(r'pharm_session=([^;,\s]+)').firstMatch(raw);
-    if (match != null) sessionCookie = match.group(1);
+    if (match == null) return;
+    final value = match.group(1)!;
+    final changed = value != sessionCookie;
+    sessionCookie = value;
+    if (changed) onSessionCookie?.call(value);
   }
 
   /// GET /api/license/status
@@ -209,13 +217,29 @@ class ApiClient {
   }
 
   /// POST /api/login — بريد وكلمة مرور.
-  Future<Map<String, dynamic>> loginPassword({required String email, required String password}) {
-    return _send('POST', '/api/login', body: {'email': email.trim(), 'password': password}, withSession: false);
+  Future<Map<String, dynamic>> loginPassword({required String email, required String password}) async {
+    final res = await _send('POST', '/api/login',
+        body: {'email': email.trim(), 'password': password}, withSession: false);
+    _captureSessionToken(res);
+    return res;
   }
 
   /// POST /api/login/pin — دخول سريع بـPIN بدل كلمة السر.
-  Future<Map<String, dynamic>> loginPin({required String email, required String pin}) {
-    return _send('POST', '/api/login/pin', body: {'email': email.trim(), 'pin': pin.trim()}, withSession: false);
+  Future<Map<String, dynamic>> loginPin({required String email, required String pin}) async {
+    final res = await _send('POST', '/api/login/pin',
+        body: {'email': email.trim(), 'pin': pin.trim()}, withSession: false);
+    _captureSessionToken(res);
+    return res;
+  }
+
+  /// توكن الجلسة من جسم الرد (`session_token`) — السيرفر بيرجّعه مع الدخول،
+  /// وبيتبعت بعدها ككوكي `pharm_session` (مفيش Bearer).
+  void _captureSessionToken(Map<String, dynamic> res) {
+    final token = (res['session_token'] ?? res['token'] ?? '').toString().trim();
+    if (token.isEmpty) return;
+    if (token == sessionCookie) return;
+    sessionCookie = token;
+    onSessionCookie?.call(token);
   }
 
   /// GET /api/bootstrap — بيانات الجلسة الكاملة بعد الدخول.

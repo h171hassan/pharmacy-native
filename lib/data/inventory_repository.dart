@@ -19,7 +19,13 @@ class StockLine {
   final List<Batch> batches;
   final int? branchId;
 
-  double get strips => StockMath.sellableStrips(batches.map((b) => b.toLike()));
+  /// المتاح للبيع: التشغيلات المحلية، ولو فاضية بناخد رصيد فرع المستخدم
+  /// المسحوب من السيرفر (`stock_strips`) — نفس رقم كارت الكاشير.
+  double get strips {
+    final local = StockMath.sellableStrips(batches.map((b) => b.toLike()));
+    if (local > 0) return local;
+    return product.stockStrips > 0 ? product.stockStrips : 0;
+  }
   double get expired => StockMath.totalStrips(batches.map((b) => b.toLike())) - strips;
   bool get nearExpiry => batches.any((b) => StockMath.isNearExpiry(b.toLike()));
   bool get isShortage => strips <= product.minStrips;
@@ -215,6 +221,13 @@ class InventoryRepository {
     await db.transaction((txn) async {
       final rows = await txn.query('transfers', where: 'id = ?', whereArgs: [transferId], limit: 1);
       if (rows.isEmpty) throw StateError(tr('التحويل مش موجود'));
+      // الكمية بتتحرك مرة واحدة بس عند الاستلام: لو اتعمل استلام قبل كده
+      // (ضغطتين أو إعادة إرسال) بنرجع من غير أي تغيير.
+      final status = (rows.first['status'] ?? '').toString();
+      if (status == 'received') return;
+      if (status != 'in_transit') {
+        throw StateError(tr('التحويل لازم يتشحن قبل الاستلام'));
+      }
       final from = (rows.first['from_branch_id'] as num).toInt();
       final to = (rows.first['to_branch_id'] as num).toInt();
       final items = await txn.query('transfer_items', where: 'transfer_id = ?', whereArgs: [transferId]);
