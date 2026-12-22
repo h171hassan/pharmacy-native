@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/theme.dart';
-import 'package:pharmacy_native/data/alerts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -57,41 +56,6 @@ void main() {
         expect(PharmPalette.byId(palette.id).id, palette.id);
       }
       expect(PharmPalette.byId('unknown').id, 'green');
-    });
-  });
-
-  group('التنبيهات', () {
-    test('نواقص وصلاحيات قريبة وفرق عهدة وفشل مزامنة', () {
-      final alerts = computeAlerts(
-        AlertInput(
-          lowStock: [(id: 1, name: 'بانادول', stock: 0, minStock: 5), (id: 2, name: 'كتافلام', stock: 20, minStock: 5)],
-          nearExpiry: [
-            (id: 3, name: 'أموكسيل', batch: 'AM1', expiry: '2026-12-30', daysLeft: 5),
-            (id: 4, name: 'بعيد', batch: 'X1', expiry: '2028-01-01', daysLeft: 400),
-          ],
-          shiftDifference: (cashier: 'حسن', difference: -12.5),
-          syncFailures: 2,
-        ),
-        today: DateTime(2026, 12, 22),
-      );
-      final kinds = alerts.map((a) => a.kind).toSet();
-      expect(kinds, containsAll([AlertKind.lowStock, AlertKind.nearExpiry, AlertKind.shiftDifference, AlertKind.syncFailed]));
-      // كتافلام فوق حد الطلب والصلاحية البعيدة مش تنبيهات
-      expect(alerts.where((a) => a.title.contains('كتافلام')), isEmpty);
-      expect(alerts.where((a) => a.title.contains('بعيد')), isEmpty);
-      expect(alerts.firstWhere((a) => a.kind == AlertKind.lowStock).severity, 2); // مخزون صفر
-    });
-
-    test('المفاتيح فيها اليوم عشان التنبيه مايتكررش في نفس اليوم', () {
-      final a1 = computeAlerts(AlertInput(lowStock: [(id: 1, name: 'صنف', stock: 1, minStock: 5)]), today: DateTime(2026, 12, 22));
-      final a2 = computeAlerts(AlertInput(lowStock: [(id: 1, name: 'صنف', stock: 1, minStock: 5)]), today: DateTime(2026, 12, 23));
-      expect(a1.first.key, isNot(a2.first.key));
-      expect(a1.first.key, contains('2026-12-22'));
-    });
-
-    test('مفيش تنبيهات لما كل حاجة تمام', () {
-      final alerts = computeAlerts(AlertInput(lowStock: [(id: 1, name: 'صنف', stock: 50, minStock: 5)]), today: DateTime(2026, 12, 22));
-      expect(alerts, isEmpty);
     });
   });
 }

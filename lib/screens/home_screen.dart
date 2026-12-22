@@ -10,7 +10,6 @@ import '../data/storage.dart';
 import '../data/print_service.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
-import '../data/alerts.dart';
 import '../data/api_client.dart';
 import '../data/branch_admin_repository.dart';
 import '../data/catalog_sync.dart';
@@ -33,10 +32,8 @@ import '../features/inventory/inventory_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/settings/printer_settings_screen.dart';
 import '../features/settings/app_settings_screen.dart';
-import '../features/alerts/alerts_bell.dart';
 import '../features/settings/license_status_screen.dart';
 import '../features/pos/pos_screen.dart';
-import '../features/products/product_detail_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/sync_bar.dart';
@@ -130,7 +127,6 @@ class HomeScreen extends StatelessWidget {
               },
               icon: const Icon(Icons.sync_rounded),
             ),
-          AlertsBell(prefs: prefs, onOpen: (alert) => _openAlert(context, alert)),
           IconButton(
             tooltip: tr('إعدادات التطبيق'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
@@ -241,52 +237,6 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// الضغط على تنبيه بيفتح مكانه: الصنف، الوردية، أو المزامنة.
-  void _openAlert(BuildContext context, AppAlert alert) {
-    switch (alert.kind) {
-      case AlertKind.lowStock:
-      case AlertKind.nearExpiry:
-        if (alert.productId != null) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ProductDetailScreen(
-              repository: ProductRepository(),
-              productId: alert.productId!,
-            ),
-          ));
-          return;
-        }
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => InventoryScreen(inventory: InventoryRepository(), products: ProductRepository()),
-        ));
-        return;
-      case AlertKind.shiftDifference:
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ShiftsScreen(
-            repository: ShiftRepository(),
-            userName: user.name,
-            branchId: user.branchId,
-          ),
-        ));
-        return;
-      case AlertKind.syncFailed:
-        _syncFromAlert(context);
-        return;
-    }
-  }
-
-  Future<void> _syncFromAlert(BuildContext context) async {
-    final sync = onSync;
-    if (sync == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(SnackBar(content: Text(tr('بجرب المزامنة…'))));
-    try {
-      final result = await sync();
-      messenger.showSnackBar(SnackBar(content: Text(result)));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(trf('المزامنة فشلت: {error}', {'error': '\$e'}))));
-    }
   }
 
   /// كارت الفروع — للمالك بس (الكاشير والصيدلي مايشوفوهوش).

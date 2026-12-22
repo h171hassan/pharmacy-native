@@ -6,7 +6,6 @@ import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
 import '../../data/backup_service.dart';
 import '../../data/local_db.dart';
-import '../../data/notifications_bridge.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 import '../../widgets/common.dart';
@@ -239,27 +238,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 ],
               ),
               _backupCard(),
-              _card(
-                title: t('الإشعارات', 'Notifications'),
-                children: [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: prefs.notificationsEnabled,
-                    onChanged: (value) async {
-                      // لما يفعّلها بنطلب إذن الإشعارات من النظام (أندرويد ١٣+).
-                      if (value) await const NotificationsBridge().requestPermission();
-                      await prefs.setNotifications(value);
-                    },
-                    title: Text(t('إشعارات التطبيق', 'App notifications'),
-                        style: const TextStyle(fontSize: 14)),
-                    subtitle: Text(
-                      t('تنبيهات النواقص وقرب انتهاء الصلاحية وفرق العهدة وفشل المزامنة.',
-                          'Alerts for low stock, near expiry, shift cash differences and sync failures.'),
-                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context), height: 1.5),
-                    ),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
