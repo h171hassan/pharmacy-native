@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../app/i18n.dart';
 
 import '../app/theme.dart';
@@ -72,6 +75,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
   bool _obscureKey = false;
   String? _error;
 
+  /// آخر محاولة تفعيل (محلي/سيرفر) — بتظهر تحت الزرار وفي «تفاصيل التشخيص».
+  late String _lastAttempt = widget.settings.lastActivationAttempt;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +99,40 @@ class _ActivationScreenState extends State<ActivationScreen> {
     super.dispose();
   }
 
+  /// فشل محلي أو من السيرفر: رسالة واضحة في الشاشة + سنيك بار (مش بيتغطى
+  /// بالكيبورد) + تسجيل المحاولة عشان تفضل معروضة بعد أي إعادة تشغيل.
+  void _fail(String message, {required String attempt}) {
+    setState(() {
+      _error = message;
+      _lastAttempt = attempt;
+    });
+    unawaited(widget.settings.saveActivationAttempt(attempt));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 7)),
+    );
+  }
+
+  /// محاولة محلية ما وصلتش للسيرفر خالص.
+  String _localAttempt(String why) =>
+      '${tr('محلي')}: $why (${tr('مفيش طلب اتبعت للسيرفر')})';
+
+  Future<void> _showDiagnostics() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => _DiagnosticsDialog(
+        serverUrl: _server.text.trim(),
+        slug: _target == LicenseTarget.pharmacy ? (_selected?.slug ?? '') : '',
+        deviceName: _device.text.trim(),
+        installId: widget.settings.installId,
+        keyLength: LicenseKeyParser.normalize(_key.text).length,
+        hasLicense: widget.settings.licenseJson != null,
+        hasSession: (widget.settings.sessionCookie ?? '').isNotEmpty,
+        lastAttempt: _lastAttempt,
+      ),
+    );
+  }
+
   void _onSearchChanged(String value) {
     // debounce + إسقاط الردود القديمة + حالات واضحة (need_more / empty / 429 / شبكة)
     _searchCtl.onChanged(value, (state) {
@@ -110,7 +150,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
     // المالك العام: مفيش مفتاح خالص — بس عنوان السيرفر واسم الجهاز.
     if (_target == LicenseTarget.owner) {
       if (_device.text.trim().isEmpty) {
-        setState(() => _error = tr('أدخل اسم الجهاز/المكان'));
+        _fail(tr('أدخل اسم الجهاز/المكان'),
+            attempt: _localAttempt(tr('اسم الجهاز فاضي')));
         return;
       }
       setState(() {
@@ -126,25 +167,32 @@ class _ActivationScreenState extends State<ActivationScreen> {
         if (mounted) setState(() => _busy = false);
       } catch (e) {
         if (!mounted) return;
-        setState(() {
-          _busy = false;
-          _error = e is ApiException ? e.message : trf('حصل خطأ غير متوقع: {error}', {'error': e});
-        });
+        setState(() => _busy = false);
+        if (e is ApiException) {
+          final status = e.status == 0 ? tr('مفيش اتصال') : '${e.status}';
+          _fail('${tr('السيرفر رفض التفعيل')} ($status): ${e.message}',
+              attempt: 'GET /api/license/status → $status: ${e.message}');
+        } else {
+          _fail(trf('حصل خطأ غير متوقع: {error}', {'error': e}),
+              attempt: _localAttempt('$e'));
+        }
       }
       return;
     }
     final keyError = LicenseKeyParser.validate(_key.text);
     if (keyError != null) {
-      setState(() => _error = keyError);
+      _fail(keyError, attempt: _localAttempt(tr('مفتاح الترخيص مرفوض محليًا')));
       return;
     }
     if (_device.text.trim().isEmpty) {
-      setState(() => _error = tr('أدخل اسم الجهاز/المكان'));
+      _fail(tr('أدخل اسم الجهاز/المكان'),
+          attempt: _localAttempt(tr('اسم الجهاز فاضي')));
       return;
     }
     final slug = _target == LicenseTarget.owner ? '' : (_selected?.slug ?? '');
     if (_target == LicenseTarget.pharmacy && slug.isEmpty) {
-      setState(() => _error = tr('اختار الصيدلية الأول'));
+      _fail(tr('اختار الصيدلية الأول'),
+          attempt: _localAttempt(tr('مفيش صيدلية مختارة')));
       return;
     }
     // الصيدلية اللي كانت على الجهاز قبل التفعيل (لو فيه) — للمقارنة بعد النجاح.
@@ -162,6 +210,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
         ownerLicense: _target == LicenseTarget.owner,
       );
       if (!mounted) return;
+      final okAttempt = 'POST /api/license/activate → 200 OK · '
+          '${tr('كود الصيدلية')}: ${lic.slug.isNotEmpty ? lic.slug : slug} · '
+          '${tr('الجهاز مفعّل')}: ${lic.deviceActivated ? tr('نعم') : tr('لا')}';
+      unawaited(widget.settings.saveActivationAttempt(okAttempt));
+      setState(() => _lastAttempt = okAttempt);
       final devices = (lic.activations != null && lic.maxDevices != null)
           ? ' · ${trf('الأجهزة {used} من {max}', {'used': '${lic.activations}', 'max': '${lic.maxDevices}'})}'
           : '';
@@ -180,19 +233,27 @@ class _ActivationScreenState extends State<ActivationScreen> {
       }
     } on ApiException catch (e) {
       if (!mounted) return;
+      final status = e.status == 0 ? tr('مفيش اتصال') : '${e.status}';
+      final attempt = 'POST /api/license/activate → $status: ${e.message}';
       setState(() {
         if (e.status == 404) {
           // كود الصيدلية غلط — نرجع لشاشة الاختيار ومفيش أي تفعيل بيتخزن.
           _selected = null;
           _target = LicenseTarget.pharmacy;
-          _error = tr('كود الصيدلية غير صحيح — اختار الصيدلية من القائمة تاني.');
-        } else {
-          _error = e.message;
         }
+        _lastAttempt = attempt;
       });
+      unawaited(widget.settings.saveActivationAttempt(attempt));
+      _fail(
+        e.status == 404
+            ? tr('كود الصيدلية غير صحيح — اختار الصيدلية من القائمة تاني.')
+            : '${tr('السيرفر رفض التفعيل')} ($status): ${e.message}',
+        attempt: attempt,
+      );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = trf('حصل خطأ غير متوقع: {error}', {'error': e}));
+      final msg = trf('حصل خطأ غير متوقع: {error}', {'error': e});
+      _fail(msg, attempt: _localAttempt('$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -353,6 +414,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     ),
                   ],
                   if (_error != null) ErrorBanner(_error!),
+                  if (_lastAttempt.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        trf('آخر محاولة: {text}', {'text': _lastAttempt}),
+                        style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11),
+                      ),
+                    ),
                   const SizedBox(height: 18),
                   PrimaryButton(
                     label: _target == LicenseTarget.owner
@@ -382,6 +451,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
               ),
             ),
             const SizedBox(height: 14),
+            Center(
+              child: TextButton.icon(
+                onPressed: _showDiagnostics,
+                icon: const Icon(Icons.bug_report_outlined, size: 17),
+                label: Text(tr('تفاصيل التشخيص'), style: const TextStyle(fontSize: 12.5)),
+              ),
+            ),
             _telegramNote(context),
             const SizedBox(height: 14),
             Text(tr('التفعيل مرة واحدة على كل جهاز، وبيتفضل محفوظ عليه.'),
@@ -596,6 +672,158 @@ class _ActivationScreenState extends State<ActivationScreen> {
             }),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// «تفاصيل التشخيص»: كل اللي التطبيق شايفه وقت التفعيل، وفحص اتصال مباشر
+/// بالسيرفر. الهدف: أي فشل يبقى له سبب مقروء (محلي ولا رد سيرفر) بدل ما
+/// المستخدم يقول «مش شغالة» من غير تفاصيل.
+class _DiagnosticsDialog extends StatefulWidget {
+  const _DiagnosticsDialog({
+    required this.serverUrl,
+    required this.slug,
+    required this.deviceName,
+    required this.installId,
+    required this.keyLength,
+    required this.hasLicense,
+    required this.hasSession,
+    required this.lastAttempt,
+  });
+
+  final String serverUrl;
+  final String slug;
+  final String deviceName;
+  final String installId;
+  final int keyLength;
+  final bool hasLicense;
+  final bool hasSession;
+  final String lastAttempt;
+
+  @override
+  State<_DiagnosticsDialog> createState() => _DiagnosticsDialogState();
+}
+
+class _DiagnosticsDialogState extends State<_DiagnosticsDialog> {
+  bool _busy = false;
+  String? _probe;
+
+  String _yn(bool v) => v ? tr('نعم') : tr('لا');
+  String _orEmpty(String v) => v.isEmpty ? tr('مش محدد') : v;
+
+  Map<String, String> get _rows => {
+        tr('عنوان الخادم'): _orEmpty(widget.serverUrl),
+        tr('كود الصيدلية'): _orEmpty(widget.slug),
+        tr('اسم الجهاز/المكان'): _orEmpty(widget.deviceName),
+        tr('معرّف التثبيت'): _orEmpty(widget.installId),
+        tr('مفتاح الترخيص في الخانة'): widget.keyLength == 0
+            ? tr('مش محدد')
+            : trf('موجود (طول {n})', {'n': '${widget.keyLength}'}),
+        tr('ترخيص محفوظ على الجهاز'): _yn(widget.hasLicense),
+        tr('جلسة محفوظة'): _yn(widget.hasSession),
+        tr('آخر محاولة'): widget.lastAttempt.isEmpty ? tr('مفيش محاولة لسه') : widget.lastAttempt,
+      };
+
+  Future<void> _probeConnection() async {
+    setState(() {
+      _busy = true;
+      _probe = null;
+    });
+    final api = ApiClient(
+      baseUrl: widget.serverUrl,
+      deviceId: widget.installId,
+      tenantSlug: widget.slug,
+    );
+    try {
+      final lic = await api.licenseStatus();
+      if (!mounted) return;
+      setState(() => _probe = 'GET /api/license/status → 200 · '
+          '${tr('الجهاز مفعّل')}: ${_yn(lic.deviceActivated)} · '
+          '${tr('الترخيص سليم')}: ${_yn(lic.valid)} · '
+          '${tr('محتاج تفعيل')}: ${_yn(lic.deviceActivationRequired)}');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _probe =
+          'GET /api/license/status → ${e.status == 0 ? tr('مفيش اتصال') : e.status}: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _probe = 'GET /api/license/status → $e');
+    } finally {
+      api.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _copy() async {
+    final text = <String>[
+      for (final e in _rows.entries) '${e.key}: ${e.value}',
+      if (_probe != null) '${tr('نتيجة الفحص')}: $_probe',
+    ].join('\n');
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('اتنسخت التفاصيل'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    return AlertDialog(
+      title: Text(tr('تفاصيل التشخيص')),
+      content: SizedBox(
+        width: 430,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final e in rows.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.key,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: PharmColors.mutedOf(context))),
+                      SelectableText(e.value,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+              if (_probe != null) ...[
+                const SizedBox(height: 4),
+                Text(tr('نتيجة الفحص'),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: PharmColors.mutedOf(context))),
+                SelectableText(_probe!,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 12.5)),
+              ],
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _probeConnection,
+                icon: const Icon(Icons.wifi_tethering_rounded, size: 17),
+                label: Text(_busy ? tr('بيتم الفحص…') : tr('افحص الاتصال بالسيرفر'),
+                    style: const TextStyle(fontSize: 12.5)),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إغلاق'))),
+        FilledButton.icon(
+          onPressed: _copy,
+          icon: const Icon(Icons.copy_rounded, size: 17),
+          label: Text(tr('انسخ')),
+        ),
       ],
     );
   }

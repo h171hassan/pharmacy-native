@@ -140,6 +140,17 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     });
     // المالك العام مالوش tenant slug — الترخيص المحفوظ لوحده كفاية.
     final hasLocalActivation = _settings.licenseJson != null;
+    // جهاز مش مفعّل ومفيش صيدلية محددة: مفيش أي حاجة نسأل السيرفر عنها —
+    // شاشة التفعيل على طول. (كان بيبعت /api/license/status من غير t=slug
+    // ومن غير جلسة، فالسيرفر يرد 401 والتطبيق يقع على شاشة خطأ بدل التفعيل.)
+    if (!hasLocalActivation && _settings.tenantSlug.isEmpty) {
+      setState(() {
+        _gateMessage = null;
+        _offlineNote = null;
+        _stage = _Stage.activation;
+      });
+      return;
+    }
     try {
       final lic = await _api.licenseStatus();
       _license = lic;
@@ -217,11 +228,30 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         });
         return;
       }
+      // مش مفعّل: أي خطأ من السيرفر (401 محتاج رابط الصيدلية مثلًا) مش سبب
+      // لشاشة خطأ — التفعيل هو المخرج الوحيد، ورسالة السيرفر بتظهر جوه الشاشة.
+      if (StartupRouter.decideOnError(hasLocalActivation: hasLocalActivation) ==
+          StartupScreen.activation) {
+        setState(() {
+          _gateMessage = e.message;
+          _offlineNote = null;
+          _stage = _Stage.activation;
+        });
+        return;
+      }
       setState(() {
         _bootError = e.message;
         _stage = _Stage.bootError;
       });
     } catch (e) {
+      if (StartupRouter.decideOnError(hasLocalActivation: hasLocalActivation) ==
+          StartupScreen.activation) {
+        setState(() {
+          _gateMessage = trf('حصل خطأ غير متوقع: {error}', {'error': e});
+          _stage = _Stage.activation;
+        });
+        return;
+      }
       setState(() {
         _bootError = trf('حصل خطأ غير متوقع: {error}', {'error': e});
         _stage = _Stage.bootError;

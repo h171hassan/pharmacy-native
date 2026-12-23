@@ -35,4 +35,9 @@ class StartupRouter {
 
     return hasSession ? StartupScreen.home : StartupScreen.login;
   }
+
+  /// لما السيرفر يفشل (401 محتاج رابط الصيدلية، 404، أو أي خطأ): جهاز لسه
+  /// متفعلش مالوش شاشة غير التفعيل. شاشة الخطأ للجهاز المفعّل بس.
+  static StartupScreen decideOnError({required bool hasLocalActivation}) =>
+      hasLocalActivation ? StartupScreen.bootError : StartupScreen.activation;
 }

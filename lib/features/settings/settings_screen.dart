@@ -791,42 +791,69 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   /// بتأكيد مكتوب لأنها بتخرج المستخدم من الحساب.
   Future<void> _reActivate() async {
     final word = TextEditingController();
+    String? wordError;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('إعادة التفعيل؟')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(tr('هتخرج من الحساب، والصيدلية والترخيص هيتمسحوا من الجهاز، وهتحتاج مفتاح الترخيص تاني (أو «مالك عام»). الفواتير والأصناف مش بتتمسح.')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: word,
-              decoration: InputDecoration(hintText: tr('اكتب «تفعيل» للتأكيد'), isDense: true),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(tr('إعادة التفعيل؟')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('هتخرج من الحساب، والصيدلية والترخيص هيتمسحوا من الجهاز، وهتحتاج مفتاح الترخيص تاني (أو «مالك عام»). الفواتير والأصناف مش بتتمسح.')),
+              const SizedBox(height: 6),
+              Text(tr('اسم الجهاز وكود الصيدلية هيفضلوا زي ما هم، فمش هتحتاج تدخلهم تاني.'),
+                  style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(ctx))),
+              const SizedBox(height: 10),
+              TextField(
+                controller: word,
+                decoration: InputDecoration(
+                  hintText: tr('اكتب «تفعيل» للتأكيد'),
+                  isDense: true,
+                  errorText: wordError,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+            FilledButton(
+              onPressed: () {
+                final typed = word.text.trim();
+                final match = typed == tr('تفعيل') || typed.toLowerCase() == 'activate';
+                if (!match) {
+                  // قبل كده الديالوج كان بيقفل من غير أي رسالة — الزرار يبان ميت.
+                  setLocal(() => wordError = tr('اكتب كلمة «تفعيل» زي ما هي عشان نكمل'));
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: Text(tr('إعادة التفعيل')),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
-          FilledButton(
-            onPressed: () {
-              final typed = word.text.trim();
-              Navigator.pop(ctx, typed == tr('تفعيل') || typed.toLowerCase() == 'activate');
-            },
-            child: Text(tr('إعادة التفعيل')),
-          ),
-        ],
       ),
     );
     word.dispose();
     if (ok != true || !mounted) return;
-    final settings = await AppSettings.load();
-    await settings.clearActivation();
-    // المسار بيرجع يقرا الإعدادات ويوديه لشاشة التفعيل.
-    RootGate.restartSignal.value++;
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _resetting = true);
+    try {
+      final settings = await AppSettings.load();
+      await settings.clearActivation();
+      // المسار بيرجع يقرا الإعدادات ويوديه لشاشة التفعيل.
+      RootGate.restartSignal.value++;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('اتمسح التفعيل من الجهاز - جاري الرجوع لشاشة التفعيل'))));
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(trf('تعذرت إعادة التفعيل: {error}', {'error': '$e'}))));
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
   }
 
   /// مسح كل البيانات — تحت «متقدم» بتأكيد مزدوج وكتابة كلمة التأكيد.

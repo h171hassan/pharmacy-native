@@ -32,6 +32,7 @@ class AppSettings {
     this.barcodeEnter = true,
     this.telegramPromptDismissedOn = '',
     this.telegramLinkPending = false,
+    this.lastActivationAttempt = '',
   });
 
   String installId;
@@ -44,6 +45,11 @@ class AppSettings {
   String lastEmail;
   Map<String, dynamic>? licenseJson;
   Map<String, dynamic>? userJson;
+
+  /// آخر محاولة تفعيل: مصدرها (محلي/السيرفر) والحالة والرسالة زي ما حصلت.
+  /// بتُحفظ عشان لو الجهاز قفل أو التطبيق اتقفل، التفاصيل تفضل موجودة
+  /// في شاشة التفعيل بدل ما تضيع.
+  String lastActivationAttempt;
 
   /// إعدادات الطباعة: 'system' أو 'escpos' (طابعة شبكة على host:port).
   String printerHost;
@@ -84,6 +90,7 @@ class AppSettings {
   static const _kLastEmail = 'pharm_last_email';
   static const _kLicense = 'pharm_license_cache';
   static const _kUser = 'pharm_user_cache';
+  static const _kLastAttempt = 'pharm_last_activation_attempt';
   static const _kPrinterHost = 'pharm_printer_host';
   static const _kPrinterPort = 'pharm_printer_port';
   static const _kPrinterKind = 'pharm_printer_kind';
@@ -127,6 +134,7 @@ class AppSettings {
       deviceName: p.getString(_kDeviceName) ?? '',
       sessionCookie: p.getString(_kSession),
       lastEmail: p.getString(_kLastEmail) ?? '',
+      lastActivationAttempt: p.getString(_kLastAttempt) ?? '',
       licenseJson: license,
       userJson: user,
       printerHost: p.getString(_kPrinterHost) ?? '',
@@ -278,6 +286,13 @@ class AppSettings {
   }
 
   Future<void> clearSession() => saveSession(null, null);
+
+  /// بتحفظ نتيجة آخر محاولة تفعيل (تفاصيل تشخيص، مش سر: مفيش مفتاح ترخيص جواها).
+  Future<void> saveActivationAttempt(String text) async {
+    lastActivationAttempt = text;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kLastAttempt, text);
+  }
 
   /// إعادة التفعيل: بتمسح الترخيص والصيدلية والجلسة من الجهاز (معرّف التثبيت
   /// بيفضل زي ما هو، فالسيرفر بيعرف إنه نفس الجهاز). بعدها التطبيق بيرجع
