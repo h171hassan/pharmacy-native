@@ -203,8 +203,7 @@ class ApiClient {
 
   /// POST /api/license/activate — المفتاح الكامل (PHARM2...) + معرّف التثبيت.
   Future<LicenseStatus> activate({required String licenseKey, required String deviceName}) async {
-    Map<String, dynamic>? data;
-    ApiException? failure;
+    Map<String, dynamic> data;
     try {
       data = await _send('POST', '/api/license/activate', body: {
         'license_key': licenseKey,
@@ -213,35 +212,40 @@ class ApiClient {
         if (tenantSlug.isNotEmpty) 'tenant_slug': tenantSlug,
       });
     } on ApiException catch (e) {
-      // رفض من السيرفر (حد الأجهزة/جهاز مسجل...) — بنقرا حالته بعد كده
-      // عشان نعرض السبب الحقيقي بدل رسالة عامة.
-      failure = e;
+      // رفض صريح من السيرفر (403 حد الأجهزة، 402 اشتراك منتهي، 401 محتاج رابط
+      // الصيدلية...). السيرفر بيحط السبب في `error` النصي مش في `code`، فبنعرض
+      // نصه زي ما هو. الرفض ده مايتحولش لنجاح أبدًا — جهاز تاني ممكن يكون مفعّل
+      // على نفس الصيدلية، وده مش معناه إن الجهاز ده اتفعّل.
+      throw ApiException(e.message, code: e.code, status: e.status, data: e.data);
     }
 
-    LicenseStatus? parsed;
-    if (data != null) {
-      final lic = data['license'];
-      parsed = LicenseStatus.fromJson(lic is Map ? lic.cast<String, dynamic>() : data);
-      if (parsed.deviceReady) return parsed;
-    }
+    final lic = data['license'];
+    final parsed = LicenseStatus.fromJson(lic is Map
+        ? {
+            ...lic.cast<String, dynamic>(),
+            // حد الأجهزة بييجي في جسم الرد نفسه — بنعرضه للمستخدم.
+            if (data['activations'] != null) 'activations': data['activations'],
+            if (data['max_devices'] != null) 'max_devices': data['max_devices'],
+          }
+        : data);
+    if (parsed.deviceReady) return parsed;
 
-    // إعادة تفعيل جهاز مسجل بالفعل: السيرفر بيرد أحيانًا بجسم مختصر، أو بيرفض
-    // بـ200 مع سبب في جسم الرد. حالة الترخيص الرسمية هي الفيصل — نفس المصدر
-    // اللي بيستخدمه التشغيل، فمفيش تخمين.
+    // رد 200 بس الترخيص مش جاهز: بنتأكد من حالة الترخيص الرسمية (نفس المصدر
+    // اللي التشغيل بيقرر بيه) قبل ما نقول إن التفعيل فشل.
     LicenseStatus? fresh;
     try {
       fresh = await licenseStatus();
     } catch (_) {
-      // السؤال نفسه فشل (شبكة) — بنكمل بالرد الأول.
+      // السؤال فشل — بنكمل بالرد الأول.
     }
     if (fresh != null && fresh.deviceReady) return fresh;
 
-    final reason = (fresh?.gateReason ?? parsed?.gateReason ?? '').trim();
+    final reason = (fresh?.gateReason ?? '').trim();
+    final fallback = parsed.gateReason.trim();
     throw ApiException(
-      reason.isNotEmpty ? reason : (failure?.message ?? tr('الترخيص اتقبل بس تأكيد الجهاز لسه مش مكتمل. حاول تاني.')),
+      reason.isNotEmpty ? reason : fallback,
       code: 'activation_incomplete',
-      status: failure?.status ?? 0,
-      data: data ?? failure?.data ?? const {},
+      data: data,
     );
   }
 

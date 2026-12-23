@@ -31,72 +31,82 @@ void main() {
     );
   }
 
-  test('إعادة تفعيل جهاز مسجل: رد مختصر من السيرفر مايبقاش فشل — بنقرا حالة الترخيص الرسمية',
-      () async {
-    // الرد بيرجع {ok:true} بس (مفيش كائن ترخيص) — ده اللي كان بيطلع «فشل التفعيل».
-    final api = client(
-      {'ok': true, 'already_activated': true},
-      status: {
-        'activated': true,
-        'valid': true,
-        'expired': false,
-        'device_activated': true,
-        'device_activation_required': false,
-        'plan': 'pharmacy',
-        'client_name': 'صيدلية الاختبار',
-        'slug': 'test-pharmacy',
-      },
-    );
-    final lic = await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'test-desk-1');
-    expect(lic.deviceReady, isTrue);
-    expect(lic.clientName, 'صيدلية الاختبار');
-  });
-
-  test('حد الأجهزة: سبب السيرفر بيظهر بالحرف بدل رسالة عامة', () async {
-    final api = client(
-      {
-        'ok': false,
-        'license': {
-          'activated': true,
-          'valid': true,
-          'expired': false,
-          'device_activated': false,
-          'device_activation_required': true,
-        }
-      },
-      status: {
-        'activated': true,
-        'valid': true,
-        'expired': false,
-        'device_activated': false,
-        'device_activation_required': true,
-        'message': 'وصلت للحد الأقصى للأجهزة (٣ أجهزة) — اشيل جهاز الأول.',
-      },
-    );
-    try {
-      final lic = await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'test-desk-2');
-      fail('المفروض يرفض — رجع: ready=${lic.deviceReady} msg=${lic.message}');
-    } on ApiException catch (e) {
-      expect(e.message, contains('الأقصى للأجهزة'));
-    }
-  });
-
-  test('تفعيل ناجح من أول مرة: الترخيص جاهز على طول', () async {
+  test('إعادة تفعيل نفس الجهاز: رد 200 كامل → نجاح، وبيظهر عدد الأجهزة', () async {
     final api = client({
       'ok': true,
+      'reactivated': true,
+      'device_activated': true,
+      'activations': 5,
+      'max_devices': 5,
       'license': {
         'activated': true,
         'valid': true,
         'expired': false,
         'device_activated': true,
         'device_activation_required': false,
-        'client_name': 'صيدلية النور',
-        'slug': 'nour',
-      }
+        'effective_status': 'active',
+        'client_name': 'صيدلية الاختبار',
+        'slug': 'test-pharmacy',
+      },
     });
-    final lic = await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'desk-1');
+    final lic = await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'test-desk-1');
     expect(lic.deviceReady, isTrue);
-    expect(lic.slug, 'nour');
+    expect(lic.activations, 5);
+    expect(lic.maxDevices, 5);
+    expect(lic.clientName, 'صيدلية الاختبار');
+  });
+
+  test('حد الأجهزة (403 من غير code): سبب السيرفر بيظهر، ومش بيتحول لنجاح حتى لو صيدلية تانية مفعّلة',
+      () async {
+    // /api/license/status بيرجّع ترخيص سليم لجهاز تاني مفعّل — ومع كده الرفض
+    // لازم يفضل رفض، لأن الجهاز ده مش المفروض يتفعّل.
+    final api = client(
+      {'ok': false, 'error': 'وصلت لحد أجهزة التفعيل المسموح (5 أجهزة) — شيل جهاز الأول'},
+      postStatus: 403,
+      status: {
+        'activated': true,
+        'valid': true,
+        'expired': false,
+        'device_activated': true,
+        'device_activation_required': false,
+      },
+    );
+    try {
+      await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'test-desk-2');
+      fail('المفروض يرفض بحد الأجهزة');
+    } on ApiException catch (e) {
+      expect(e.message, contains('حد أجهزة التفعيل'));
+      expect(e.status, 403);
+    }
+  });
+
+  test('اشتراك منتهي (402 من غير code): نص السيرفر بالحرف', () async {
+    final api = client(
+      {'ok': false, 'error': 'انتهت صلاحية هذا الترخيص — اطلب مفتاح تجديد جديد من المالك'},
+      postStatus: 402,
+      status: {'activated': true, 'valid': false, 'expired': true, 'device_activated': false},
+    );
+    try {
+      await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'desk');
+      fail('المفروض يرفض');
+    } on ApiException catch (e) {
+      expect(e.message, contains('انتهت صلاحية هذا الترخيص'));
+      expect(e.status, 402);
+    }
+  });
+
+  test('401 محتاج رابط الصيدلية (login_required): بيظهر نصه', () async {
+    final api = client(
+      {'ok': false, 'error': 'افتح رابط صيدليتك الأول', 'code': 'login_required'},
+      postStatus: 401,
+    );
+    try {
+      await api.activate(licenseKey: 'PHARM2-TEST', deviceName: 'desk');
+      fail('المفروض يرفض');
+    } on ApiException catch (e) {
+      expect(e.message, contains('رابط صيدليتك'));
+      expect(e.code, 'login_required');
+    }
   });
 
   test('إعادة التفعيل بتسيب اسم الجهاز والصيدلية كقيمة مبدئية، وبتشيل الترخيص والجلسة',

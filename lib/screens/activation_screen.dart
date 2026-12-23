@@ -162,11 +162,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
         ownerLicense: _target == LicenseTarget.owner,
       );
       if (!mounted) return;
+      final devices = (lic.activations != null && lic.maxDevices != null)
+          ? ' · ${trf('الأجهزة {used} من {max}', {'used': '${lic.activations}', 'max': '${lic.maxDevices}'})}'
+          : '';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(trf('✅ تم تفعيل الجهاز: {name}', {
-            'name': lic.clientName.isEmpty ? tr('الصيدلية') : lic.clientName,
-          })),
+          content: Text('${trf('✅ تم تفعيل الجهاز: {name}', {
+                'name': lic.clientName.isEmpty ? tr('الصيدلية') : lic.clientName,
+              })}$devices'),
         ),
       );
       // الصيدلية اتغيرت والجهاز فيه بيانات صيدلية تانية: بنسأل قبل ما نكمل،

@@ -316,6 +316,7 @@ const Map<String, String> kEnglishStrings = {
       'Collection recorded ({amount} EGP) and waiting to sync',
   'صافي الربح (من الأستاذ)': 'Net profit (from the ledger)',
   'الأرصدة الافتتاحية': 'Opening balances',
+  'الأجهزة {used} من {max}': 'Devices {used} of {max}',
   'الصيدلية اتغيرت': 'The pharmacy changed',
   'الجهاز كان مفعّل على صيدلية {old}، ودلوقتي على {new}.':
       'This device was activated on pharmacy {old}, and is now on {new}.',
