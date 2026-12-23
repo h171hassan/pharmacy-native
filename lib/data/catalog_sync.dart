@@ -106,6 +106,15 @@ class CatalogSync {
     );
   }
 
+  /// طلب بيرجع null بدل ما يرمي — عشان نجمع الطلبات مع بعض.
+  static Future<Map<String, dynamic>?> _safe(Future<Map<String, dynamic>> Function() run) async {
+    try {
+      return await run();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<PullReport> pullAll({bool serverWinsNumbers = false}) async {
     final db = await _db;
     if (db == null) return PullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
@@ -117,14 +126,19 @@ class CatalogSync {
       // الحقول ناقصة)، فبنستخدمه كخطة بديلة لو المسار الكامل فشل.
       var productRows = _asList(boot['products']) ?? const <dynamic>[];
       String? productsError;
+      // الطلبات الأربعة بتتبعت مع بعض — السحب بيخلص في زمن أطول طلب بدل
+      // مجموع الطلبات كلها.
+      final branchId = await ActiveBranch.current();
+      final productsReq = _safe(() => api.raw('GET', '/api/products', query: {
+            'all': '1',
+            if (branchId != null) 'branch_id': '$branchId',
+          }));
+      final batchesReq = _safe(() => api.raw('GET', '/api/batches'));
+      final customersReq = _safe(() => api.raw('GET', '/api/customers'));
+      final suppliersReq = _safe(() => api.raw('GET', '/api/suppliers'));
       try {
-        // ?all=1 عشان السيرفر ما يفلترش على فرع واحد (العقد الجديد)،
-        // وbranch_id عشان رصيد `stock` يبقى بتاع الفرع اللي الكاشير عليه.
-        final branchId = await ActiveBranch.current();
-        final full = await api.raw('GET', '/api/products', query: {
-          'all': '1',
-          if (branchId != null) 'branch_id': '$branchId',
-        });
+        final full = await productsReq;
+        if (full == null) throw StateError('products');
         final rows = _asList(full['rows']) ??
             _asList(full['products']) ??
             _asList(full['data']) ??
@@ -146,8 +160,10 @@ class CatalogSync {
       }
       var batches = 0;
       try {
-        final res = await api.raw('GET', '/api/batches');
-        batches = await _upsertBatches(db, (res['rows'] as List?) ?? (res['batches'] as List?) ?? const []);
+        final res = await batchesReq;
+        if (res != null) {
+          batches = await _upsertBatches(db, (res['rows'] as List?) ?? (res['batches'] as List?) ?? const []);
+        }
       } catch (_) {
         // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول.
       }
@@ -155,12 +171,12 @@ class CatalogSync {
       var customers = (boot['customers'] as List?) ?? const [];
       var suppliers = (boot['suppliers'] as List?) ?? const [];
       try {
-        final c = await api.raw('GET', '/api/customers');
-        customers = (c['rows'] as List?) ?? customers;
+        final c = await customersReq;
+        if (c != null) customers = (c['rows'] as List?) ?? customers;
       } catch (_) {}
       try {
-        final s = await api.raw('GET', '/api/suppliers');
-        suppliers = (s['rows'] as List?) ?? suppliers;
+        final s = await suppliersReq;
+        if (s != null) suppliers = (s['rows'] as List?) ?? suppliers;
       } catch (_) {}
       // العروض وإعدادات التسعير: الإجمالي على السيرفر بيتحسب بالعروض
       // والضريبة والتقريب، فلازم التطبيق يحسب بنفس الطريقة.

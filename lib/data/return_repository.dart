@@ -139,9 +139,26 @@ class ReturnRepository {
     final returnedMap = {
       for (final r in returned) (r['product_id'] as num).toInt(): (r['qty'] as num?)?.toDouble() ?? 0
     };
+    // وحدات العد من ملف الصنف — عشان المرتجع يقدر يستقبل الكمية بالعلبة/الشريط/القرص.
+    final ids = items.map((i) => (i['product_id'] as num).toInt()).toSet().toList();
+    final productRows = ids.isEmpty
+        ? const <Map<String, Object?>>[]
+        : await db.query('products',
+            columns: ['id', 'units_per_box', 'tablets_per_strip', 'unit_kind'],
+            where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+            whereArgs: ids);
+    final units = {
+      for (final r in productRows)
+        (r['id'] as num).toInt(): (
+          perBox: (r['units_per_box'] as num?)?.toDouble() ?? 0,
+          perStrip: (r['tablets_per_strip'] as num?)?.toDouble() ?? 0,
+          kind: (r['unit_kind'] ?? '').toString(),
+        ),
+    };
     final result = <ReturnableLine>[];
     for (final item in items) {
       final productId = (item['product_id'] as num).toInt();
+      final u = units[productId];
       result.add(ReturnableLine(
         productId: productId,
         productName: (item['product_name'] ?? '').toString(),
@@ -151,6 +168,9 @@ class ReturnRepository {
         batchId: (item['batch_id'] as num?)?.toInt(),
         unit: (item['unit'] ?? '').toString(),
         unitFactor: (item['unit_factor'] as num?)?.toDouble() ?? 1,
+        stripsPerBox: u?.perBox ?? 0,
+        unitsPerStrip: u?.perStrip ?? 0,
+        unitKind: u?.kind ?? '',
       ));
     }
     return result;

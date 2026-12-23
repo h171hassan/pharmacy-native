@@ -11,6 +11,9 @@ class ReturnableLine {
     this.batchId,
     this.unit = '',
     this.unitFactor = 1,
+    this.stripsPerBox = 0,
+    this.unitsPerStrip = 0,
+    this.unitKind = '',
   })  : soldStrips = soldStrips.toDouble(),
         returnedStrips = returnedStrips.toDouble();
 
@@ -24,6 +27,17 @@ class ReturnableLine {
   /// الوحدة اللي اتباع بيها السطر (box/strip/unit) ومعاملها بالشرائط.
   final String unit;
   final double unitFactor;
+
+  /// تحويل الوحدات: كام شريط في العلبة وكام وحدة في الشريط — عشان المرتجع
+  /// يقدر يختار الوحدة اللي العميل رجّع بيها.
+  final double stripsPerBox;
+  final double unitsPerStrip;
+
+  /// اسم الوحدة المفردة (قرص/كبسولة/فيال…) من ملف الصنف.
+  final String unitKind;
+
+  /// اسم الوحدة المفردة للعرض.
+  String get singleUnitLabel => unitKind.trim().isEmpty ? tr('وحدة') : unitKind.trim();
 
   /// الكمية بالوحدة اللي اتباعت بيها (لو مش شريط).
   double get soldUnits => unitFactor <= 0 ? soldStrips.toDouble() : soldStrips / unitFactor;

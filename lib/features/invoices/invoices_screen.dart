@@ -551,14 +551,26 @@ class _ReturnSheetState extends State<_ReturnSheet> {
   /// الوحدة المختارة لكل سطر (شريط دايمًا متاح، والوحدة اللي اتباع بيها السطر كمان).
   final Map<int, String> _unitChoice = {};
 
-  String _unitOf(ReturnableLine line) => _unitChoice[line.productId] ?? (line.unit.isEmpty ? 'strip' : line.unit);
+  String _unitOf(ReturnableLine line) => _unitChoice[line.productId] ?? 'strip';
 
-  /// معامل الوحدة المختارة بالشرائط.
+  /// معامل الوحدة المختارة بالشرائط (علبة = شرائط العلبة، قرص = ١÷أقراص الشريط).
   double _factorOf(ReturnableLine line) {
-    final unit = _unitOf(line);
-    if (unit == 'strip') return 1;
-    return line.unitFactor <= 0 ? 1 : line.unitFactor;
+    switch (_unitOf(line)) {
+      case 'box':
+        return line.stripsPerBox > 1 ? line.stripsPerBox : 1;
+      case 'unit':
+        return line.unitsPerStrip > 0 ? 1 / line.unitsPerStrip : 1;
+      default:
+        return 1;
+    }
   }
+
+  /// الوحدات المتاحة للسطر: شريط دايمًا، والعلبة والوحدة لو الصنف بيدعمهم.
+  List<String> _unitOptions(ReturnableLine line) => [
+        'strip',
+        if (line.stripsPerBox > 1) 'box',
+        if (line.unitsPerStrip > 0) 'unit',
+      ];
 
   /// الكمية المدخلة (بالوحدة المختارة) → شرائط.
   Map<int, double> get _qty => {
@@ -613,20 +625,21 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                                       : line.remaining.toStringAsFixed(2),
                                 }),
                                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11)),
-                            if (line.unit.isNotEmpty && line.unit != 'strip')
+                            if (_unitOptions(line).length > 1)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Wrap(
                                   spacing: 6,
+                                  runSpacing: 4,
                                   children: [
-                                    for (final option in ['strip', line.unit])
+                                    for (final option in _unitOptions(line))
                                       ChoiceChip(
                                         label: Text(
                                           option == 'strip'
                                               ? tr('شريط')
                                               : option == 'box'
                                                   ? tr('علبة')
-                                                  : line.unitLabel,
+                                                  : line.singleUnitLabel,
                                           style: const TextStyle(fontSize: 11),
                                         ),
                                         selected: _unitOf(line) == option,
@@ -636,6 +649,18 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                                         }),
                                       ),
                                   ],
+                                ),
+                              ),
+                            if (_unitOf(line) != 'strip')
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  trf('الوحدة = {factor} شريط', {
+                                    'factor': _factorOf(line) == _factorOf(line).roundToDouble()
+                                        ? _factorOf(line).toStringAsFixed(0)
+                                        : _factorOf(line).toStringAsFixed(2),
+                                  }),
+                                  style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context)),
                                 ),
                               ),
                           ],

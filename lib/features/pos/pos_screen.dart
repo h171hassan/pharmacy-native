@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import '../../app/qty_format.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
+import '../../data/auto_sync.dart';
 import '../../data/cart_math.dart';
 import '../../data/cash_math.dart';
 import '../../data/inventory_repository.dart';
@@ -57,7 +59,7 @@ class PosScreen extends StatefulWidget {
   State<PosScreen> createState() => _PosScreenState();
 }
 
-class _PosScreenState extends State<PosScreen> {
+class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
   final _search = TextEditingController();
   Cart _cart = const Cart();
   /// قايمة الأصناف اللي بتظهر تحت البحث — بتحمّل بالتدريج مع التمرير.
@@ -144,6 +146,9 @@ class _PosScreenState extends State<PosScreen> {
         _loadBrowse();
       }
     });
+    WidgetsBinding.instance.addObserver(this);
+    // أي مزامنة أو سحب أصناف بيرجّع رصيد جديد — القايمة بتتحدث لوحدها.
+    _syncSub = AutoSync.instance.results.listen((_) => _refreshSoon());
     _loadBrowse(reset: true);
     _loadHeld();
     _loadBranchPrices();
@@ -200,6 +205,9 @@ class _PosScreenState extends State<PosScreen> {
   /// لما يكون الصنف مخزونه صفر في الفرع الحالي.
   Map<int, List<({int branchId, String branch, double qty})>> _serverBranchStock = const {};
 
+  /// آخر مرة سألنا السيرفر عن رصيد الفروع (كاش دقيقة).
+  DateTime? _serverStockAt;
+
   ({double box, double strip})? _priceFor(ProductRow row) {
     final serverId = row.product.serverId;
     if (serverId == null) return null;
@@ -208,9 +216,36 @@ class _PosScreenState extends State<PosScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _syncSub?.cancel();
+    _refreshTimer?.cancel();
     _search.dispose();
     _browseScroll.dispose();
     super.dispose();
+  }
+
+  /// الرجوع للتطبيق = أحدث رصيد على طول من غير ما المستخدم يعمل تحديث بنفسه.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshSoon(immediate: true);
+  }
+
+  StreamSubscription<AutoSyncResult>? _syncSub;
+  Timer? _refreshTimer;
+
+  /// تحديث القايمة والأسعار والفروع بعد أي تغيير في الرصيد (بيع/مزامنة/رجوع).
+  void _refreshSoon({bool immediate = false}) {
+    if (!mounted) return;
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(immediate ? Duration.zero : const Duration(milliseconds: 700), () async {
+      if (!mounted) return;
+      // بالتوازي بدل ما نستنى كل واحد ورا التاني.
+      await Future.wait([
+        _loadBrowse(reset: true),
+        _loadBranchPrices(),
+        _loadPricing(),
+      ]);
+    });
   }
 
   /// تحميل صفحة من الأصناف (أو إعادة من الأول لما البحث يتغير).
@@ -249,8 +284,12 @@ class _PosScreenState extends State<PosScreen> {
     // لو مفيش رصيد في الفروع التانية محليًا، بنسأل السيرفر (بيانات الفروع كلها).
     var serverStock = _serverBranchStock;
     final anyLocal = stock.values.any((m) => m.entries.any((e) => e.key != widget.branchId));
-    if (!anyLocal || serverStock.isEmpty) {
+    // مش بنسأل السيرفر أكتر من مرة كل دقيقة — القايمة بتتحدث باستمرار.
+    final stale = _serverStockAt == null ||
+        DateTime.now().difference(_serverStockAt!) > const Duration(minutes: 1);
+    if ((!anyLocal || serverStock.isEmpty) && stale) {
       serverStock = await widget.products.stockByBranchFromServer(api: widget.api);
+      _serverStockAt = DateTime.now();
     }
     if (!mounted) return;
     setState(() {
@@ -445,6 +484,19 @@ class _PosScreenState extends State<PosScreen> {
                                   ),
                                   child: Text(p.unitKindLabel, style: const TextStyle(fontSize: 11.5)),
                                 ),
+                              // الفروع التانية: متاح دايمًا — عشان يعرف فين الصنف
+                              // لما رصيده مايكفيش الطلب.
+                              TextButton.icon(
+                                onPressed: () => _showOtherBranches(row),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 30),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: PharmColors.primary,
+                                ),
+                                icon: const Icon(Icons.storefront_outlined, size: 15),
+                                label: Text(tr('الفروع الأخرى'), style: const TextStyle(fontSize: 11.5)),
+                              ),
                             ],
                           ),
                           if (out && p.stockStrips > 0)
@@ -555,6 +607,90 @@ class _PosScreenState extends State<PosScreen> {
     if (trimmed.isEmpty) return word;
     if (trimmed.startsWith(word) || trimmed.toLowerCase().startsWith('branch')) return trimmed;
     return '$word $trimmed';
+  }
+
+  /// «الفروع الأخرى» — رصيد الصنف في كل فرع، متاح دايمًا حتى لو عندي رصيد.
+  Future<void> _showOtherBranches(ProductRow row) async {
+    final p = row.product;
+    // تحديث من السيرفر لو الكاش قديم، عشان الأرقام تكون حالّة.
+    final stale = _serverStockAt == null ||
+        DateTime.now().difference(_serverStockAt!) > const Duration(seconds: 30);
+    if (stale && widget.api != null) {
+      final fresh = await widget.products.stockByBranchFromServer(api: widget.api);
+      if (!mounted) return;
+      setState(() {
+        _serverBranchStock = fresh;
+        _serverStockAt = DateTime.now();
+      });
+    }
+    if (!mounted) return;
+    final branches = _elsewhereBranches(row);
+    final mine = _ownBranchName(p);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.storefront_outlined, color: PharmColors.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tr('الفروع الأخرى'), style: const TextStyle(fontWeight: FontWeight.w700))),
+          ],
+        ),
+        content: SizedBox(
+          width: 340,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(height: 6),
+                _receiptLine(
+                  tr('رصيد فرعك'),
+                  formatPacks(row.sellable,
+                      stripsPerBox: p.unitsPerBox.toDouble(),
+                      unitsPerStrip: p.unitsPerStrip.toDouble(),
+                      unitLabel: p.unitKindLabel),
+                ),
+                if (mine.isNotEmpty) _receiptLine(tr('الفرع'), mine),
+                const Divider(),
+                if (branches.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text(tr('مفيش رصيد للصنف ده في أي فرع تاني.'),
+                        style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(ctx))),
+                  )
+                else
+                  for (final b in branches)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.swap_horiz_rounded, size: 15, color: PharmColors.warn),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              trf('{branch} — {qty}', {
+                                'branch': _branchWithPrefix(b.name),
+                                'qty': formatPacks(b.qtyStrips,
+                                    stripsPerBox: p.unitsPerBox.toDouble(),
+                                    unitsPerStrip: p.unitsPerStrip.toDouble(),
+                                    unitLabel: p.unitKindLabel),
+                              }),
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تمام'))),
+        ],
+      ),
+    );
   }
 
   /// صندوق «متوفر في فرع …» — اسم الفرع كامل بدون قطع، والكمية بالعلبة والشريط.
@@ -797,6 +933,8 @@ class _PosScreenState extends State<PosScreen> {
         await _showRejected(sale, state, receiptLines);
         return;
       }
+      // الأرصدة اتغيرت بالبيع — القايمة تتحدث على طول.
+      _refreshSoon(immediate: true);
       await _showReceipt(sale, result, state, receiptLines);
     } on SaleException catch (e) {
       if (!mounted) return;
@@ -941,14 +1079,22 @@ class _PosScreenState extends State<PosScreen> {
       shortages: sale.shortages,
       deducted: sale.deducted,
     );
+    // نفس شكل مستند المرتجع: ترويسة + بيانات + البنود + الإجمالي + نسخة مطبوعة.
+    final data = _receiptFor(shown, payment, items, receiptLines ?? const []);
+    final customer = data.customerName.trim().isEmpty ? tr('عميل نقدي') : data.customerName.trim();
+    final dateText = '${data.dateTime.year}-${_two(data.dateTime.month)}-${_two(data.dateTime.day)} '
+        '${_two(data.dateTime.hour)}:${_two(data.dateTime.minute)}';
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: PharmColors.primary),
+            const Icon(Icons.receipt_long_rounded, color: PharmColors.primary),
             const SizedBox(width: 8),
-            Text(tr('تمت الفاتورة')),
+            Expanded(
+              child: Text(tr('فاتورة'),
+                  style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w800)),
+            ),
           ],
         ),
         content: SizedBox(
@@ -958,40 +1104,21 @@ class _PosScreenState extends State<PosScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _receiptLine(tr('رقم الفاتورة'), invoiceNo),
+                _receiptLine(tr('التاريخ'), dateText),
+                if (data.cashierName.isNotEmpty) _receiptLine(tr('الكاشير'), data.cashierName),
+                _receiptLine(tr('العميل'), customer),
+                if (data.customerPhone.trim().isNotEmpty)
+                  _receiptLine(tr('تليفون العميل'), data.customerPhone.trim()),
+                if (data.customerAddress.trim().isNotEmpty)
+                  _receiptLine(tr('العنوان'), data.customerAddress.trim()),
                 _receiptLine(tr('طريقة الدفع'), _methodText(payment.method)),
-                if ((payment.totals?.discountApplied ?? 0) > 0)
-                  _receiptLine(tr('الخصم'),
-                      trf('−{amount} ج.م', {'amount': payment.totals!.discountApplied.toStringAsFixed(2)})),
-                if ((payment.totals?.taxAmount ?? 0) > 0)
-                  _receiptLine(tr('الضريبة'),
-                      trf('{amount} ج.م', {'amount': payment.totals!.taxAmount.toStringAsFixed(2)})),
-                if ((payment.totals?.roundingAmount ?? 0) != 0)
-                  _receiptLine(tr('التقريب'),
-                      trf('{amount} ج.م', {'amount': payment.totals!.roundingAmount.toStringAsFixed(2)})),
-                _receiptLine(tr('الإجمالي'),
-                    trf('{amount} ج.م', {'amount': sale.total.toStringAsFixed(2)})),
-                _receiptLine(tr('المدفوع'),
-                    trf('{amount} ج.م', {'amount': payment.paid.toStringAsFixed(2)})),
-                if (payment.paid < sale.total - 0.005)
-                  _receiptLine(
-                      tr('متبقي'),
-                      trf('{amount} ج.م', {
-                        'amount': (sale.total - payment.paid).toStringAsFixed(2),
-                      }))
-                else
-                  _receiptLine(
-                      tr('الباقي'),
-                      trf('{amount} ج.م', {
-                        'amount': (payment.paid - sale.total)
-                            .clamp(0, double.infinity)
-                            .toStringAsFixed(2),
-                      })),
                 const Divider(),
-                for (final line in (receiptLines ?? const <ReceiptLine>[]))
+                for (final line in data.lines)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _receiptLine('${line.name} × ${line.qty}',
+                      _receiptLine(
+                          '${line.name} × ${line.qty == line.qty.roundToDouble() ? line.qty.toStringAsFixed(0) : line.qty.toStringAsFixed(2)}${line.unitLabel.isEmpty ? '' : ' ${line.unitLabel}'}',
                           line.total.toStringAsFixed(2)),
                       if (line.discount > 0)
                         Padding(
@@ -1000,7 +1127,7 @@ class _PosScreenState extends State<PosScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel} · ${line.name}',
+                                  line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel,
                                   style: const TextStyle(fontSize: 11, color: PharmColors.danger),
                                 ),
                               ),
@@ -1014,13 +1141,39 @@ class _PosScreenState extends State<PosScreen> {
                         ),
                     ],
                   ),
-                if (receiptLines == null)
-                  for (final item in _groupItems(items))
-                    _receiptLine(
-                      '${item.name} × ${item.strips}',
-                      item.total.toStringAsFixed(2),
-                    ),
                 const Divider(),
+                if (data.subtotal > 0 && data.discount > 0)
+                  _receiptLine(tr('المجموع قبل الخصم'), data.subtotal.toStringAsFixed(2)),
+                if (data.discount > 0) _receiptLine(tr('الخصم'), data.discount.toStringAsFixed(2)),
+                if (data.showTax && data.taxAmount > 0)
+                  _receiptLine(data.taxIncluded ? tr('الضريبة (داخل السعر)') : tr('الضريبة'),
+                      data.taxAmount.toStringAsFixed(2)),
+                if (data.rounding != 0) _receiptLine(tr('التقريب'), data.rounding.toStringAsFixed(2)),
+                _receiptLine(tr('الإجمالي'),
+                    trf('{amount} ج.م', {'amount': data.total.toStringAsFixed(2)})),
+                _receiptLine(tr('المدفوع'),
+                    trf('{amount} ج.م', {'amount': data.paid.toStringAsFixed(2)})),
+                if (data.paid < data.total - 0.005)
+                  _receiptLine(
+                      tr('متبقي'),
+                      trf('{amount} ج.م', {
+                        'amount': (data.total - data.paid).toStringAsFixed(2),
+                      }))
+                else
+                  _receiptLine(
+                      tr('الباقي'),
+                      trf('{amount} ج.م', {
+                        'amount': (data.paid - data.total)
+                            .clamp(0, double.infinity)
+                            .toStringAsFixed(2),
+                      })),
+                const Divider(),
+                // نفس نسخة الإيصال المطبوعة (تذييل الإعدادات وبيانات الصيدلية).
+                Text(
+                  formatText(data, width: 40),
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: PharmColors.mutedOf(ctx)),
+                ),
+                const SizedBox(height: 8),
                 _syncNote(sync),
               ],
             ),
@@ -1029,11 +1182,7 @@ class _PosScreenState extends State<PosScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              Clipboard.setData(ClipboardData(
-                  text: trf('فاتورة {no} · {amount} ج.م', {
-                    'no': invoiceNo,
-                    'amount': sale.total.toStringAsFixed(2),
-                  })));
+              Clipboard.setData(ClipboardData(text: formatText(data, width: 40)));
               Navigator.pop(ctx);
             },
             child: Text(tr('نسخ')),
@@ -1042,7 +1191,7 @@ class _PosScreenState extends State<PosScreen> {
             TextButton(
               onPressed: () async {
                 try {
-                  await widget.printService!.print(_receiptFor(shown, payment, items, receiptLines ?? const []));
+                  await widget.printService!.print(data);
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(content: Text(trf('اتبعتت للطباعة — {printer}', {'printer': widget.printService!.label}))),
@@ -1051,7 +1200,7 @@ class _PosScreenState extends State<PosScreen> {
                 } catch (e) {
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(trf('تعذرت الطباعة: {error}', {'error': '\$e'}))),
+                      SnackBar(content: Text(trf('تعذرت الطباعة: {error}', {'error': '$e'}))),
                     );
                   }
                 }
@@ -1063,6 +1212,8 @@ class _PosScreenState extends State<PosScreen> {
       ),
     );
   }
+
+  static String _two(int v) => v.toString().padLeft(2, '0');
 
   /// سطر حالة الحفظ: مؤكد على السيرفر / مستني المزامنة / مرفوض من السيرفر.
   Widget _syncNote(SaleSyncState sync) {
