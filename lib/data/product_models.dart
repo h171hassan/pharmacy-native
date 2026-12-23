@@ -25,6 +25,8 @@ class Product {
     this.stockAllStrips = 0,
     this.stockAllBoxes = 0,
     this.otherBranches = const [],
+    this.branchesStock = const [],
+    this.stockIsTotal = false,
     this.isActive = true,
     this.updatedAt = '',
   });
@@ -66,6 +68,12 @@ class Product {
 
   /// فروع تانية فيها رصيد (`stock_other_branches`).
   final List<({int branchId, String name, double qtyStrips, double qtyBoxes})> otherBranches;
+
+  /// كل الفروع اللي فيها رصيد (`branches_stock`) — بترجّع اسم الفرع وكميته.
+  final List<({int branchId, String name, double qtyStrips, double qtyBoxes})> branchesStock;
+
+  /// الحساب مالوش فرع: `stock` هنا إجمالي كل الفروع مش رصيد فرع واحد.
+  final bool stockIsTotal;
   final bool isActive;
   final String updatedAt;
 
@@ -208,37 +216,67 @@ class Product {
         stockAllStrips: _num(j['stock_all_strips']) > 0 ? _num(j['stock_all_strips']) : _num(j['stock_all']),
         stockAllBoxes: _num(j['stock_all_boxes']),
         otherBranches: _otherBranchesOf(j),
+        branchesStock: _branchesStockOf(j),
+        stockIsTotal: _stockIsTotal(j),
         isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
       );
 
-  /// رصيد فرع المستخدم بالشريط — من `stock_strips`، وإلا الإجمالي ناقص
-  /// الفروع التانية، وإلا `stock` لو الرد أصلًا مش مقسّم فروع.
+  /// رصيد فرع المستخدم بالشريط.
+  ///
+  /// السيرفر بيحسب `stock` لفرع المستخدم (بيستبدله من تفصيل الفروع)، فبناخده
+  /// زي ما هو — من غير أي طرح. لو الحساب مالوش فرع خالص، `stock` بيبقى إجمالي
+  /// كل الفروع وبيتسجل في [stockIsTotal] عشان الشاشة تقول كده بصراحة.
   static double _ownBranchStrips(Map<String, dynamic> j) {
     final direct = _num(j['stock_strips']);
     if (direct > 0) return direct;
-    final all = _num(j['stock_all_strips']) > 0 ? _num(j['stock_all_strips']) : _num(j['stock_all']);
-    final others = _otherBranchesOf(j);
-    if (all > 0 && others.isNotEmpty) {
-      final sumOthers = others.fold<double>(0, (a, b) => a + b.qtyStrips);
-      final own = all - sumOthers;
-      return own > 0 ? own : 0;
-    }
-    if (_hasBranchSplit(j)) return 0;
+    if (j.containsKey('stock_strips') && !j.containsKey('stock')) return 0;
     return _num(j['stock']);
   }
 
+  /// الحساب مالوش فرع: `stock` == إجمالي كل الفروع وفيه أكتر من فرع برصيد.
+  static bool _stockIsTotal(Map<String, dynamic> j) {
+    final all = _num(j['stock_all_strips']) > 0 ? _num(j['stock_all_strips']) : _num(j['stock_all']);
+    if (all <= 0) return false;
+    final own = _num(j['stock_strips']) > 0 ? _num(j['stock_strips']) : _num(j['stock']);
+    if ((own - all).abs() > 0.001) return false;
+    return _branchesStockOf(j).length > 1;
+  }
+
+  /// كل الفروع اللي فيها رصيد — `branches_stock` من رد السيرفر.
+  static List<({int branchId, String name, double qtyStrips, double qtyBoxes})> _branchesStockOf(
+      Map<String, dynamic> j) {
+    final raw = (j['branches_stock'] as List?) ?? (j['stock_branches'] as List?) ?? const [];
+    return [
+      for (final row in raw)
+        if (row is Map)
+          (
+            branchId: _int(row['branch_id']) ?? 0,
+            name: (row['branch_name'] ?? row['branch'] ?? '').toString(),
+            qtyStrips: _num(row['qty_strips'] ?? row['stock']),
+            // السيرفر بيبعت العلب كسر ب٣ خانات عشرية — بنقرّبه لقرشين.
+            qtyBoxes: round2(_num(row['qty_boxes'])),
+          ),
+    ];
+  }
+
   static List<({int branchId, String name, double qtyStrips, double qtyBoxes})> _otherBranchesOf(
-      Map<String, dynamic> j) => [
-        for (final raw in (j['stock_other_branches'] as List? ?? const []))
-          if (raw is Map)
+      Map<String, dynamic> j) {
+    final raw = j['stock_other_branches'];
+    if (raw is List) {
+      return [
+        for (final row in raw)
+          if (row is Map)
             (
-              branchId: _int(raw['branch_id']) ?? 0,
-              name: (raw['branch_name'] ?? '').toString(),
-              qtyStrips: _num(raw['qty_strips'] ?? raw['qty']),
-              qtyBoxes: _num(raw['qty_boxes']),
+              branchId: _int(row['branch_id']) ?? 0,
+              name: (row['branch_name'] ?? row['branch'] ?? '').toString(),
+              qtyStrips: _num(row['qty_strips'] ?? row['qty']),
+              qtyBoxes: round2(_num(row['qty_boxes'])),
             ),
       ];
+    }
+    return const [];
+  }
 
   /// هل الرد فيه تفصيل فروع؟ لو أيوة، `stock` إجمالي ومش رصيد فرع.
   static bool _hasBranchSplit(Map<String, dynamic> j) =>

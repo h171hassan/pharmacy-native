@@ -250,8 +250,9 @@ class ProductRepository {
         final productId = (raw['product_id'] as num?)?.toInt();
         final branchId = (raw['branch_id'] as num?)?.toInt() ?? 0;
         final branch = '${raw['branch_name'] ?? ''}'.trim();
-        // السيرفر بيبعت الكمية في `stock`، وبعض الردود بتسميها qty_strips/qty.
-        final rawQty = raw['stock'] ?? raw['qty_strips'] ?? raw['qty'];
+        // السيرفر بيبعت `stock_valid` (صالح بس) و`stock` (فيه منتهي الصلاحية)،
+        // وبعض الردود بتسميها qty_strips/qty — بنفضّل الصالح دايمًا.
+        final rawQty = raw['stock_valid'] ?? raw['stock'] ?? raw['qty_strips'] ?? raw['qty'];
         final qty = (rawQty as num?)?.toDouble() ?? double.tryParse('${rawQty ?? ''}') ?? 0;
         if (productId == null || branch.isEmpty) continue;
         out.putIfAbsent(productId, () => []).add((branchId: branchId, branch: branch, qty: qty));

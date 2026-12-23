@@ -12,6 +12,7 @@ import '../../data/inventory_repository.dart';
 import '../../data/product_repository.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt.dart';
+import '../../data/active_branch.dart';
 import '../../data/api_client.dart';
 import '../../data/local_db.dart';
 import '../../data/party_models.dart';
@@ -136,6 +137,8 @@ class _PosScreenState extends State<PosScreen> {
   @override
   void initState() {
     super.initState();
+    // الفرع اللي الشاشة شغالة عليه — سحب الأصناف بيروح للسيرفر بنفس الفرع.
+    ActiveBranch.save(widget.branchId);
     _browseScroll.addListener(() {
       if (_browseScroll.position.pixels >= _browseScroll.position.maxScrollExtent - 200) {
         _loadBrowse();
@@ -271,6 +274,16 @@ class _PosScreenState extends State<PosScreen> {
         qtyStrips: b.qtyStrips,
       );
     }
+    for (final b in p.branchesStock) {
+      if (b.branchId == widget.branchId || b.qtyStrips <= 0) continue;
+      final prev = byBranch[b.branchId];
+      if (prev != null && prev.qtyStrips >= b.qtyStrips) continue;
+      byBranch[b.branchId] = (
+        branchId: b.branchId,
+        name: b.name.trim().isEmpty ? _branchLabel(b.branchId) : b.name.trim(),
+        qtyStrips: b.qtyStrips,
+      );
+    }
     final cached = _serverBranchStock[p.serverId ?? 0] ?? const [];
     for (final b in cached) {
       if (b.branchId == widget.branchId || b.qty <= 0) continue;
@@ -373,12 +386,22 @@ class _PosScreenState extends State<PosScreen> {
                                 }),
                               out
                                   ? tr('مخزون صفر')
-                                  : trf('متاح في فرعك {qty}', {
-                                      'qty': formatPacks(row.sellable,
-                                          stripsPerBox: p.unitsPerBox.toDouble(),
-                                          unitsPerStrip: p.unitsPerStrip.toDouble(),
-                                          unitLabel: p.unitKindLabel),
-                                    }),
+                                  : p.stockIsTotal
+                                      ? trf('متاح في كل الفروع {qty}', {
+                                          'qty': formatPacks(row.sellable,
+                                              stripsPerBox: p.unitsPerBox.toDouble(),
+                                              unitsPerStrip: p.unitsPerStrip.toDouble(),
+                                              unitLabel: p.unitKindLabel),
+                                        })
+                                      : trf('متاح في {branch} {qty}', {
+                                          'branch': _branchWithPrefix(_ownBranchName(p).isEmpty
+                                              ? tr('فرعك')
+                                              : _ownBranchName(p)),
+                                          'qty': formatPacks(row.sellable,
+                                              stripsPerBox: p.unitsPerBox.toDouble(),
+                                              unitsPerStrip: p.unitsPerStrip.toDouble(),
+                                              unitLabel: p.unitKindLabel),
+                                        }),
                             ].join(' · '),
                             style: TextStyle(
                               fontSize: 11,
@@ -475,6 +498,14 @@ class _PosScreenState extends State<PosScreen> {
                                   onTransfer: null,
                                 ),
                           ]
+                          else if (out && p.stockIsTotal && p.branchesStock.isNotEmpty)
+                            for (final branch in p.branchesStock.take(4))
+                              _branchAvailabilityBox(
+                                branchName: branch.name,
+                                qtyStrips: branch.qtyStrips,
+                                product: p,
+                                onTransfer: null,
+                              )
                           else if (out)
                             Container(
                               margin: const EdgeInsets.only(top: 6),
@@ -505,6 +536,16 @@ class _PosScreenState extends State<PosScreen> {
               },
             ),
     );
+  }
+
+  /// اسم فرعي من رد السيرفر (`branches_stock`) — فاضي لو مش معروف.
+  String _ownBranchName(Product p) {
+    final id = widget.branchId;
+    if (id == null) return '';
+    for (final b in p.branchesStock) {
+      if (b.branchId == id && b.name.trim().isNotEmpty) return b.name.trim();
+    }
+    return '';
   }
 
   /// اسم الفرع زي ما هو لو بيبدأ بـ«فرع»، وإلا بنضيف الكلمة قبله.

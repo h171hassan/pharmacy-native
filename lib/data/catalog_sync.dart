@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart' hide Batch;
 
+import 'active_branch.dart';
 import 'api_client.dart';
 import 'local_db.dart';
 import 'party_models.dart';
@@ -117,8 +118,13 @@ class CatalogSync {
       var productRows = _asList(boot['products']) ?? const <dynamic>[];
       String? productsError;
       try {
-        // ?all=1 عشان السيرفر ما يفلترش على فرع واحد (العقد الجديد).
-        final full = await api.raw('GET', '/api/products', query: {'all': '1'});
+        // ?all=1 عشان السيرفر ما يفلترش على فرع واحد (العقد الجديد)،
+        // وbranch_id عشان رصيد `stock` يبقى بتاع الفرع اللي الكاشير عليه.
+        final branchId = await ActiveBranch.current();
+        final full = await api.raw('GET', '/api/products', query: {
+          'all': '1',
+          if (branchId != null) 'branch_id': '$branchId',
+        });
         final rows = _asList(full['rows']) ??
             _asList(full['products']) ??
             _asList(full['data']) ??

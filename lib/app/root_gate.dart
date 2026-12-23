@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../data/active_branch.dart';
 import '../data/api_client.dart';
 import '../data/pharmacy_code.dart';
 import 'dart:io';
@@ -142,6 +143,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         try {
           final boot = await _api.bootstrap();
           _user = SessionUser.fromBootstrap(boot);
+          await ActiveBranch.save(_user?.branchId);
           _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
           setState(() => _stage = _Stage.home);
           return;
@@ -293,6 +295,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       // سحب الأصناف والتشغيلات والعملاء والموردين بعد الدخول — من غيرها
       // الشاشات بتفتح فاضية. لو النت قطع بنكمل باللي محفوظ محليًا.
       await _pullCatalog();
+      await ActiveBranch.save(user.branchId);
       AutoSync.instance.start(_api);
       _startPush();
       _autoBackup();

@@ -49,24 +49,62 @@ void main() {
     expect(p.stockStrips, 12);
   });
 
-  test('لو الرد فيه إجمالي كل الفروع وتفصيل الفروع التانية، رصيد فرعي = الإجمالي ناقصهم', () {
+  test('stock هو رصيد فرعي زي ما السيرفر بيحسبه — مفيش طرح', () {
     final p = Product.fromApi({
       'id': 502,
       'name': 'صنف',
       'strips_per_box': 3,
-      'stock_all_strips': 10,
+      'stock': 10,
+      'stock_all_strips': 20,
       'stock_other_branches': [
         {'branch_id': 1004, 'branch_name': 'فرع تاني', 'qty_strips': 4},
         {'branch_id': 1005, 'branch_name': 'فرع تالت', 'qty_strips': 6},
       ],
     });
-    // كل الرصيد في الفروع التانية → فرعي صفر، والكارت يعرض هاي لايت لكل فرع.
-    expect(p.stockStrips, 0);
+    expect(p.stockStrips, 10);
+    expect(p.stockIsTotal, isFalse);
     expect(p.otherBranches.length, 2);
     expect(p.otherBranches.map((b) => b.qtyStrips).reduce((a, b) => a + b), 10);
   });
 
-  test('الإجمالي المجمّع لوحده مايتقراش رصيد فرعي لما الرد فيه تفصيل فروع', () {
+  test('branches_stock: اسم كل فرع وكميته بالعلبة والشريط', () {
+    final p = Product.fromApi({
+      'id': 504,
+      'name': 'صنف',
+      'strips_per_box': 3,
+      'stock_strips': 0,
+      'stock_all_strips': 12,
+      'branches_stock': [
+        {'branch_id': 1, 'branch_name': 'فرع المعادي', 'qty_strips': 12, 'qty_boxes': 4.0},
+        {'branch_id': 2, 'branch_name': 'فرع مدينة نصر', 'qty_strips': 0, 'qty_boxes': 0},
+      ],
+      'stock_other_branches': [
+        {'branch_id': 1, 'branch_name': 'فرع المعادي', 'qty_strips': 12, 'qty_boxes': 4.0},
+      ],
+    });
+    expect(p.branchesStock.length, 2);
+    expect(p.branchesStock.first.name, 'فرع المعادي');
+    expect(p.branchesStock.first.qtyStrips, 12);
+    expect(p.otherBranches.single.name, 'فرع المعادي');
+  });
+
+  test('حساب مالوش فرع: stock = stock_all وفيه أكتر من فرع → إجمالي كل الفروع', () {
+    final p = Product.fromApi({
+      'id': 505,
+      'name': 'صنف',
+      'strips_per_box': 3,
+      'stock': 12,
+      'stock_all_strips': 12,
+      'branches_stock': [
+        {'branch_id': 1, 'branch_name': 'فرع المعادي', 'qty_strips': 6, 'qty_boxes': 2.0},
+        {'branch_id': 2, 'branch_name': 'فرع مدينة نصر', 'qty_strips': 6, 'qty_boxes': 2.0},
+      ],
+    });
+    expect(p.stockIsTotal, isTrue);
+    expect(p.stockStrips, 12);
+  });
+
+  test('الإجمالي المجمّع لوحده (من غير stock) مايتقراش رصيد فرعي', () {
     final p = Product.fromApi({
       'id': 503,
       'name': 'صنف',
