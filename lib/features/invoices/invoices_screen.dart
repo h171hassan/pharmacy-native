@@ -3,6 +3,7 @@ import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
+import '../../data/receipt.dart';
 import '../../data/return_math.dart';
 import '../../data/return_repository.dart';
 import '../../data/settings_repository.dart';
@@ -164,17 +165,56 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: PharmColors.mintSoft, borderRadius: BorderRadius.circular(11)),
-              child: const Icon(Icons.receipt_long_outlined, color: PharmColors.primary, size: 20),
+              decoration: BoxDecoration(
+                color: row.hasReturns
+                    ? PharmColors.danger.withValues(alpha: 0.10)
+                    : PharmColors.mintSoft,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(
+                row.hasReturns ? Icons.assignment_return_rounded : Icons.receipt_long_outlined,
+                color: row.hasReturns ? PharmColors.danger : PharmColors.primary,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(row.invoiceNo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  Row(
+                    children: [
+                      Text(row.invoiceNo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      if (row.hasReturns) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: PharmColors.danger.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: PharmColors.danger.withValues(alpha: 0.5)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.assignment_return_rounded,
+                                  size: 12, color: PharmColors.danger),
+                              const SizedBox(width: 3),
+                              Text(trf('مرتجع {count}', {'count': '${row.returnsCount}'}),
+                                  style: const TextStyle(
+                                      fontSize: 10.5,
+                                      color: PharmColors.danger,
+                                      fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                   Text(
-                    '${row.createdAt.replaceFirst('T', ' ').split('.').first} · ${row.statusLabel}',
+                    '${row.createdAt.replaceFirst('T', ' ').split('.').first} · ${row.statusLabel}'
+                    '${row.customerName.isEmpty ? ' · ${tr('عميل نقدي')}' : ' · ${row.customerName}'}'
+                    '${row.hasReturns ? ' · ${trf('مرتجع {amount} ج.م', {'amount': row.returnedTotal.toStringAsFixed(2)})}' : ''}',
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                   ),
                 ],
@@ -306,6 +346,111 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     );
   }
 
+  /// مستند المرتجع: ترويسة حمرا «فاتورة مرتجع» + رقم RT + الفاتورة الأصلية + البنود.
+  Future<void> _showReturnDoc(InvoiceRow row, ReturnResult done, ReturnPlan plan, _ReturnInput input) async {
+    if (!mounted) return;
+    final returnNo = done.displayNo;
+    final customer = (row.row['customer_name'] ?? '').toString().trim();
+    final customerPhone = (row.row['customer_phone'] ?? '').toString().trim();
+    final lines = [
+      for (final l in plan.lines)
+        ReceiptLine(
+          name: l.productName,
+          qty: l.qtyStrips,
+          unitPrice: l.qtyStrips == 0 ? 0 : l.total / l.qtyStrips,
+          total: l.total,
+          unitLabel: tr('شريط'),
+        ),
+    ];
+    final data = ReceiptData(
+      pharmacyName: tr('فاتورة مرتجع'),
+      invoiceNo: row.invoiceNo,
+      returnNo: returnNo,
+      originalInvoiceNo: row.invoiceNo,
+      originalDate: row.createdAt.split('T').first,
+      dateTime: DateTime.now(),
+      cashierName: widget.userName,
+      customerName: customer,
+      customerPhone: customerPhone,
+      paymentMethod: input.refundMethod,
+      refundMethod: input.refundMethod,
+      isReturn: true,
+      lines: lines,
+      total: done.total,
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.assignment_return_rounded, color: PharmColors.danger),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(tr('فاتورة مرتجع'),
+                  style: const TextStyle(color: PharmColors.danger, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 340,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _kv(tr('رقم المرتجع'), returnNo),
+                _kv(tr('الفاتورة الأصلية'), row.invoiceNo),
+                _kv(tr('تاريخ الفاتورة الأصلية'), row.createdAt.split('T').first),
+                _kv(tr('العميل'), customer.isEmpty ? tr('عميل نقدي') : customer),
+                if (customerPhone.isNotEmpty) _kv(tr('تليفون العميل'), customerPhone),
+                _kv(tr('طريقة الاسترداد'), _methodLabel(input.refundMethod)),
+                const Divider(),
+                for (final l in plan.lines)
+                  _kv('${l.productName} × ${l.qtyStrips.toStringAsFixed(0)}', l.total.toStringAsFixed(2)),
+                const Divider(),
+                _kv(tr('الإجمالي المسترد'), trf('{amount} ج.م', {'amount': done.total.toStringAsFixed(2)})),
+                _kv(tr('الكاشير'), widget.userName),
+                _kv(tr('التاريخ'), data.dateTime.toIso8601String().substring(0, 16).replaceFirst('T', ' ')),
+                const SizedBox(height: 8),
+                Text(
+                  formatText(data, width: 40),
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: PharmColors.mutedOf(ctx)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: formatText(data, width: 40)));
+              Navigator.pop(ctx);
+            },
+            child: Text(tr('نسخ')),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تمام'))),
+        ],
+      ),
+    );
+  }
+
+  Widget _kv(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5))),
+            Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+
+  String _methodLabel(String method) => switch (method) {
+        'cash' => tr('كاش'),
+        'card' => tr('كارت'),
+        'wallet' => tr('محفظة'),
+        'credit' => tr('آجل'),
+        _ => method,
+      };
+
   Future<void> _openReturn(InvoiceRow row) async {
     final lines = await widget.returns.returnableLines(row.id);
     if (!mounted) return;
@@ -344,6 +489,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           })),
         ),
       );
+      await _showReturnDoc(row, done, plan, result);
       _load();
     } catch (e) {
       if (!mounted) return;

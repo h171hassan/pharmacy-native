@@ -1048,6 +1048,7 @@ class _PosScreenState extends State<PosScreen> {
       dateTime: DateTime.now(),
       cashierName: widget.userName,
       customerName: customer?.name ?? '',
+      customerPhone: customer?.phone ?? '',
       paymentMethod: payment.method,
       lines: receiptLines.isNotEmpty
           ? receiptLines

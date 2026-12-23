@@ -31,6 +31,8 @@ class PayrollRow {
     this.userId,
     this.branchName = '',
     this.salesMonth = 0,
+    this.paidAt = '',
+    this.paymentMethod = '',
   });
 
   final int id;
@@ -46,6 +48,29 @@ class PayrollRow {
   final double salesMonth;
 
   bool get paid => status == 'paid';
+
+  /// تاريخ الصرف (من السيرفر) وطريقته — بيظهروا في الكارت بعد الصرف.
+  final String paidAt;
+  final String paymentMethod;
+
+  /// نسخة «مدفوعة» — بتستخدم للصرف اللي لسه ما اتزامنش.
+  PayrollRow copyWithPaid() => PayrollRow(
+        id: id,
+        userName: userName,
+        baseSalary: baseSalary,
+        commission: commission,
+        bonus: bonus,
+        deductions: deductions,
+        net: net,
+        status: 'paid',
+        absenceDeduction: absenceDeduction,
+        absenceKnown: absenceKnown,
+        userId: userId,
+        branchName: branchName,
+        salesMonth: salesMonth,
+        paidAt: paidAt,
+        paymentMethod: paymentMethod,
+      );
 
   /// خصم الغياب زي ما السيرفر رجّعه (لو رجّعه).
   final double absenceDeduction;
@@ -69,6 +94,8 @@ class PayrollRow {
         userId: j['user_id'] == null ? null : _num(j['user_id']).toInt(),
         branchName: _str(j['branch_name']),
         salesMonth: _num(j['sales_month']),
+        paidAt: _str(j['paid_at']),
+        paymentMethod: _str(j['payment_method']),
       );
 }
 
@@ -363,6 +390,8 @@ class PayrollRepository {
           'absence_deduction': r.absenceDeduction,
           'net': r.net,
           'paid': r.paid ? 1 : 0,
+          'paid_at': r.paidAt,
+          'payment_method': r.paymentMethod,
           'updated_at': DateTime.now().toIso8601String(),
         };
         if (existing.isEmpty) {
@@ -391,6 +420,8 @@ class PayrollRepository {
               absenceDeduction: _num(r['absence_deduction']),
               absenceKnown: true,
               userId: (r['user_id'] as num?)?.toInt(),
+              paidAt: (r['paid_at'] ?? '').toString(),
+              paymentMethod: (r['payment_method'] ?? '').toString(),
             ))
         .toList();
   }
@@ -411,7 +442,25 @@ class PayrollRepository {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final parsed = rows.map(PayrollRow.fromJson).toList();
+      var parsed = rows.map(PayrollRow.fromJson).toList();
+      // صرف لسه ما اتزامنش (أوفلاين): بنعرضه مدفوع بدل ما يرجع مسودة.
+      final db = await _database();
+      if (db != null) {
+        final pending = await db.query('payroll_rows',
+            where: "period = ? AND paid = 1 AND status = 'pending'", whereArgs: [period]);
+        if (pending.isNotEmpty) {
+          final byId = {
+            for (final r in pending) ((r['server_id'] as num?)?.toInt() ?? 0): r,
+          };
+          parsed = [
+            for (final row in parsed)
+              if (byId.containsKey(row.id) && !row.paid)
+                row.copyWithPaid()
+              else
+                row,
+          ];
+        }
+      }
       await _cachePayrolls(period, parsed.where((r) => r.id > 0).toList());
       return parsed;
     } on ApiException catch (e) {
@@ -612,25 +661,59 @@ class PayrollRepository {
   }
 
   /// صرف المرتب (status=paid) — السيرفر بيسجل paid_at وقيد محاسبي.
-  Future<void> pay(int id) async {
-    final db = await LocalDb.instance();
-    final rows = db == null
-        ? const <Map<String, Object?>>[]
-        : await db.query('payroll_rows', where: 'server_id = ?', whereArgs: [id], limit: 1);
-    if (db == null || rows.isEmpty) {
+  ///
+  /// بيرفع للسيرفر فورًا (مش بيسيب الحالة محلية)، وبعد الرد بيثبت
+  /// `paid=1` + `paid_at` + طريقة الدفع محليًا. لو النت قطع بيسجل العملية
+  /// في الطابور عشان تترفع لما يرجع، والحالة تفضل «مدفوع (مستني مزامنة)».
+  Future<bool> pay(int id, {String method = 'cash'}) async {
+    final db = await _database();
+    Map<String, dynamic>? response;
+    var pushed = false;
+    try {
       final client = await _client();
-      await client.raw('PUT', '/api/payroll/$id', body: {'status': 'paid'});
-      return;
+      // العقد: POST /api/payroll/:id/pay {payment_method: cash|bank|wallet}
+      response = await client.raw('POST', '/api/payroll/$id/pay',
+          body: {'payment_method': _payMethod(method)});
+      pushed = true;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
     }
-    await db.update(
-      'payroll_rows',
-      {'paid': 1, 'status': 'pending', 'updated_at': DateTime.now().toIso8601String()},
-      where: 'id = ?',
-      whereArgs: [rows.first['id']],
-    );
-    await _enqueue(db, 'payroll_pay', (rows.first['id'] as num).toInt(), {'server_id': id, 'status': 'paid'});
-    AutoSync.instance.kick();
+    // الرد فيه `payroll` بالحالة الجديدة، أو حقول مباشرة، أو already_paid.
+    final payroll = (response?['payroll'] as Map?)?.cast<String, dynamic>();
+    final paidAt = (payroll?['paid_at'] ?? response?['paid_at'] ?? '').toString();
+    final serverMethod = (payroll?['payment_method'] ?? response?['payment_method'] ?? '').toString();
+    final stamp = paidAt.isNotEmpty ? paidAt : DateTime.now().toIso8601String();
+    if (db != null) {
+      final rows = await db.query('payroll_rows', where: 'server_id = ?', whereArgs: [id], limit: 1);
+      if (rows.isNotEmpty) {
+        await db.update(
+          'payroll_rows',
+          {
+            'paid': 1,
+            'status': pushed ? 'synced' : 'pending',
+            'paid_at': stamp,
+            'payment_method': serverMethod.isNotEmpty ? serverMethod : method,
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [rows.first['id']],
+        );
+      }
+      if (!pushed) {
+        await _enqueue(db, 'payroll_pay', rows.isEmpty ? id : (rows.first['id'] as num).toInt(),
+            {'server_id': id, 'status': 'paid', 'payment_method': method});
+        AutoSync.instance.kick();
+      }
+    }
+    return pushed;
   }
+
+  /// طرق الدفع على السيرفر: cash|bank|wallet.
+  static String _payMethod(String method) => switch (method) {
+        'transfer' || 'bank' => 'bank',
+        'wallet' => 'wallet',
+        _ => 'cash',
+      };
 
   static Future<void> _enqueue(
       DatabaseExecutor txn, String entity, int localId, Map<String, Object?> payload) async {

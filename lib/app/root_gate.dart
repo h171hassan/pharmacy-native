@@ -344,9 +344,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 
   /// سحب بيانات النظام (أصناف/تشغيلات/عملاء/موردين) للقاعدة المحلية.
+  /// سحب + مصالحة: بيضيف الناقص ويصحح الأرقام من غير ما يمسح الطابور.
   Future<PullReport?> _pullCatalog() async {
     try {
-      final report = await CatalogSync(api: _api).pullAll();
+      final reconciled = await CatalogSync(api: _api).reconcile();
+      final report = PullReport(
+          products: reconciled.products, batches: reconciled.batches,
+          error: reconciled.ok ? null : reconciled.error);
       _lastPull = report;
       return report;
     } catch (e) {

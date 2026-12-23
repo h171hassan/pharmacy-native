@@ -14,10 +14,16 @@ import '../../widgets/common.dart';
 
 /// استيراد أصناف من ملف إكسل/CSV: اختيار الملف → معاينة → رفع بدفعات → تقرير.
 class ImportProductsScreen extends StatefulWidget {
-  const ImportProductsScreen({super.key, this.api, this.service});
+  const ImportProductsScreen({super.key, this.api, this.service, this.picker, this.autoPick = false});
 
   final ApiClient? api;
   final ImportService? service;
+
+  /// للاختبارات: بديل عن file_picker (بيرجّع اسم الملف وبايتاته).
+  final Future<({String name, Uint8List bytes})?> Function()? picker;
+
+  /// يفتح مستعرض الملفات أول ما الشاشة تفتح.
+  final bool autoPick;
 
   @override
   State<ImportProductsScreen> createState() => _ImportProductsScreenState();
@@ -36,33 +42,41 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
   int get _valid => _rows.where((r) => r.valid).length;
   int get _invalid => _rows.length - _valid;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoPick) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pick());
+    }
+  }
+
+  /// اختيار الملف: file_picker على الجهاز، أو البديل المحقون في الاختبارات.
+  Future<({String name, Uint8List bytes})?> _chooseFile() async {
+    if (widget.picker != null) return widget.picker!();
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['xlsx', 'xls', 'csv'],
+    );
+    if (picked.isEmpty) return null;
+    final file = picked.first;
+    return (name: file.name, bytes: await file.xFile.readAsBytes());
+  }
+
   Future<void> _pick() async {
     setState(() {
       _error = null;
       _result = null;
     });
     try {
-      // file_picker 13: pickFiles بيرجّع ليست ملفات مباشرة.
-      final picked = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['xlsx', 'xls', 'csv'],
-      );
-      if (picked.isEmpty) return;
-      final file = picked.first;
-      // file_picker 13: الملف بيوصل كـXFile — بنقرا البايتات منه.
-      final Uint8List bytes;
-      try {
-        bytes = await file.xFile.readAsBytes();
-      } catch (e) {
-        if (!mounted) return;
-        setState(() => _error = trf('مش قادر أفتح الملف المختار ({error})', {'error': '$e'}));
-        return;
-      }
-      final rows = await _service.parse(bytes, file.name);
+      final chosen = await _chooseFile();
+      if (chosen == null) return;
+      final bytes = chosen.bytes;
+      final name = chosen.name;
+      final rows = await _service.parse(bytes, name);
       if (!mounted) return;
       setState(() {
         _rows = rows;
-        _fileName = file.name;
+        _fileName = name;
         _error = null;
       });
     } on ImportException catch (e) {
@@ -153,14 +167,16 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                     style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context), height: 1.6),
                   ),
                   const SizedBox(height: 10),
-                  Row(
+                  // على العروض الضيقة الأزرار بتنزل سطر تحت بعضها بدل ما تتراكب.
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       FilledButton.icon(
                         onPressed: _busy ? null : _pick,
                         icon: const Icon(Icons.upload_file_rounded, size: 18),
                         label: Text(tr('اختيار ملف')),
                       ),
-                      const SizedBox(width: 8),
                       OutlinedButton.icon(
                         onPressed: _downloadTemplate,
                         icon: const Icon(Icons.description_outlined, size: 18),

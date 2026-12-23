@@ -31,6 +31,15 @@ class InvoiceRow {
   bool get canReturn => status == 'completed' && serverId != null;
   bool get synced => serverId != null;
 
+  /// اسم وتليفون العميل (لو الفاتورة على عميل).
+  String get customerName => (row['customer_name'] ?? '').toString();
+  String get customerPhone => (row['customer_phone'] ?? '').toString();
+
+  /// إجمالي المرتجعات على الفاتورة وعددها.
+  double get returnedTotal => (row['returned_total'] as num?)?.toDouble() ?? 0;
+  int get returnsCount => (row['returns_count'] as num?)?.toInt() ?? 0;
+  bool get hasReturns => returnsCount > 0;
+
   String get statusLabel {
     switch (status) {
       case 'completed':
@@ -48,10 +57,16 @@ class InvoiceRow {
 }
 
 class ReturnResult {
-  ReturnResult({required this.returnId, required this.total, required num strips})
+  ReturnResult({required this.returnId, required this.total, required num strips, this.returnNo = ''})
       : strips = strips.toDouble();
 
   final int returnId;
+
+  /// رقم المرتجع الرسمي من السيرفر (RT-003209) — فاضي لحد ما يتزامن.
+  final String returnNo;
+
+  /// رقم العرض: الرسمي لو موجود، وإلا رقم محلي مؤقت.
+  String get displayNo => returnNo.isNotEmpty ? returnNo : 'RT-${returnId.toString().padLeft(6, '0')}';
   final double total;
 
   /// إجمالي الشرائط المرتجعة (ممكن يكون كسر لمرتجع القرص).
@@ -90,11 +105,16 @@ class ReturnRepository {
       where.add('invoice_no LIKE ?');
       args.add('%${query.trim()}%');
     }
-    final rows = await db.query('sales',
-        where: where.isEmpty ? null : where.join(' AND '),
-        whereArgs: args.isEmpty ? null : args,
-        orderBy: 'created_at DESC',
-        limit: 200);
+    // العميل (اسم/تليفون) + إجمالي المرتجعات على كل فاتورة — للعرض والتمييز.
+    final rows = await db.rawQuery(
+      'SELECT s.*, c.name AS customer_name, c.phone AS customer_phone, '
+      '(SELECT COALESCE(SUM(r.total), 0) FROM returns r WHERE r.sale_id = s.id) AS returned_total, '
+      '(SELECT COUNT(*) FROM returns r WHERE r.sale_id = s.id) AS returns_count '
+      'FROM sales s LEFT JOIN customers c ON c.id = s.customer_id'
+      '${where.isEmpty ? '' : ' WHERE ${where.join(' AND ').replaceAll('created_at', 's.created_at').replaceAll('invoice_no', 's.invoice_no')}'} '
+      'ORDER BY s.created_at DESC LIMIT 200',
+      args.isEmpty ? null : args,
+    );
     return rows.map((r) => InvoiceRow(row: r)).toList();
   }
 

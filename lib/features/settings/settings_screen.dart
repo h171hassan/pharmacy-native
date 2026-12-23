@@ -354,7 +354,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         _branchAlertsCard(),
         _roleLimitsCard(),
         _warehousesCard(),
-        _resetLocalCard(),
+        _reconcileCard(),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -686,48 +686,133 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     );
   }
 
-  /// إعادة تهيئة البيانات المحلية — للمالك بس.
-  Widget _resetLocalCard() {
+  /// مصالحة مع السيرفر — بتضيف الناقص وتصحح الأرقام من غير ما تمسح شغل الجهاز.
+  Widget _reconcileCard() {
     if (!canManageSettings(widget.role)) return const SizedBox.shrink();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: const Icon(Icons.restart_alt_rounded, color: PharmColors.danger),
-        title: Text(tr('إعادة تهيئة البيانات المحلية'),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-        subtitle: Text(
-            tr('بتمسح الفواتير والمرتجعات والورديات وطابور المزامنة من الجهاز، وبعدها تسحب البيانات من السيرفر من جديد.'),
-            style: const TextStyle(fontSize: 11.5)),
-        trailing: _resetting
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.chevron_left_rounded),
-        onTap: _resetting ? null : _resetLocal,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PharmCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('مصالحة مع السيرفر'),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            const SizedBox(height: 4),
+            Text(
+                tr('بتقارن الأصناف والأسعار والرصيد والتشغيلات والعملاء مع السيرفر: بتضيف الناقص، بتصحح الأرقام، وبتشيل اللي اتشال من السيرفر — من غير ما تمسح العمليات اللي لسه ما اترفعتش.'),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+            if (_reconcileResult != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(_reconcileResult!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton.icon(
+                  onPressed: _resetting ? null : _reconcile,
+                  icon: _resetting
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.sync_rounded, size: 18),
+                  label: Text(tr('صالِح دلوقتي'), style: const TextStyle(fontSize: 12.5)),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _resetting ? null : () => setState(() => _showAdvanced = !_showAdvanced),
+                  child: Text(_showAdvanced ? tr('إخفاء المتقدم') : tr('متقدم'),
+                      style: const TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            if (_showAdvanced) ...[
+              const Divider(height: 18),
+              Text(tr('مسح كل البيانات المحلية'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: PharmColors.danger)),
+              const SizedBox(height: 3),
+              Text(
+                  tr('بتمسح الفواتير والمرتجعات والورديات والطابور من الجهاز. الأصناف والعملاء هيتسحبوا من السيرفر من جديد.'),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _resetting ? null : _resetLocal,
+                style: OutlinedButton.styleFrom(foregroundColor: PharmColors.danger),
+                icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                label: Text(tr('امسح كل البيانات'), style: const TextStyle(fontSize: 12)),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 
   bool _resetting = false;
+  bool _showAdvanced = false;
+  String? _reconcileResult;
 
+  Future<void> _reconcile() async {
+    setState(() {
+      _resetting = true;
+      _reconcileResult = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final api = await ApiClient.fromSettings();
+      final report = await CatalogSync(api: api).reconcile();
+      await SyncStatus.instance.refresh();
+      if (!mounted) return;
+      setState(() => _reconcileResult = report.summary);
+      messenger.showSnackBar(SnackBar(content: Text(report.summary)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(trf('تعذرت المصالحة: {error}', {'error': e}))));
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
+  }
+
+  /// مسح كل البيانات — تحت «متقدم» بتأكيد مزدوج وكتابة كلمة التأكيد.
   Future<void> _resetLocal() async {
-    final ok = await showDialog<bool>(
+    final first = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(tr('إعادة تهيئة البيانات المحلية')),
-        content: Text(tr(
-            'هيتم مسح الفواتير والمرتجعات والورديات والعمليات المستنية من الجهاز. الأصناف والعملاء هيتسحبوا من السيرفر من جديد. متأكد؟')),
+        title: Text(tr('مسح كل البيانات المحلية؟')),
+        content: Text(tr('ده مش مصالحة: الفواتير والمرتجعات والورديات والطابور هيتمسحوا من الجهاز.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('امسح وأعد التهيئة'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('متابعة'))),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+    if (first != true || !mounted) return;
+    final word = TextEditingController();
+    final second = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('اكتب «مسح» للتأكيد')),
+        content: TextField(
+          controller: word,
+          decoration: InputDecoration(hintText: tr('مسح'), isDense: true),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(
+            onPressed: () {
+              final typed = word.text.trim().toLowerCase();
+              Navigator.pop(ctx, typed == 'wipe' || typed == tr('مسح'));
+            },
+            child: Text(tr('امسح')),
+          ),
+        ],
+      ),
+    );
+    if (second != true || !mounted) return;
     setState(() => _resetting = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await LocalDb.resetLocalData();
       final api = await ApiClient.fromSettings();
-      final report = await CatalogSync(api: api).pullAll();
+      final report = await CatalogSync(api: api).reconcile();
       await SyncStatus.instance.refresh();
       messenger.showSnackBar(SnackBar(content: Text(report.summary)));
     } catch (e) {

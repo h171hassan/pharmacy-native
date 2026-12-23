@@ -10,6 +10,42 @@ import 'update_service.dart';
 import 'pricing_math.dart';
 import '../app/i18n.dart';
 
+/// نتيجة المصالحة مع السيرفر.
+class ReconcileReport {
+  const ReconcileReport({
+    this.added = 0,
+    this.updated = 0,
+    this.removed = 0,
+    this.products = 0,
+    this.batches = 0,
+    this.pending = 0,
+    this.pendingPreserved = true,
+    this.error = '',
+  });
+
+  final int added;
+  final int updated;
+  final int removed;
+  final int products;
+  final int batches;
+
+  /// عدد العمليات المستنية المزامنة اللي فضلت في الطابور.
+  final int pending;
+  final bool pendingPreserved;
+  final String error;
+
+  bool get ok => error.isEmpty;
+
+  String get summary => ok
+      ? trf('اتضاف {added} · اتصحح {updated} · اتشال {removed} · مستني مزامنة {pending}', {
+          'added': '$added',
+          'updated': '$updated',
+          'removed': '$removed',
+          'pending': '$pending',
+        })
+      : error;
+}
+
 /// نتيجة سحب البيانات من السيرفر للتطبيق.
 class PullReport {
   const PullReport({this.products = 0, this.batches = 0, this.error});
@@ -36,7 +72,40 @@ class CatalogSync {
 
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
-  Future<PullReport> pullAll() async {
+  /// مصالحة مع السيرفر: بيسحب الكتالوج والأرصدة والتشغيلات والعملاء والموردين،
+  /// بيضيف الناقص، بيصحح الأرقام والأسعار، وبيعلّم اللي اتشال من السيرفر —
+  /// **من غير** ما يمسح العمليات المحلية غير المرفوعة (الطابور بيفضل زي ما هو).
+  Future<ReconcileReport> reconcile() async {
+    final db = await _db;
+    if (db == null) return ReconcileReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
+    int count(List<Map<String, Object?>> rows) => rows.length;
+    final before = count(await db.query('products', columns: ['id']));
+    final pendingBefore = count(await db.query('outbox', where: "status = 'pending'", columns: ['id']));
+    final pulled = await pullAll(serverWinsNumbers: true);
+    if (pulled.error != null) {
+      return ReconcileReport(error: pulled.error ?? '', pending: pendingBefore);
+    }
+    final after = count(await db.query('products', columns: ['id']));
+    var removed = 0;
+    try {
+      final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM products WHERE on_server = 0');
+      removed = (rows.first['c'] as num?)?.toInt() ?? 0;
+    } catch (_) {}
+    final added = after > before ? after - before : 0;
+    final updated = pulled.products - added > 0 ? pulled.products - added : 0;
+    final pendingAfter = count(await db.query('outbox', where: "status = 'pending'", columns: ['id']));
+    return ReconcileReport(
+      added: added,
+      updated: updated,
+      removed: removed,
+      products: pulled.products,
+      batches: pulled.batches,
+      pending: pendingAfter,
+      pendingPreserved: pendingBefore == pendingAfter,
+    );
+  }
+
+  Future<PullReport> pullAll({bool serverWinsNumbers = false}) async {
     final db = await _db;
     if (db == null) return PullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
     try {
@@ -61,7 +130,8 @@ class CatalogSync {
       // هل الليستة دي كتالوج كامل من /api/products؟ ساعتها بس نعلّم
       // الأصناف اللي مش موجودة فيها إنها اتشالت من السيرفر.
       final fullCatalog = productsError == null && productRows.isNotEmpty;
-      final products = await _upsertProducts(db, productRows, pruneMissing: fullCatalog);
+      final products = await _upsertProducts(db, productRows,
+          pruneMissing: fullCatalog, serverWinsNumbers: serverWinsNumbers);
       if (products == 0) {
         return PullReport(
           products: 0,
@@ -129,7 +199,8 @@ class CatalogSync {
     return null;
   }
 
-  Future<int> _upsertProducts(Database db, List<dynamic> rows, {bool pruneMissing = false}) async {
+  Future<int> _upsertProducts(Database db, List<dynamic> rows,
+      {bool pruneMissing = false, bool serverWinsNumbers = false}) async {
     var count = 0;
     final seenServerIds = <int>{};
     for (final raw in rows) {
@@ -148,7 +219,30 @@ class CatalogSync {
       final localId = (existing.first['id'] as num).toInt();
       final pending = await db.query('outbox',
           where: "entity = 'product' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
-      if (pending.isNotEmpty) continue; // تعديل محلي مستني — منكتبش فوقه
+      if (pending.isNotEmpty) {
+        // تعديل محلي مستني — منكتبش فوقه، لكن في المصالحة السيرفر بيكسب
+        // في الأسعار والأرصدة (القرار: السيرفر مرجع للأرقام).
+        if (serverWinsNumbers) {
+          await db.update(
+            'products',
+            {
+              'price_box': product.priceBox,
+              'price_strip': product.priceStrip,
+              'price_unit': product.priceUnit,
+              'stock_strips': product.stockStrips,
+              'stock_boxes': product.stockBoxes,
+              'stock_all_strips': product.stockAllStrips,
+              'stock_all_boxes': product.stockAllBoxes,
+              'on_server': 1,
+              'updated_at': DateTime.now().toIso8601String(),
+            },
+            where: 'id = ?',
+            whereArgs: [localId],
+          );
+          count++;
+        }
+        continue;
+      }
 
       await db.update('products', {...product.toDb(), 'on_server': 1},
           where: 'id = ?', whereArgs: [localId]);

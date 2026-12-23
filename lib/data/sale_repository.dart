@@ -183,6 +183,8 @@ class SaleRepository {
         'paid_credit': parts['credit'],
         'user_name': userName,
         'branch_id': branchId,
+        // العميل لازم يتخزن على الفاتورة — عليه بيانات المرتجع والتقارير.
+        'customer_id': customerId,
         'created_at': when.toIso8601String(),
       });
 

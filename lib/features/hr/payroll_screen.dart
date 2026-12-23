@@ -191,7 +191,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
     if (ok != true) return;
     setState(() => _busy = true);
     try {
-      await _repo.pay(row.id);
+      await _repo.pay(row.id, method: method);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -480,6 +480,14 @@ class _PayrollScreenState extends State<PayrollScreen> {
                     onPressed: _busy ? null : () => _adjust(r),
                     icon: const Icon(Icons.edit_outlined, size: 15),
                     label: Text(tr('مكافأة/خصم'), style: const TextStyle(fontSize: 11.5)),
+                  ),
+                if (r.paid && r.paidAt.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      trf('اتصرف في {date}', {'date': r.paidAt.split('T').first}),
+                      style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
+                    ),
                   ),
                 if (!r.paid)
                   FilledButton.icon(

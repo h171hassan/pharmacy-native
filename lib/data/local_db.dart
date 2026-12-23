@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 23,
+        version: 24,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -101,6 +101,7 @@ class LocalDb {
           if (from < 21) await _addProductStockColumns(db);
           if (from < 22) await _addReturnRefundMethod(db);
           if (from < 23) await _addProductOnServerColumn(db);
+          if (from < 24) await _addPayrollPaidColumns(db);
         },
         ),
       );
@@ -300,6 +301,8 @@ class LocalDb {
         absence_days REAL DEFAULT 0,
         net REAL DEFAULT 0,
         paid INTEGER DEFAULT 0,
+        paid_at TEXT,
+        payment_method TEXT,
         status TEXT DEFAULT 'synced',
         updated_at TEXT
       )
@@ -331,6 +334,20 @@ class LocalDb {
         error TEXT
       )
     ''');
+  }
+
+  /// v24: تاريخ الصرف وطريقته على سطر المرتب (بتظهر في الكارت بعد الصرف).
+  static Future<void> _addPayrollPaidColumns(Database db) async {
+    for (final sql in const [
+      'ALTER TABLE payroll_rows ADD COLUMN paid_at TEXT',
+      'ALTER TABLE payroll_rows ADD COLUMN payment_method TEXT',
+    ]) {
+      try {
+        await db.execute(sql);
+      } catch (_) {
+        // العمود موجود بالفعل.
+      }
+    }
   }
 
   /// v23: الصنف موجود في آخر كتالوج سحب من السيرفر؟ (0 = اتشال من السيرفر)

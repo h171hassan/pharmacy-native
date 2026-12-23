@@ -53,6 +53,12 @@ class ReceiptData {
     this.paidParts = const {},
     this.returnPolicy = '',
     this.subtotal = 0,
+    this.isReturn = false,
+    this.returnNo = '',
+    this.originalInvoiceNo = '',
+    this.originalDate = '',
+    this.refundMethod = '',
+    this.customerPhone = '',
   });
 
   final String pharmacyName;
@@ -90,6 +96,20 @@ class ReceiptData {
 
   /// المجموع قبل الخصم — بيطبع لما يكون فيه خصم عشان الحساب يتراجع سطر بسطر.
   final double subtotal;
+
+  /// مستند مرتجع (له ترويسة ورقم خاص).
+  final bool isReturn;
+  final String returnNo;
+
+  /// الفاتورة الأصلية للمرتجع.
+  final String originalInvoiceNo;
+  final String originalDate;
+
+  /// طريقة استرداد المبلغ (cash/card/wallet/credit).
+  final String refundMethod;
+
+  /// تليفون العميل — بيتطبع في الترويسة مع الاسم.
+  final String customerPhone;
 }
 
 /// واجهة الطباعة — قابلة للتبديل بين حراري ESC/POS وطباعة النظام.
@@ -315,6 +335,9 @@ String formatText(ReceiptData data, {int width = 42}) => _formatReceiptText(data
 String _formatReceiptText(ReceiptData data, int width) {
   final b = StringBuffer();
   // ترويسة: اسم الصيدلية + الكود + الفرع + التليفون.
+  if (data.isReturn) {
+    b.writeln('*** ${tr('فاتورة مرتجع')} ***');
+  }
   b.writeln(data.pharmacyName);
   final headerBits = [
     if (data.pharmacyCode.isNotEmpty) '${tr('كود')}: ${data.pharmacyCode}',
@@ -324,10 +347,22 @@ String _formatReceiptText(ReceiptData data, int width) {
   if (data.phone.isNotEmpty) b.writeln(data.phone);
   b.writeln('-' * width);
   // لافتات الإيصال بتتبع لغة التطبيق، وأسماء الأصناف والعملاء تفضل زي ما هي.
-  b.writeln('${tr('فاتورة')}: ${data.invoiceNo}');
+  if (data.isReturn) {
+    b.writeln('${tr('رقم المرتجع')}: ${data.returnNo.isEmpty ? data.invoiceNo : data.returnNo}');
+    if (data.originalInvoiceNo.isNotEmpty) {
+      b.writeln('${tr('الفاتورة الأصلية')}: ${data.originalInvoiceNo}');
+    }
+    if (data.originalDate.isNotEmpty) {
+      b.writeln('${tr('تاريخ الفاتورة الأصلية')}: ${data.originalDate}');
+    }
+  } else {
+    b.writeln('${tr('فاتورة')}: ${data.invoiceNo}');
+  }
   b.writeln('${tr('التاريخ')}: ${_fmtDate(data.dateTime)}');
   if (data.cashierName.isNotEmpty) b.writeln('${tr('الكاشير')}: ${data.cashierName}');
-  if (data.customerName.isNotEmpty) b.writeln('${tr('العميل')}: ${data.customerName}');
+  // العميل دايمًا بيبان: اسمه وتليفونه، أو «عميل نقدي».
+  final customer = data.customerName.trim().isEmpty ? tr('عميل نقدي') : data.customerName.trim();
+  b.writeln('${tr('العميل')}: $customer${data.customerPhone.trim().isEmpty ? '' : ' · ${data.customerPhone.trim()}'}');
   b.writeln('-' * width);
   for (final line in data.lines) {
     final qty = line.qty == line.qty.roundToDouble()
@@ -369,7 +404,14 @@ String _formatReceiptText(ReceiptData data, int width) {
   if (data.rounding != 0) {
     b.writeln(_pair(tr('التقريب'), data.rounding.toStringAsFixed(2), width));
   }
-  b.writeln(_pair(tr('الإجمالي'), data.total.toStringAsFixed(2), width));
+  if (data.isReturn) {
+    b.writeln(_pair(tr('الإجمالي المسترد'), data.total.toStringAsFixed(2), width));
+    if (data.refundMethod.isNotEmpty) {
+      b.writeln(_pair(tr('طريقة الاسترداد'), _methodLabel(data.refundMethod), width));
+    }
+  } else {
+    b.writeln(_pair(tr('الإجمالي'), data.total.toStringAsFixed(2), width));
+  }
   if (data.paymentMethod.isNotEmpty) {
     b.writeln(_pair(tr('طريقة الدفع'), _methodLabel(data.paymentMethod), width));
   }

@@ -447,10 +447,12 @@ class SyncEngine {
             _numOrNull(response['refund']) ??
             _numOrNull(response['total']);
         final refundMethod = (response['refund_method'] ?? '').toString();
+        final returnNo = (response['return_no'] ?? response['code'] ?? '').toString();
         await db.update('returns', {
           'server_id': newServerId,
           if (amount != null) 'total': amount,
           if (refundMethod.isNotEmpty) 'refund_method': refundMethod,
+          if (returnNo.isNotEmpty) 'invoice_no': returnNo,
         }, where: 'id = ?', whereArgs: [localId]);
       case 'shift_open':
         await db.update('shifts', {'server_id': newServerId}, where: 'id = ?', whereArgs: [localId]);

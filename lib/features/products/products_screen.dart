@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app/i18n.dart';
+import 'dart:io';
+import 'package:path/path.dart' as p;
+import 'package:share_plus/share_plus.dart';
+import '../../data/import_service.dart';
 import 'import_products_screen.dart';
 
 import '../../app/qty_format.dart';
@@ -126,6 +130,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
     _load();
   }
 
+  /// الاستيراد من المالك/المدير بس.
+  bool get _canImport => const {'owner', 'manager'}.contains(widget.role);
+
+  Future<void> _openImport() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const ImportProductsScreen(autoPick: true),
+    ));
+    _load();
+  }
+
+  /// تنزيل قالب CSV ومشاركته (نفس اللي في شاشة الاستيراد).
+  Future<void> _downloadTemplate() async {
+    final text = ImportService.template();
+    final file = File(p.join(Directory.systemTemp.path, tr('قالب_استيراد_الأصناف.csv')));
+    await file.writeAsString(text);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr('قالب استيراد الأصناف')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -142,9 +164,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           IconButton(
             tooltip: tr('استيراد من إكسل'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const ImportProductsScreen(),
-            )),
+            onPressed: _canImport ? () => _openImport() : null,
             icon: const Icon(Icons.upload_file_rounded),
           ),
           IconButton(tooltip: tr('تحديث'), onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
@@ -160,7 +180,34 @@ class _ProductsScreenState extends State<ProductsScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            // زرار الاستيراد ظاهر دايمًا تحت البحث (مش مخفي في قائمة).
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _canImport ? () => _openImport() : null,
+                    icon: const Icon(Icons.upload_file_rounded, size: 18),
+                    label: Text(tr('استيراد من ملف'), style: const TextStyle(fontSize: 13)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _downloadTemplate,
+                  icon: const Icon(Icons.description_outlined, size: 18),
+                  label: Text(tr('تنزيل القالب'), style: const TextStyle(fontSize: 12.5)),
+                ),
+              ],
+            ),
+          ),
+          if (!_canImport)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Text(tr('الاستيراد للمالك والمدير فقط — اطلب من المدير يرفع الملف.'),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: TextField(
               controller: _search,
               onChanged: (_) => _load(),
