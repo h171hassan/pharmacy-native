@@ -3,6 +3,7 @@ import '../app/i18n.dart';
 
 import '../app/theme.dart';
 import '../data/api_client.dart';
+import '../data/local_db.dart';
 import '../data/license_key.dart';
 import '../data/models.dart';
 import '../data/pharmacy_directory.dart';
@@ -146,6 +147,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
       setState(() => _error = tr('اختار الصيدلية الأول'));
       return;
     }
+    // الصيدلية اللي كانت على الجهاز قبل التفعيل (لو فيه) — للمقارنة بعد النجاح.
+    final previousSlug = widget.settings.tenantSlug;
     setState(() {
       _busy = true;
       _error = null;
@@ -166,6 +169,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
           })),
         ),
       );
+      // الصيدلية اتغيرت والجهاز فيه بيانات صيدلية تانية: بنسأل قبل ما نكمل،
+      // عشان فواتير وعملاء صيدلية مايتلخبطوش بصيدلية تانية.
+      final newSlug = lic.slug.isNotEmpty ? lic.slug : slug;
+      if (previousSlug.isNotEmpty && newSlug.isNotEmpty && previousSlug != newSlug) {
+        await _offerLocalWipe(previousSlug, newSlug);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -183,6 +192,39 @@ class _ActivationScreenState extends State<ActivationScreen> {
       setState(() => _error = trf('حصل خطأ غير متوقع: {error}', {'error': e}));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// تحذير تغيير الصيدلية على جهاز فيه بيانات: مسح البيانات المحلية اختياري
+  /// وصريح (الافتراضي: يسيبها).
+  Future<void> _offerLocalWipe(String previousSlug, String newSlug) async {
+    final wipe = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('الصيدلية اتغيرت')),
+        content: Text(
+          '${trf('الجهاز كان مفعّل على صيدلية {old}، ودلوقتي على {new}.', {'old': previousSlug, 'new': newSlug})}\n'
+          '${tr('البيانات المحلية اللي على الجهاز (فواتير، عملاء، أصناف) لسه بتاعة الصيدلية القديمة. تحب تمسحها؟')}',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('سيبها'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('امسح البيانات المحلية')),
+          ),
+        ],
+      ),
+    );
+    if (wipe != true || !mounted) return;
+    try {
+      await LocalDb.resetLocalData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('اتمسحت البيانات المحلية — هتتسحب من السيرفر من جديد.'))));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(trf('تعذر مسح البيانات: {error}', {'error': '$e'}))));
     }
   }
 

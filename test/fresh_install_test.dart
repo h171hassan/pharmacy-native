@@ -115,9 +115,12 @@ void main() {
 
       final after = await AppSettings.load();
       expect(after.licenseJson, isNull, reason: 'الترخيص لازم يتمسح');
-      expect(after.tenantSlug, '', reason: 'اسم الصيدلية لازم يتمسح');
+      // الصيدلية بتفضل كقيمة مبدئية في شاشة التفعيل (المستخدم يقدر يغيّرها)،
+      // والمسار بيفضل تفعيل لأن الترخيص نفسه اتمسح.
+      expect(after.tenantSlug, 'test-pharmacy');
       expect(after.sessionCookie, isNull, reason: 'الجلسة لازم تتمسح');
       expect(after.lastEmail, '', reason: 'البريد القديم مايظهرش تاني');
+      expect(after.deviceName, 'test-desk-1', reason: 'اسم الجهاز يفضل عشان ماياخدش مكان جديد');
       expect(after.installId, installId, reason: 'معرّف الجهاز بيفضل — السيرفر يعرف إنه نفس الجهاز');
 
       // وبعد المسح القرار بيرجع لشاشة التفعيل.

@@ -286,11 +286,12 @@ class AppSettings {
     licenseJson = null;
     userJson = null;
     sessionCookie = null;
-    tenantSlug = '';
-    deviceName = '';
     lastEmail = '';
+    // اسم الجهاز والصيدلية بيفضلوا كقيمة مبدئية في شاشة التفعيل: نفس اسم الجهاز
+    // معناه إن السيرفر يشوفه نفس الجهاز المسجل (ماياخدش مكان جديد من حد الأجهزة)،
+    // والصيدلية تظهر مختارة والمستخدم يقدر يغيّرها.
     final p = await SharedPreferences.getInstance();
-    for (final key in const [_kLicense, _kUser, _kSession, _kTenant, _kDeviceName, _kLastEmail]) {
+    for (final key in const [_kLicense, _kUser, _kSession, _kLastEmail]) {
       await p.remove(key);
     }
     await LocalDb.clearLicenseState();

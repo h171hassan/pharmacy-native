@@ -203,17 +203,46 @@ class ApiClient {
 
   /// POST /api/license/activate — المفتاح الكامل (PHARM2...) + معرّف التثبيت.
   Future<LicenseStatus> activate({required String licenseKey, required String deviceName}) async {
-    final data = await _send('POST', '/api/license/activate', body: {
-      'license_key': licenseKey,
-      'install_id': deviceId,
-      'device_name': deviceName,
-      if (tenantSlug.isNotEmpty) 'tenant_slug': tenantSlug,
-    });
-    final lic = data['license'];
-    final status = LicenseStatus.fromJson(lic is Map ? lic.cast<String, dynamic>() : data);
-    if (status.valid && status.deviceActivated) return status;
-    throw ApiException(tr('الترخيص اتقبل بس تأكيد الجهاز لسه مش مكتمل. حاول تاني.'),
-        code: 'activation_incomplete', data: data);
+    Map<String, dynamic>? data;
+    ApiException? failure;
+    try {
+      data = await _send('POST', '/api/license/activate', body: {
+        'license_key': licenseKey,
+        'install_id': deviceId,
+        'device_name': deviceName,
+        if (tenantSlug.isNotEmpty) 'tenant_slug': tenantSlug,
+      });
+    } on ApiException catch (e) {
+      // رفض من السيرفر (حد الأجهزة/جهاز مسجل...) — بنقرا حالته بعد كده
+      // عشان نعرض السبب الحقيقي بدل رسالة عامة.
+      failure = e;
+    }
+
+    LicenseStatus? parsed;
+    if (data != null) {
+      final lic = data['license'];
+      parsed = LicenseStatus.fromJson(lic is Map ? lic.cast<String, dynamic>() : data);
+      if (parsed.deviceReady) return parsed;
+    }
+
+    // إعادة تفعيل جهاز مسجل بالفعل: السيرفر بيرد أحيانًا بجسم مختصر، أو بيرفض
+    // بـ200 مع سبب في جسم الرد. حالة الترخيص الرسمية هي الفيصل — نفس المصدر
+    // اللي بيستخدمه التشغيل، فمفيش تخمين.
+    LicenseStatus? fresh;
+    try {
+      fresh = await licenseStatus();
+    } catch (_) {
+      // السؤال نفسه فشل (شبكة) — بنكمل بالرد الأول.
+    }
+    if (fresh != null && fresh.deviceReady) return fresh;
+
+    final reason = (fresh?.gateReason ?? parsed?.gateReason ?? '').trim();
+    throw ApiException(
+      reason.isNotEmpty ? reason : (failure?.message ?? tr('الترخيص اتقبل بس تأكيد الجهاز لسه مش مكتمل. حاول تاني.')),
+      code: 'activation_incomplete',
+      status: failure?.status ?? 0,
+      data: data ?? failure?.data ?? const {},
+    );
   }
 
   /// POST /api/login — بريد وكلمة مرور.

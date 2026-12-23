@@ -316,6 +316,16 @@ const Map<String, String> kEnglishStrings = {
       'Collection recorded ({amount} EGP) and waiting to sync',
   'صافي الربح (من الأستاذ)': 'Net profit (from the ledger)',
   'الأرصدة الافتتاحية': 'Opening balances',
+  'الصيدلية اتغيرت': 'The pharmacy changed',
+  'الجهاز كان مفعّل على صيدلية {old}، ودلوقتي على {new}.':
+      'This device was activated on pharmacy {old}, and is now on {new}.',
+  'البيانات المحلية اللي على الجهاز (فواتير، عملاء، أصناف) لسه بتاعة الصيدلية القديمة. تحب تمسحها؟':
+      'The local data on this device (invoices, customers, products) still belongs to the old pharmacy. Clear it?',
+  'سيبها': 'Keep it',
+  'امسح البيانات المحلية': 'Clear local data',
+  'اتمسحت البيانات المحلية — هتتسحب من السيرفر من جديد.':
+      'Local data cleared — it will be pulled from the server again.',
+  'تعذر مسح البيانات: {error}': 'Could not clear the data: {error}',
   'اترحّل قيد الافتتاح {code}': 'Opening entry posted {code}',
   'فيه قيد افتتاحي بالفعل': 'An opening entry already exists',
   'قيد الافتتاح الموجود: {code}': 'Existing opening entry: {code}',
