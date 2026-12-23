@@ -8,6 +8,8 @@ import '../../data/backup_service.dart';
 import '../../data/local_db.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
+import 'package:file_picker/file_picker.dart';
+import '../../app/root_gate.dart';
 import '../../widgets/common.dart';
 import '../../app/i18n.dart';
 
@@ -84,7 +86,113 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     }
   }
 
-  Future<void> _restore(BackupInfo info) async {
+  /// بحث عن نسخ محفوظة في الأماكن المشتركة (Download/Documents ومجلدات
+  /// المستخدم) + مجلد النسخ الداخلي، وكل صف بياخد اسم الصيدلية من جوه الملف
+  /// نفسه مع وقت النسخة وحجمها. لو مفيش حاجة، المستخدم يقدر يختار ملف بنفسه.
+  Future<void> _searchBackups() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    List<FoundBackup> found = const [];
+    try {
+      final service = await _service();
+      found = await service.search();
+    } catch (e) {
+      if (mounted) setState(() => _error = '${t('تعذر البحث', 'Search failed')}: $e');
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _showFoundBackups(found);
+  }
+
+  Future<void> _showFoundBackups(List<FoundBackup> found) async {
+    final picked = await showDialog<FoundBackup>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: prefs.direction,
+        child: AlertDialog(
+          title: Text(t('نسخ محفوظة على الجهاز', 'Saved backups on this device')),
+          content: SizedBox(
+            width: 420,
+            child: found.isEmpty
+                ? Text(
+                    t(
+                      'مفيش نسخة نسخة احتياطية اتلاقت في Download أو Documents أو مجلد نسخ التطبيق. لو عندك ملف نسخة في مكان تاني (واتساب/درايف/فلاشة) اختاره بنفسك.',
+                      'No backup was found in Download, Documents or the app backup folder. If your backup file is somewhere else (WhatsApp, Drive, a USB stick), pick it yourself.',
+                    ),
+                    style: const TextStyle(fontSize: 12.5),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: found.length,
+                    separatorBuilder: (_, __) => const Divider(height: 10),
+                    itemBuilder: (_, i) {
+                      final item = found[i];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.inventory_2_outlined, size: 20),
+                        title: Text(item.pharmacyLabel,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                          '${_dateLabel(item.createdAt)} · ${item.sizeLabel}\n${item.location}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        isThreeLine: true,
+                        onTap: () => Navigator.pop(ctx, item),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _pickBackupFile();
+              },
+              child: Text(t('اختار ملف نسخة', 'Pick a backup file')),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إغلاق', 'Close'))),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await _restore(picked.info, pharmacy: picked.pharmacyLabel, takenAt: picked.createdAt);
+  }
+
+  /// اختيار ملف نسخة من أي مكان (Google Drive / واتساب / فلاشة) لما البحث
+  /// مايلاقيش حاجة — الملف بيتقرا ويتأكد إنه نسخة نظام صيدلية قبل أي استعادة.
+  Future<void> _pickBackupFile() async {
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.pickFiles(type: FileType.any);
+      if (picked.isEmpty) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      final path = picked.first.xFile.path;
+      final described = await BackupService.describe(path, location: t('ملف مختار', 'Picked file'));
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (described == null) {
+        setState(() => _error = t('الملف ده مش نسخة احتياطية لنظام الصيدلية.',
+            'This file is not a pharmacy system backup.'));
+        return;
+      }
+      await _restore(described.info, pharmacy: described.pharmacyLabel, takenAt: described.createdAt);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '${t('تعذر فتح الملف', 'Could not open the file')}: $e';
+      });
+    }
+  }
+
+  Future<void> _restore(BackupInfo info, {String pharmacy = '', DateTime? takenAt}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
@@ -92,10 +200,15 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         child: AlertDialog(
           title: Text(t('استعادة نسخة', 'Restore backup')),
           content: Text(
-            t(
-              'هتستبدل كل البيانات الحالية (أصناف، فواتير، عملاء، طابور المزامنة) بالنسخة ${info.fileName}.\nهيتعمل نسخة أمان من الوضع الحالي الأول.',
-              'This replaces all current data with ${info.fileName}. A safety backup of the current state is taken first.',
-            ),
+            [
+              t('هتستبدل كل البيانات الحالية (أصناف، فواتير، عملاء، طابور المزامنة) بالنسخة دي:',
+                  'This replaces all current data with this backup:'),
+              t('الصيدلية: $pharmacy', 'Pharmacy: $pharmacy'),
+              t('وقت النسخة: ${_dateLabel(takenAt ?? info.createdAt)} · الحجم: ${info.sizeLabel}',
+                  'Taken: ${_dateLabel(takenAt ?? info.createdAt)} · Size: ${info.sizeLabel}'),
+              t('هيتعمل نسخة أمان من الوضع الحالي الأول.',
+                  'A safety backup of the current state is taken first.'),
+            ].join('\n'),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
@@ -120,6 +233,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         _busy = false;
         _notice = t('تمت الاستعادة — البيانات رجعت زي وقت النسخة.', 'Restored successfully.');
       });
+      // البيانات رجعت لصيدلية ممكن تكون غير الحالية — المسار يعيد القراءة
+      // من الترخيص والجلسة اللي في النسخة المستعادة.
+      RootGate.restartSignal.value++;
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -299,6 +415,12 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               ),
             ],
           ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _searchBackups,
+          icon: const Icon(Icons.travel_explore_rounded, size: 18),
+          label: Text(t('ابحث عن نسخ محفوظة', 'Search for saved backups')),
         ),
         if (_busy) const Padding(
           padding: EdgeInsets.only(top: 8),

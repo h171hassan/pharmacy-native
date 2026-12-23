@@ -294,6 +294,7 @@ const Map<String, String> kEnglishStrings = {
   'إعادة تهيئة البيانات المحلية': 'Reset local data',
   'إعادة التفعيل (تغيير الصيدلية)': 'Re-activate (change pharmacy)',
   'إعادة التفعيل': 'Re-activate',
+  'صيدلية بدون اسم': 'Unnamed pharmacy',
   'إعادة التفعيل؟': 'Re-activate?',
   'تفعيل': 'activate',
   'اكتب «تفعيل» للتأكيد': 'Type "activate" to confirm',
