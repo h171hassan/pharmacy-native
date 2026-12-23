@@ -2,7 +2,7 @@ name: Build Android (APK + AAB)
 
 env:
   # Managed by the build agent per delivery. Empty = use pubspec version.
-  VERSION_NAME_OVERRIDE: '1.21.2'
+  VERSION_NAME_OVERRIDE: '1.21.3'
 
 on:
   workflow_dispatch:
