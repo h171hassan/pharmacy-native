@@ -64,6 +64,7 @@ class WindowsPrinter {
     if (!Platform.isWindows) {
       throw UnsupportedError(tr('الطباعة على ويندوز بس'));
     }
+    // من غير اسم طابعة → الطابعة الافتراضية على الجهاز.
     final file = await _writeTemp(utf8.encode(text), suffix: '.txt');
     try {
       final script = buildTextScript(printerName: printerName, filePath: file.path);
@@ -158,11 +159,13 @@ Write-Output ([PharmRawPrinter]::Send($printer, $path, $doc))
 
   /// سكربت PowerShell لطباعة نص عبر درايفر الطابعة (دالة خالصة للاختبار).
   static String buildTextScript({required String printerName, required String filePath}) {
-    final printer = _psQuote(printerName);
+    final printer = printerName.trim();
     final path = _psQuote(filePath);
+    // اسم فاضي = الطابعة الافتراضية (من غير -Name).
+    final target = printer.isEmpty ? '' : ' -Name ${_psQuote(printer)}';
     return '''
 \$ErrorActionPreference = 'Stop'
-Get-Content -LiteralPath $path -Encoding UTF8 | Out-Printer -Name $printer
+Get-Content -LiteralPath $path -Encoding UTF8 | Out-Printer$target
 ''';
   }
 

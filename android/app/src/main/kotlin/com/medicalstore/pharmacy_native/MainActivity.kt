@@ -71,6 +71,14 @@ class MainActivity : FlutterActivity() {
                             writeBluetooth(address, bytes, result)
                         }
                     }
+                    "system.print" -> {
+                        val text = call.argument<String>("text")
+                        if (text.isNullOrEmpty()) {
+                            result.error("bad_args", "مفيش نص للطباعة", null)
+                        } else {
+                            printViaSystem(text, result)
+                        }
+                    }
                     "usb.list" -> listUsb(result)
                     "usb.write" -> {
                         val deviceId = call.argument<Int>("deviceId")
@@ -192,6 +200,37 @@ class MainActivity : FlutterActivity() {
                 arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
                 REQ_BLUETOOTH
             )
+        }
+    }
+
+    /**
+     * طباعة من نظام أندرويد نفسه: بنحمّل نص الإيصال في WebView مخفي وبناخد
+     * PrintDocumentAdapter بتاعه، فبتفتح نافذة الطباعة (أو الطابعة الافتراضية).
+     */
+    private fun printViaSystem(text: String, result: MethodChannel.Result) {
+        runOnUiThread {
+            try {
+                val printManager = getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+                val webView = android.webkit.WebView(this)
+                val html = "<html><head><meta charset=\"utf-8\">" +
+                    "<style>body{font-family:monospace;font-size:12px;white-space:pre-wrap;direction:rtl;padding:8px}</style>" +
+                    "</head><body>" + android.text.TextUtils.htmlEncode(text) + "</body></html>"
+                webView.webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                        try {
+                            val adapter = view.createPrintDocumentAdapter("PharmacyReceipt")
+                            val attrs = android.print.PrintAttributes.Builder().build()
+                            printManager.print("PharmacyReceipt", adapter, attrs)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("system_print", e.message ?: "فشلت الطباعة", null)
+                        }
+                    }
+                }
+                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            } catch (e: Exception) {
+                result.error("system_print", e.message ?: "فشلت الطباعة", null)
+            }
         }
     }
 

@@ -280,6 +280,10 @@ class PrinterPlatformBridge {
     return result.whereType<Map>().map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString()))).toList();
   }
 
+  /// طباعة من نظام التشغيل (نافذة الطباعة/الطابعة الافتراضية) — أندرويد.
+  Future<void> systemPrint(String text) =>
+      channel.invokeMethod<void>('system.print', {'text': text});
+
   /// أجهزة USB المتصلة (اسم + رقم الجهاز).
   Future<List<Map<String, String>>> usbDevices() async {
     final result = await channel.invokeMethod<List<dynamic>>('usb.list') ?? const [];

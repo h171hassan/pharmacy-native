@@ -26,9 +26,14 @@ class PrintService {
           return _escpos(WindowsEscPosTransport(printerName: settings.printerName));
         }
       case 'system':
-        if (onWindows && settings.printerName.isNotEmpty) {
-          return SystemPrintReceiptPrinter(handler: (text) => WindowsPrinter.printText(settings.printerName, text));
+        // «طباعة من النظام»: على ويندوز بنبعت للطابعة المثبتة (أو الافتراضية)،
+        // وعلى أندرويد بنفتح نافذة الطباعة الحقيقية بتاعة النظام.
+        if (onWindows) {
+          return SystemPrintReceiptPrinter(
+              handler: (text) => WindowsPrinter.printText(settings.printerName, text));
         }
+        return SystemPrintReceiptPrinter(
+            handler: (text) => const PrinterPlatformBridge().systemPrint(text));
 
       case 'network':
         if (settings.printerHost.isNotEmpty) {
@@ -43,7 +48,14 @@ class PrintService {
           return _escpos(UsbEscPosTransport(deviceId: settings.printerUsbId));
         }
     }
+    // مفيش طابعة متظبطة: بنفتح طباعة النظام على الإيصال نفسه — مفيش سكوت.
+    // (كان بيحصل نسخ للنص للحافظة بس، فمكانش بيوصل أي أمر للطابعة.)
     return SystemPrintReceiptPrinter(handler: (text) async {
+      if (onWindows) {
+        await WindowsPrinter.printText(settings.printerName, text);
+      } else {
+        await const PrinterPlatformBridge().systemPrint(text);
+      }
       if (onSystemText != null) await onSystemText!(text);
     });
   }
