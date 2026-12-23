@@ -131,26 +131,18 @@ class _SyncBarState extends State<SyncBar> {
   @override
   Widget build(BuildContext context) {
     final s = _status;
-    // مفيش مستني ومفيش فشل → الشريط يختفي تمامًا بدل ما يفضل معلّق على الشاشة.
-    if (s.online && s.pending == 0 && s.failed == 0) return const SizedBox.shrink();
+    // المزامنة بقت تلقائية وإجبارية أول ما النت يرجع، فمفيش رسالة للعمليات
+    // المستنية. الشريط بيظهر بس لو فيه مشكلة حقيقية: مفيش نت، أو عمليات فشلت.
+    if (s.online && s.failed == 0) return const SizedBox.shrink();
 
     final offline = !s.online;
-    final color = offline ? PharmColors.danger : (s.pending > 0 ? PharmColors.warn : PharmColors.mutedOf(context));
-    final icon = offline
-        ? Icons.cloud_off_rounded
-        : s.pending > 0
-            ? Icons.cloud_upload_outlined
-            : Icons.sync_problem_rounded;
+    final color = offline ? PharmColors.danger : PharmColors.warn;
+    final icon = offline ? Icons.cloud_off_rounded : Icons.sync_problem_rounded;
 
     final lines = <String>[
-      if (offline)
-        tr('مفيش اتصال — الشغل شغال محلي وهيتزامن أول ما النت يرجع')
-      else if (s.pending > 0)
-        '${s.pending} ${tr('عملية مستنية المزامنة')}',
+      if (offline) tr('مفيش اتصال — الشغل شغال محلي وهيتزامن أول ما النت يرجع'),
       if (s.failed > 0 && !offline)
         trf('{count} عملية فشلت — محتاجة مراجعة', {'count': '${s.failed}'}),
-      if ((s.pending > 0 || s.failed > 0) && s.lastSuccessAt != null)
-        '${tr('آخر مزامنة')} ${s.lastSuccessLabel}',
       if (s.lastError != null && s.lastError!.isNotEmpty && !offline)
         trf('فشلت: {error}', {'error': s.lastError!}),
     ];
@@ -186,18 +178,16 @@ class _SyncBarState extends State<SyncBar> {
               padding: EdgeInsets.symmetric(horizontal: 10),
               child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
             )
-          else ...[
-            if (s.failed > 0)
-              TextButton(
-                onPressed: _showFailures,
-                style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                child: Text(tr('شوف التفاصيل'), style: const TextStyle(fontSize: 12)),
-              ),
+          else if (s.failed > 0) ...[
+            TextButton(
+              onPressed: _showFailures,
+              style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 6)),
+              child: Text(tr('شوف التفاصيل'), style: const TextStyle(fontSize: 12)),
+            ),
             TextButton(
               onPressed: _syncNow,
               style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 6)),
-              child: Text(s.failed > 0 ? tr('حاول تاني') : tr('زامن دلوقتي'),
-                  style: const TextStyle(fontSize: 12)),
+              child: Text(tr('حاول تاني'), style: const TextStyle(fontSize: 12)),
             ),
           ],
         ],

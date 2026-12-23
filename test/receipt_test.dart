@@ -69,6 +69,72 @@ void main() {
       expect(captured, contains('INV-20261222-101500'));
     });
   });
+
+  customerTests();
+}
+
+/// بيانات العميل وتذييل الفاتورة وإظهار الضريبة — من إعدادات التطبيق.
+void customerTests() {
+  test('اسم العميل وتليفونه وعنوانه بيطبعوا في الفاتورة', () {
+    final data = ReceiptData(
+      pharmacyName: 'صيدلية تجريبية',
+      invoiceNo: 'TT03-000099',
+      dateTime: DateTime(2026, 12, 23, 7, 30),
+      lines: const [ReceiptLine(name: 'بنادول', qty: 1, unitPrice: 12, total: 12)],
+      total: 12,
+      customerName: 'حسن السيد',
+      customerPhone: '01000000000',
+      customerAddress: 'شارع التحرير ٥ — القاهرة',
+      footer: 'شكرًا لزيارتكم — الترجيع خلال ٧ أيام',
+    );
+    final text = formatText(data);
+    expect(text, contains('حسن السيد'));
+    expect(text, contains('01000000000'));
+    expect(text, contains('العنوان'));
+    expect(text, contains('شارع التحرير ٥ — القاهرة'));
+    expect(text, contains('الترجيع خلال ٧ أيام'));
+    final esc = decodeCp1256(EscPosReceiptPrinter.buildEscPos(data));
+    expect(esc, contains('حسن السيد'));
+    // الطابعة الحرارية بتطبع الأرقام العربية-الهندية أرقام عادية.
+    expect(esc, contains('الترجيع خلال 7 أيام'));
+  });
+
+  test('تذييل الفاتورة من الإعدادات بيطبع زي ما هو', () {
+    final data = ReceiptData(
+      pharmacyName: 'صيدلية',
+      invoiceNo: 'TT03-1',
+      dateTime: DateTime(2026, 12, 23),
+      lines: const [],
+      total: 0,
+      footer: 'تذييل مخصص من الإعدادات',
+    );
+    expect(formatText(data), contains('تذييل مخصص من الإعدادات'));
+    expect(decodeCp1256(EscPosReceiptPrinter.buildEscPos(data)), contains('تذييل مخصص من الإعدادات'));
+  });
+
+  test('إظهار/إخفاء سطر الضريبة حسب الإعداد', () {
+    final shown = ReceiptData(
+      pharmacyName: 'صيدلية',
+      invoiceNo: 'TT03-2',
+      dateTime: DateTime(2026, 12, 23),
+      lines: const [],
+      total: 115,
+      taxAmount: 15,
+    );
+    expect(formatText(shown), contains('الضريبة'));
+    final hidden = ReceiptData(
+      pharmacyName: 'صيدلية',
+      invoiceNo: 'TT03-2',
+      dateTime: DateTime(2026, 12, 23),
+      lines: const [],
+      total: 115,
+      taxAmount: 15,
+      showTax: false,
+    );
+    expect(formatText(hidden).contains('الضريبة'), isFalse);
+    // الإجمالي نفسه مايتغيرش — الإعداد بيخفي السطر بس.
+    expect(formatText(hidden), contains('115.00'));
+  });
 }
 
 class _NullTransport implements EscPosTransport {

@@ -20,6 +20,7 @@ import '../../data/party_repository.dart';
 import '../../data/pharmacy_code.dart';
 import '../../data/pricing_math.dart';
 import '../../data/pricing_repository.dart';
+import '../../data/settings_repository.dart';
 import '../../data/sale_repository.dart';
 import '../../data/sync_engine.dart';
 import '../../widgets/common.dart';
@@ -68,8 +69,45 @@ class _PosScreenState extends State<PosScreen> {
   String _pharmacyCode = '';
   String _branchName = '';
 
+  /// إعدادات الإيصال من السيرفر: التذييل وإظهار الضريبة وبيانات الصيدلية.
+  String _receiptFooter = '';
+  bool _receiptShowTax = true;
+  String _settingsPharmacyName = '';
+  String _settingsPhone = '';
+
   Future<void> _loadReceiptMeta() async {
     try {
+      // تذييل الفاتورة وإظهار الضريبة وبيانات الصيدلية من إعدادات التطبيق.
+      // الكاشير بيقراها من كاش الإعدادات (بيتحدث مع كل سحب أصناف).
+      Map<String, dynamic> invoiceSettings = const {};
+      try {
+        final raw = await LocalDb.get('invoice_settings');
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) invoiceSettings = decoded.cast<String, dynamic>();
+        }
+      } catch (_) {
+        // مفيش كاش للإعدادات.
+      }
+      if (invoiceSettings.isEmpty) {
+        try {
+          final bundle = await SettingsRepository().cached();
+          if (bundle != null) invoiceSettings = bundle.settings;
+        } catch (_) {
+          // مفيش إعدادات مخزنة — الافتراضي.
+        }
+      }
+      final footer = (invoiceSettings['receipt_footer'] ?? '').toString().trim();
+      if (footer.isNotEmpty) _receiptFooter = footer;
+      final taxRaw = invoiceSettings['receipt_show_tax'];
+      if (taxRaw != null && taxRaw.toString().trim().isNotEmpty) {
+        final v = taxRaw.toString().trim().toLowerCase();
+        _receiptShowTax = v == '1' || v == 'true' || v == 'yes';
+      }
+      final settingsName = (invoiceSettings['pharmacy_name'] ?? '').toString().trim();
+      if (settingsName.isNotEmpty) _settingsPharmacyName = settingsName;
+      final settingsPhone = (invoiceSettings['phone'] ?? '').toString().trim();
+      if (settingsPhone.isNotEmpty) _settingsPhone = settingsPhone;
       final code = await PharmacyCode.current();
       String branch = '';
       final cache = await LocalDb.get('branch_names_cache');
@@ -203,12 +241,13 @@ class _PosScreenState extends State<PosScreen> {
     ];
     if (outIds.isEmpty) return;
     final stock = await widget.products.stockByBranch(outIds);
-    final names = _branchNames.isEmpty ? await widget.products.branchNames() : _branchNames;
+    final names =
+        _branchNames.isEmpty ? await widget.products.branchNames(api: widget.api) : _branchNames;
     // لو مفيش رصيد في الفروع التانية محليًا، بنسأل السيرفر (بيانات الفروع كلها).
     var serverStock = _serverBranchStock;
     final anyLocal = stock.values.any((m) => m.entries.any((e) => e.key != widget.branchId));
     if (!anyLocal || serverStock.isEmpty) {
-      serverStock = await widget.products.stockByBranchFromServer();
+      serverStock = await widget.products.stockByBranchFromServer(api: widget.api);
     }
     if (!mounted) return;
     setState(() {
@@ -218,26 +257,30 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
-  /// أقرب فرع فيه رصيد للصنف + الكمية.
-  /// أقرب فرع فيه رصيد من بيانات السيرفر (بالاسم) — لو المحلي مفيهوش.
-  ({String branch, double qty})? _serverElsewhere(ProductRow row) {
+  /// الفروع اللي فيها رصيد للصنف (غير فرعي) من رد السيرفر + كاش
+  /// `/api/branches-stock` — كلها وبالكمية، مش أول فرع بس.
+  List<({int branchId, String name, double qtyStrips})> _elsewhereBranches(ProductRow row) {
     final p = row.product;
-    // السيرفر بيرجّع فروع الرصيد مع كل صنف — هي المرجع الأول.
-    final others = p.otherBranches
-        .where((b) => b.qtyStrips > 0 && b.branchId != widget.branchId)
-        .toList();
-    if (others.isNotEmpty) {
-      final best = [...others]..sort((a, b) => b.qtyStrips.compareTo(a.qtyStrips));
-      final first = best.first;
-      if (first.qtyStrips > 0) return (branch: first.name, qty: first.qtyStrips);
+    final byBranch = <int, ({int branchId, String name, double qtyStrips})>{};
+    for (final b in p.otherBranches) {
+      if (b.branchId == widget.branchId || b.qtyStrips <= 0) continue;
+      final name = b.name.trim();
+      byBranch[b.branchId] = (
+        branchId: b.branchId,
+        name: name.isEmpty ? _branchLabel(b.branchId) : name,
+        qtyStrips: b.qtyStrips,
+      );
     }
-    final rows = _serverBranchStock[p.serverId ?? 0];
-    if (rows == null || rows.isEmpty) return null;
-    final local = rows
-        .where((r) => r.qty > 0 && r.branchId != widget.branchId && r.branch != _branchLabel(widget.branchId ?? 0))
-        .toList()
-      ..sort((a, b) => b.qty.compareTo(a.qty));
-    return local.isEmpty ? null : (branch: local.first.branch, qty: local.first.qty);
+    final cached = _serverBranchStock[p.serverId ?? 0] ?? const [];
+    for (final b in cached) {
+      if (b.branchId == widget.branchId || b.qty <= 0) continue;
+      if (b.branch == _branchLabel(widget.branchId ?? 0)) continue;
+      final prev = byBranch[b.branchId];
+      if (prev != null && prev.qtyStrips >= b.qty) continue;
+      byBranch[b.branchId] = (branchId: b.branchId, name: b.branch, qtyStrips: b.qty);
+    }
+    final list = byBranch.values.toList()..sort((a, b) => b.qtyStrips.compareTo(a.qtyStrips));
+    return list;
   }
 
   /// كل الفروع اللي فيها رصيد للصنف (غير فرع الكاشير) — اسم الفرع كامل.
@@ -299,9 +342,10 @@ class _PosScreenState extends State<PosScreen> {
                 final single = p.singleUnitPrice;
                 final out = row.sellable <= 0;
                 final otherList = out && p.id != null ? _otherBranches(p.id!) : const <({int branchId, double qty})>[];
+                // الفروع التانية من رد السيرفر نفسه — بتتعرض كلها، مش أول فرع بس.
+                final serverList = (out && otherList.isEmpty) ? _elsewhereBranches(row) : const [];
                 final localElsewhere = otherList.isEmpty ? null : otherList.first;
-                final serverElsewhere = (out && localElsewhere == null) ? _serverElsewhere(row) : null;
-                final elsewhere = localElsewhere != null || serverElsewhere != null;
+                final elsewhere = localElsewhere != null || serverList.isNotEmpty;
                 return InkWell(
                   onTap: out ? null : () => _add(row, unit: SellUnit.box),
                   child: Opacity(
@@ -329,7 +373,7 @@ class _PosScreenState extends State<PosScreen> {
                                 }),
                               out
                                   ? tr('مخزون صفر')
-                                  : trf('متاح {qty}', {
+                                  : trf('متاح في فرعك {qty}', {
                                       'qty': formatPacks(row.sellable,
                                           stripsPerBox: p.unitsPerBox.toDouble(),
                                           unitsPerStrip: p.unitsPerStrip.toDouble(),
@@ -422,13 +466,14 @@ class _PosScreenState extends State<PosScreen> {
                                   onTransfer:
                                       localElsewhere != null ? () => _requestTransfer(row, branch) : null,
                                 )
-                            else if (serverElsewhere != null)
-                              _branchAvailabilityBox(
-                                branchName: serverElsewhere.branch,
-                                qtyStrips: serverElsewhere.qty,
-                                product: p,
-                                onTransfer: null,
-                              ),
+                            else if (serverList.isNotEmpty)
+                              for (final branch in serverList.take(4))
+                                _branchAvailabilityBox(
+                                  branchName: branch.name,
+                                  qtyStrips: branch.qtyStrips,
+                                  product: p,
+                                  onTransfer: null,
+                                ),
                           ]
                           else if (out)
                             Container(
@@ -462,6 +507,15 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
+  /// اسم الفرع زي ما هو لو بيبدأ بـ«فرع»، وإلا بنضيف الكلمة قبله.
+  String _branchWithPrefix(String name) {
+    final trimmed = name.trim();
+    final word = tr('فرع');
+    if (trimmed.isEmpty) return word;
+    if (trimmed.startsWith(word) || trimmed.toLowerCase().startsWith('branch')) return trimmed;
+    return '$word $trimmed';
+  }
+
   /// صندوق «متوفر في فرع …» — اسم الفرع كامل بدون قطع، والكمية بالعلبة والشريط.
   Widget _branchAvailabilityBox({
     required String branchName,
@@ -488,8 +542,8 @@ class _PosScreenState extends State<PosScreen> {
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  trf('متوفر في فرع {branch} — {qty}', {
-                    'branch': branchName,
+                  trf('متوفر في {branch} — {qty}', {
+                    'branch': _branchWithPrefix(branchName),
                     'qty': formatPacks(qtyStrips,
                         stripsPerBox: product.unitsPerBox.toDouble(),
                         unitsPerStrip: product.unitsPerStrip.toDouble(),
@@ -1043,12 +1097,18 @@ class _PosScreenState extends State<PosScreen> {
         : _customers.where((c) => c.id == payment.customerId).firstOrNull;
     final totals = payment.totals;
     return ReceiptData(
-      pharmacyName: widget.pharmacyName.isEmpty ? tr('نظام الصيدلية') : widget.pharmacyName,
+      pharmacyName: widget.pharmacyName.isNotEmpty
+          ? widget.pharmacyName
+          : (_settingsPharmacyName.isNotEmpty ? _settingsPharmacyName : tr('نظام الصيدلية')),
+      phone: _settingsPhone,
       invoiceNo: sale.invoiceNo,
       dateTime: DateTime.now(),
       cashierName: widget.userName,
       customerName: customer?.name ?? '',
       customerPhone: customer?.phone ?? '',
+      customerAddress: customer?.address ?? '',
+      footer: _receiptFooter.isEmpty ? tr('شكرًا لتعاملكم معنا') : _receiptFooter,
+      showTax: _receiptShowTax,
       paymentMethod: payment.method,
       lines: receiptLines.isNotEmpty
           ? receiptLines

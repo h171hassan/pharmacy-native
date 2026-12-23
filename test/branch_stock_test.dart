@@ -48,4 +48,34 @@ void main() {
     final p = Product.fromApi({'id': 501, 'name': 'صنف', 'strips_per_box': 3, 'stock': 12});
     expect(p.stockStrips, 12);
   });
+
+  test('لو الرد فيه إجمالي كل الفروع وتفصيل الفروع التانية، رصيد فرعي = الإجمالي ناقصهم', () {
+    final p = Product.fromApi({
+      'id': 502,
+      'name': 'صنف',
+      'strips_per_box': 3,
+      'stock_all_strips': 10,
+      'stock_other_branches': [
+        {'branch_id': 1004, 'branch_name': 'فرع تاني', 'qty_strips': 4},
+        {'branch_id': 1005, 'branch_name': 'فرع تالت', 'qty_strips': 6},
+      ],
+    });
+    // كل الرصيد في الفروع التانية → فرعي صفر، والكارت يعرض هاي لايت لكل فرع.
+    expect(p.stockStrips, 0);
+    expect(p.otherBranches.length, 2);
+    expect(p.otherBranches.map((b) => b.qtyStrips).reduce((a, b) => a + b), 10);
+  });
+
+  test('الإجمالي المجمّع لوحده مايتقراش رصيد فرعي لما الرد فيه تفصيل فروع', () {
+    final p = Product.fromApi({
+      'id': 503,
+      'name': 'صنف',
+      'strips_per_box': 3,
+      'stock_all': 25,
+      'stock_other_branches': [
+        {'branch_id': 1004, 'branch_name': 'فرع تاني', 'qty_strips': 25},
+      ],
+    });
+    expect(p.stockStrips, 0);
+  });
 }

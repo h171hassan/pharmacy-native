@@ -352,6 +352,17 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final returnNo = done.displayNo;
     final customer = (row.row['customer_name'] ?? '').toString().trim();
     final customerPhone = (row.row['customer_phone'] ?? '').toString().trim();
+    final customerAddress = (row.row['customer_address'] ?? '').toString().trim();
+    // تذييل الفاتورة من إعدادات الصيدلية (نفس تذييل الإيصال).
+    var footer = tr('شكرًا لتعاملكم معنا');
+    try {
+      final bundle = await SettingsRepository().cached();
+      final saved = bundle?.text('receipt_footer').trim() ?? '';
+      if (saved.isNotEmpty) footer = saved;
+    } catch (_) {
+      // مفيش إعدادات مخزنة.
+    }
+    if (!mounted) return;
     final lines = [
       for (final l in plan.lines)
         ReceiptLine(
@@ -372,6 +383,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       cashierName: widget.userName,
       customerName: customer,
       customerPhone: customerPhone,
+      customerAddress: customerAddress,
+      footer: footer,
       paymentMethod: input.refundMethod,
       refundMethod: input.refundMethod,
       isReturn: true,
@@ -402,6 +415,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 _kv(tr('تاريخ الفاتورة الأصلية'), row.createdAt.split('T').first),
                 _kv(tr('العميل'), customer.isEmpty ? tr('عميل نقدي') : customer),
                 if (customerPhone.isNotEmpty) _kv(tr('تليفون العميل'), customerPhone),
+                if (customerAddress.isNotEmpty) _kv(tr('العنوان'), customerAddress),
                 _kv(tr('طريقة الاسترداد'), _methodLabel(input.refundMethod)),
                 const Divider(),
                 for (final l in plan.lines)

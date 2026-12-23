@@ -107,7 +107,7 @@ class ReturnRepository {
     }
     // العميل (اسم/تليفون) + إجمالي المرتجعات على كل فاتورة — للعرض والتمييز.
     final rows = await db.rawQuery(
-      'SELECT s.*, c.name AS customer_name, c.phone AS customer_phone, '
+      'SELECT s.*, c.name AS customer_name, c.phone AS customer_phone, c.address AS customer_address, '
       '(SELECT COALESCE(SUM(r.total), 0) FROM returns r WHERE r.sale_id = s.id) AS returned_total, '
       '(SELECT COUNT(*) FROM returns r WHERE r.sale_id = s.id) AS returns_count '
       'FROM sales s LEFT JOIN customers c ON c.id = s.customer_id'

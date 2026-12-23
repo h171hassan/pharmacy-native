@@ -59,6 +59,8 @@ class ReceiptData {
     this.originalDate = '',
     this.refundMethod = '',
     this.customerPhone = '',
+    this.customerAddress = '',
+    this.showTax = true,
   });
 
   final String pharmacyName;
@@ -110,6 +112,12 @@ class ReceiptData {
 
   /// تليفون العميل — بيتطبع في الترويسة مع الاسم.
   final String customerPhone;
+
+  /// عنوان العميل (لو متسجل) — بيتطبع تحت اسمه.
+  final String customerAddress;
+
+  /// إظهار سطر الضريبة (إعداد `receipt_show_tax`).
+  final bool showTax;
 }
 
 /// واجهة الطباعة — قابلة للتبديل بين حراري ESC/POS وطباعة النظام.
@@ -168,9 +176,8 @@ class EscPosReceiptPrinter implements ReceiptPrinter {
     if (data.phone.isNotEmpty) text('${data.phone}\n');
     raw([0x1B, 0x61, 0x00]); // left
     text('-' * charsPerLine + '\n');
+    // التذييل جوه نص الفاتورة نفسه — مفيش طباعة مكررة.
     text(_formatReceiptText(data, charsPerLine));
-    raw([0x1B, 0x61, 0x01]);
-    text('\n${data.footer}\n');
     raw([0x1B, 0x64, 0x03]); // feed 3 lines
     raw([0x1D, 0x56, 0x00]); // cut
     return bytes;
@@ -201,6 +208,16 @@ List<int> encodeCp1256(String text) {
     }
     if (rune < 0x80) {
       out.add(rune);
+      continue;
+    }
+    // الأرقام العربية-الهندية (٠-٩ و ۰-۹) مفيش في cp1256 — بتتحول لأرقام عادية
+    // عشان تطلع على الطابعة بدل ما تطلع «؟».
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      out.add(0x30 + (rune - 0x0660));
+      continue;
+    }
+    if (rune >= 0x06F0 && rune <= 0x06F9) {
+      out.add(0x30 + (rune - 0x06F0));
       continue;
     }
     final ch = String.fromCharCode(rune);
@@ -363,6 +380,9 @@ String _formatReceiptText(ReceiptData data, int width) {
   // العميل دايمًا بيبان: اسمه وتليفونه، أو «عميل نقدي».
   final customer = data.customerName.trim().isEmpty ? tr('عميل نقدي') : data.customerName.trim();
   b.writeln('${tr('العميل')}: $customer${data.customerPhone.trim().isEmpty ? '' : ' · ${data.customerPhone.trim()}'}');
+  if (data.customerAddress.trim().isNotEmpty) {
+    b.writeln('${tr('العنوان')}: ${data.customerAddress.trim()}');
+  }
   b.writeln('-' * width);
   for (final line in data.lines) {
     final qty = line.qty == line.qty.roundToDouble()
@@ -395,7 +415,7 @@ String _formatReceiptText(ReceiptData data, int width) {
     }
     b.writeln(_pair(tr('الخصم'), data.discount.toStringAsFixed(2), width));
   }
-  if (data.taxAmount > 0) {
+  if (data.showTax && data.taxAmount > 0) {
     b.writeln(_pair(
         data.taxIncluded ? tr('الضريبة (داخل السعر)') : tr('الضريبة'),
         data.taxAmount.toStringAsFixed(2),
@@ -432,6 +452,13 @@ String _formatReceiptText(ReceiptData data, int width) {
   }
   b.writeln('-' * width);
   if (data.returnPolicy.isNotEmpty) b.writeln(data.returnPolicy);
+  // تذييل الفاتورة — بييجي من إعدادات الصيدلية (تذييل الإيصال).
+  final footer = data.footer.trim();
+  if (footer.isNotEmpty) {
+    for (final chunk in _wrap(footer, width)) {
+      b.writeln(chunk);
+    }
+  }
   return b.toString();
 }
 

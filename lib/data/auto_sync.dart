@@ -37,6 +37,11 @@ class AutoSync {
   Timer? _probe;
   StreamSubscription<bool>? _netSub;
   bool _running = false;
+
+  /// مزامنة شغالة دلوقتي + طلب تاني مستني — عشان رجوع النت وسط مزامنة
+  /// مايضيعش، وبرضه مايتعملش كذا مزامنة في نفس اللحظة.
+  bool _syncing = false;
+  bool _again = false;
   AutoSyncResult? _last;
   final _controller = StreamController<AutoSyncResult>.broadcast();
 
@@ -62,11 +67,13 @@ class AutoSync {
     _probe?.cancel();
     _probe = Timer.periodic(probeEvery, (_) => _probeNetwork());
     _netSub?.cancel();
-    // أول ما النت يرجع: مزامنة كاملة فورًا (رفع الطابور ثم سحب البيانات).
+    // أول ما النت يرجع: رفع أي حاجة معلّقة فورًا (إجباري) ثم مزامنة كاملة.
     _netSub = NetStatus.instance.changes.listen((online) {
-      if (online) syncNow();
+      if (online) unawaited(_onReconnect());
     });
     SyncStatus.instance.refresh();
+    // فيه عمليات مستنية من آخر مرة؟ تترفع على طول من غير ما نستنى مؤقّت.
+    unawaited(_pushIfPending());
   }
 
   void stop() {
@@ -80,6 +87,26 @@ class AutoSync {
     _probe = null;
     _netSub?.cancel();
     _netSub = null;
+  }
+
+  /// النت رجع: أي عملية معلّقة — حتى اللي فشلت قبل كده — تترفع فورًا.
+  Future<void> _onReconnect() async {
+    try {
+      await LocalDb.requeueFailed();
+    } catch (_) {
+      // مفيش طابور — بنكمل بالمزامنة العادية.
+    }
+    await syncNow();
+  }
+
+  /// رفع الطابور لو فيه حاجة معلّقة بس.
+  Future<void> _pushIfPending() async {
+    if (_api == null) return;
+    try {
+      if (await LocalDb.pendingOutboxCount() > 0) await pushNow();
+    } catch (_) {
+      // القاعدة لسه بتفتح — المؤقّت هيعوّض.
+    }
   }
 
   /// الدورة الدورية: لو فيه عمليات معلّقة بنرفع الأول، وإلا بنسحب بيانات.
@@ -192,18 +219,34 @@ class AutoSync {
   }
 
   /// مزامنة كاملة: رفع ثم سحب.
+  ///
+  /// لو فيه مزامنة شغالة، الطلب الجديد بيتسجل ويتنفّذ بعدها — عشان رجوع
+  /// النت أو فتح التطبيق وسط مزامنة مايضيّعش.
   Future<AutoSyncResult?> syncNow() async {
-    SyncStatus.instance.setBusy(true);
-    final pushed = await pushNow();
-    final pulled = await pullNow();
-    SyncStatus.instance.setBusy(false);
-    if (pushed == null && pulled == null) return null;
-    return AutoSyncResult(
-      at: DateTime.now(),
-      pushed: pushed?.pushed ?? 0,
-      failed: pushed?.failed ?? 0,
-      pulled: pulled?.pulled ?? 0,
-      error: pushed?.error ?? pulled?.error,
-    );
+    if (_syncing) {
+      _again = true;
+      return _last;
+    }
+    _syncing = true;
+    try {
+      SyncStatus.instance.setBusy(true);
+      final pushed = await pushNow();
+      final pulled = await pullNow();
+      SyncStatus.instance.setBusy(false);
+      if (pushed == null && pulled == null) return null;
+      return AutoSyncResult(
+        at: DateTime.now(),
+        pushed: pushed?.pushed ?? 0,
+        failed: pushed?.failed ?? 0,
+        pulled: pulled?.pulled ?? 0,
+        error: pushed?.error ?? pulled?.error,
+      );
+    } finally {
+      _syncing = false;
+      if (_again) {
+        _again = false;
+        unawaited(syncNow());
+      }
+    }
   }
 }

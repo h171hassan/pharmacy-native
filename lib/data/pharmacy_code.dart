@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
 import 'local_db.dart';
@@ -152,20 +154,66 @@ class PharmacyCode {
     return fallback;
   }
 
+  /// إعدادات ترقيم الفواتير من التطبيق: البادئة، عدد الخانات، وأول رقم.
+  ///
+  /// `invoice_prefix`/`invoice_number_padding`/`next_invoice_number` هي نفسها
+  /// اللي في شاشة الإعدادات، والكود المحلي بيحترمها بدل ما يفرض `CODE-000001`.
+  static Future<({String prefix, int padding, int start})> _invoiceFormat(
+      DatabaseExecutor txn) async {
+    var prefix = '';
+    var padding = 6;
+    var start = 0;
+    Map<String, dynamic> s = const {};
+    for (final key in ['invoice_settings', 'settings_cache']) {
+      try {
+        final raw = await _metaValue(txn, key);
+        if (raw == null || raw.isEmpty) continue;
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map) continue;
+        final inner = decoded['settings'];
+        s = (inner is Map ? inner : decoded).cast<String, dynamic>();
+        if (s.isNotEmpty) break;
+      } catch (_) {
+        // إعدادات مش متاحة — بنكمل بالاحتياطي.
+      }
+    }
+    if (s.isNotEmpty) {
+      prefix = normalize((s['invoice_prefix'] ?? '').toString());
+      final pad = int.tryParse((s['invoice_number_padding'] ?? '').toString()) ?? 0;
+      if (pad > 0 && pad <= 10) padding = pad;
+      final next = int.tryParse((s['next_invoice_number'] ?? '').toString()) ?? 0;
+      if (next > 0) start = next;
+    }
+    return (prefix: prefix, padding: padding, start: start);
+  }
+
   static Future<String> _next(
     DatabaseExecutor txn, {
     String? code,
     required String kind,
   }) async {
-    final prefix = await _prefixOf(txn, code);
+    var padding = 6;
+    var start = 0;
+    var prefix = '';
+    if (kind == 'invoice') {
+      final format = await _invoiceFormat(txn);
+      padding = format.padding;
+      start = format.start;
+      prefix = format.prefix.isNotEmpty ? format.prefix : await _prefixOf(txn, code);
+    } else {
+      prefix = await _prefixOf(txn, code);
+    }
     final seqKey = '${kind}_seq_$prefix';
     final rows = await txn.query('app_meta',
         columns: ['value'], where: 'key = ?', whereArgs: [seqKey], limit: 1);
     var seq = rows.isEmpty ? 0 : int.tryParse((rows.first['value'] ?? '').toString()) ?? 0;
+    // أول رقم من الإعدادات: العدّاد بيبدأ قبله بواحد، وأي عدّاد محلي موجود
+    // بيكمّل من عنده عشان الأرقام ما تتكررش.
+    if (seq <= 0 && start > 1) seq = start - 1;
 
     for (var attempt = 0; attempt < 200; attempt++) {
       seq++;
-      final candidate = '$prefix-${seq.toString().padLeft(6, '0')}';
+      final candidate = '$prefix-${seq.toString().padLeft(padding, '0')}';
       final used = kind == 'invoice'
           ? (await txn.query('sales',
                   columns: ['id'], where: 'invoice_no = ?', whereArgs: [candidate], limit: 1))

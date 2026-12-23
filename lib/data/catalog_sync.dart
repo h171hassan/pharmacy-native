@@ -174,6 +174,27 @@ class CatalogSync {
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+        // إعدادات الفاتورة والإيصال وترقيم الفواتير — الكاشير بيقراها من هنا
+        // عشان الفاتورة تطلع على إعدادات الصيدلية من غير ما يفتح الإعدادات.
+        await db.insert(
+          'app_meta',
+          {
+            'key': 'invoice_settings',
+            'value': jsonEncode({
+              'invoice_prefix': settings['invoice_prefix'] ?? '',
+              'invoice_number_padding': settings['invoice_number_padding'] ?? '',
+              'next_invoice_number': settings['next_invoice_number'] ?? '',
+              'receipt_footer': settings['receipt_footer'] ?? '',
+              'receipt_show_tax': settings['receipt_show_tax'] ?? '',
+              'pharmacy_name': settings['pharmacy_name'] ?? '',
+              'phone': settings['phone'] ?? '',
+              'address': settings['address'] ?? '',
+              'tax_number': settings['tax_number'] ?? '',
+            }),
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       } catch (_) {}
       // أسعار الفروع — الكاشير لازم يبيع بسعر فرعه، والسيرفر بيرفض أي سعر تاني.
       try {
