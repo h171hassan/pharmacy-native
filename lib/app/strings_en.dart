@@ -11,6 +11,7 @@ const Map<String, String> kEnglishStrings = {
   'الأصناف والتشغيلات والبدائل': 'Products, batches & substitutes',
   'الكاشير (POS)': 'Point of sale',
   'الفواتير والمرتجعات': 'Invoices & returns',
+  'المرتجعات على الفاتورة': 'Returns on this invoice',
   'المخزون والتحويلات والنواقص': 'Stock, transfers & shortages',
   'الموردون والعملاء والآجل': 'Suppliers, customers & credit',
   'التأمين والمطالبات والمزمنة': 'Insurance, claims & chronic meds',

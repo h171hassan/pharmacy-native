@@ -552,6 +552,12 @@ class HomeScreen extends StatelessWidget {
             builder: (_) => InvoicesScreen(
               returns: ReturnRepository(),
               sales: SaleRepository(),
+              printService: PrintService(
+                settings,
+                onSystemText: (text) async {
+                  await Clipboard.setData(ClipboardData(text: text));
+                },
+              ),
               userName: user.name,
               role: user.role,
             ),

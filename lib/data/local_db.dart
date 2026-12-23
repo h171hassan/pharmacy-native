@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 25,
+        version: 26,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -103,6 +103,7 @@ class LocalDb {
           if (from < 23) await _addProductOnServerColumn(db);
           if (from < 24) await _addPayrollPaidColumns(db);
           if (from < 25) await _addSaleCreditColumns(db);
+          if (from < 26) await _addSaleReceiptTotalsColumns(db);
         },
         ),
       );
@@ -353,6 +354,21 @@ class LocalDb {
     await add('ALTER TABLE sales ADD COLUMN credit_collected_at TEXT');
   }
 
+  /// v26: الضريبة وفرق التقريب على الفاتورة — الإيصال الكامل بيطبعهم، وكانوا
+  /// محسوبين وقت البيع وبس (مش متخزنين)، ففاتورة قديمة كانت بتفقد سطرهم.
+  static Future<void> _addSaleReceiptTotalsColumns(Database db) async {
+    for (final sql in const [
+      'ALTER TABLE sales ADD COLUMN tax_amount REAL DEFAULT 0',
+      'ALTER TABLE sales ADD COLUMN rounding_amount REAL DEFAULT 0',
+    ]) {
+      try {
+        await db.execute(sql);
+      } catch (_) {
+        // العمود موجود بالفعل.
+      }
+    }
+  }
+
   /// v24: تاريخ الصرف وطريقته على سطر المرتب (بتظهر في الكارت بعد الصرف).
   static Future<void> _addPayrollPaidColumns(Database db) async {
     for (final sql in const [
@@ -564,7 +580,9 @@ class LocalDb {
         credit_override INTEGER DEFAULT 0,
         credit_override_by TEXT,
         credit_collected REAL DEFAULT 0,
-        credit_collected_at TEXT
+        credit_collected_at TEXT,
+        tax_amount REAL DEFAULT 0,
+        rounding_amount REAL DEFAULT 0
       )
     ''');
     await db.execute('''

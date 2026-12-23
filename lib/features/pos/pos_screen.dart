@@ -27,6 +27,7 @@ import '../../data/settings_repository.dart';
 import '../../data/sale_repository.dart';
 import '../../data/sync_engine.dart';
 import '../../widgets/common.dart';
+import '../../widgets/invoice_document.dart';
 import '../../widgets/qty_input.dart';
 import '../../widgets/update_bar.dart';
 
@@ -1082,141 +1083,16 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       shortages: sale.shortages,
       deducted: sale.deducted,
     );
-    // نفس شكل مستند المرتجع: ترويسة + بيانات + البنود + الإجمالي + نسخة مطبوعة.
+    // نفس مستند الفاتورة المشترك (نفس اللي بيتعرض من صفحة الفواتير).
     final data = _receiptFor(shown, payment, items, receiptLines ?? const []);
-    final customer = data.customerName.trim().isEmpty ? tr('عميل نقدي') : data.customerName.trim();
-    final dateText = '${data.dateTime.year}-${_two(data.dateTime.month)}-${_two(data.dateTime.day)} '
-        '${_two(data.dateTime.hour)}:${_two(data.dateTime.minute)}';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.receipt_long_rounded, color: PharmColors.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(tr('فاتورة'),
-                  style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w800)),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: 340,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _receiptLine(tr('رقم الفاتورة'), invoiceNo),
-                _receiptLine(tr('التاريخ'), dateText),
-                if (data.cashierName.isNotEmpty) _receiptLine(tr('الكاشير'), data.cashierName),
-                _receiptLine(tr('العميل'), customer),
-                if (data.customerPhone.trim().isNotEmpty)
-                  _receiptLine(tr('تليفون العميل'), data.customerPhone.trim()),
-                if (data.customerAddress.trim().isNotEmpty)
-                  _receiptLine(tr('العنوان'), data.customerAddress.trim()),
-                _receiptLine(tr('طريقة الدفع'), _methodText(payment.method)),
-                const Divider(),
-                for (final line in data.lines)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _receiptLine(
-                          '${line.name} × ${line.qty == line.qty.roundToDouble() ? line.qty.toStringAsFixed(0) : line.qty.toStringAsFixed(2)}${line.unitLabel.isEmpty ? '' : ' ${line.unitLabel}'}',
-                          line.total.toStringAsFixed(2)),
-                      if (line.discount > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel,
-                                  style: const TextStyle(fontSize: 11, color: PharmColors.danger),
-                                ),
-                              ),
-                              Text('−${line.discount.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: PharmColors.danger,
-                                      fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                const Divider(),
-                if (data.subtotal > 0 && data.discount > 0)
-                  _receiptLine(tr('المجموع قبل الخصم'), data.subtotal.toStringAsFixed(2)),
-                if (data.discount > 0) _receiptLine(tr('الخصم'), data.discount.toStringAsFixed(2)),
-                if (data.showTax && data.taxAmount > 0)
-                  _receiptLine(data.taxIncluded ? tr('الضريبة (داخل السعر)') : tr('الضريبة'),
-                      data.taxAmount.toStringAsFixed(2)),
-                if (data.rounding != 0) _receiptLine(tr('التقريب'), data.rounding.toStringAsFixed(2)),
-                _receiptLine(tr('الإجمالي'),
-                    trf('{amount} ج.م', {'amount': data.total.toStringAsFixed(2)})),
-                _receiptLine(tr('المدفوع'),
-                    trf('{amount} ج.م', {'amount': data.paid.toStringAsFixed(2)})),
-                if (data.paid < data.total - 0.005)
-                  _receiptLine(
-                      tr('متبقي'),
-                      trf('{amount} ج.م', {
-                        'amount': (data.total - data.paid).toStringAsFixed(2),
-                      }))
-                else
-                  _receiptLine(
-                      tr('الباقي'),
-                      trf('{amount} ج.م', {
-                        'amount': (data.paid - data.total)
-                            .clamp(0, double.infinity)
-                            .toStringAsFixed(2),
-                      })),
-                const Divider(),
-                // نفس نسخة الإيصال المطبوعة (تذييل الإعدادات وبيانات الصيدلية).
-                Text(
-                  formatText(data, width: 40),
-                  style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: PharmColors.mutedOf(ctx)),
-                ),
-                const SizedBox(height: 8),
-                _syncNote(sync),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: formatText(data, width: 40)));
-              Navigator.pop(ctx);
-            },
-            child: Text(tr('نسخ')),
-          ),
-          if (widget.printService != null)
-            TextButton(
-              onPressed: () async {
-                try {
-                  await widget.printService!.print(data);
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(trf('اتبعتت للطباعة — {printer}', {'printer': widget.printService!.label}))),
-                    );
-                  }
-                } catch (e) {
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(trf('تعذرت الطباعة: {error}', {'error': '$e'}))),
-                    );
-                  }
-                }
-              },
-              child: Text(tr('طباعة')),
-            ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تمام'))),
-        ],
-      ),
+    await showInvoiceDocument(
+      context,
+      data: data,
+      printer: widget.printService,
+      note: _syncNote(sync),
     );
   }
 
-  static String _two(int v) => v.toString().padLeft(2, '0');
 
   /// سطر حالة الحفظ: مؤكد على السيرفر / مستني المزامنة / مرفوض من السيرفر.
   Widget _syncNote(SaleSyncState sync) {
@@ -1252,16 +1128,6 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
     return Text(tr('الجهاز مش متصل — اتحفظت على الجهاز وهتتزامن لما النت يرجع.'),
         style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5));
   }
-
-  /// اسم طريقة الدفع للعرض.
-  String _methodText(String method) => switch (method) {
-        'cash' => tr('كاش'),
-        'card' => tr('كارت'),
-        'wallet' => tr('محفظة'),
-        'credit' => tr('آجل'),
-        'split' => tr('دفع مقسّم'),
-        _ => method,
-      };
 
   /// تجميع سطور الفاتورة بالصنف: الصنف الواحد سطر واحد، والكمية والإجمالي
   /// بيتجمعوا — سواء اتباع بأكتر من وحدة أو اتصرف من أكتر من تشغيلة.

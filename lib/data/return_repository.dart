@@ -315,6 +315,13 @@ class ReturnRepository {
     return result;
   }
 
+  /// سطور مرتجع بعينه — لمستند المرتجع الكامل.
+  Future<List<Map<String, Object?>>> returnItemsOf(int returnId) async {
+    final db = await _db;
+    if (db == null) return const [];
+    return db.query('return_items', where: 'return_id = ?', whereArgs: [returnId]);
+  }
+
   Future<List<Map<String, Object?>>> returnsOf(int saleId) async {
     final db = await _db;
     if (db == null) return const [];

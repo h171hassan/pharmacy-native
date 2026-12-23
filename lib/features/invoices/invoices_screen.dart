@@ -1,14 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
-import '../../data/receipt.dart';
+import '../../data/local_db.dart';
+import '../../data/pharmacy_code.dart';
+import '../../data/print_service.dart';
+import '../../data/receipt_from_records.dart';
 import '../../data/return_math.dart';
 import '../../data/return_repository.dart';
 import '../../data/sale_repository.dart';
 import '../../data/settings_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/invoice_document.dart';
 
 /// الفواتير والمرتجعات: قائمة الفواتير، تفاصيلها، وتنفيذ مرتجع.
 class InvoicesScreen extends StatefulWidget {
@@ -16,6 +22,7 @@ class InvoicesScreen extends StatefulWidget {
     super.key,
     required this.returns,
     this.sales,
+    this.printService,
     this.userName = '',
     this.role = '',
   });
@@ -24,6 +31,9 @@ class InvoicesScreen extends StatefulWidget {
 
   /// تحصيل الآجل («تم الدفع») — بيستخدم نفس مستودع الفواتير.
   final SaleRepository? sales;
+
+  /// طباعة الإيصال من صفحة الفواتير — نفس خدمة الطباعة بتاعة الكاشير.
+  final PrintService? printService;
   final String userName;
 
   /// دور المستخدم — بيحدد مين يقدر يعمل مرتجع.
@@ -60,31 +70,6 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       _rows = rows;
       _loading = false;
     });
-  }
-
-  /// سطر البند: الوحدة والكمية بيها، والسعر اللي المستخدم شافه.
-  /// السيرفر بيخزن unit_price لكل شريط، فبنضربه في unit_factor لعرض سعر الوحدة.
-  String _itemLine(Map<String, dynamic> item) {
-    String trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
-    final strips = (item['qty_strips'] as num?)?.toDouble() ?? 0;
-    final units = (item['qty_units'] as num?)?.toDouble();
-    final factor = (item['unit_factor'] as num?)?.toDouble() ?? 1;
-    final unit = (item['unit'] ?? '').toString();
-    final total = (item['total'] as num?)?.toDouble();
-    final unitLabel = switch (unit) {
-      'box' => tr('علبة'),
-      'unit' => tr('وحدة'),
-      'strip' => tr('شريط'),
-      _ => tr('شريط'),
-    };
-    final qtyText = units != null && unit.isNotEmpty && unit != 'strip'
-        ? trf('{units} {unit} ({strips} شريط)',
-            {'units': trim(units), 'unit': unitLabel, 'strips': trim(strips)})
-        : trf('{strips} شريط', {'strips': trim(strips)});
-    final price = (item['unit_price'] as num?)?.toDouble() ?? 0;
-    final shownPrice = unit.isNotEmpty && unit != 'strip' ? price * factor : price;
-    final totalText = total != null ? total.toStringAsFixed(2) : (shownPrice * (units ?? strips)).toStringAsFixed(2);
-    return '$qtyText · $totalText';
   }
 
   @override
@@ -197,7 +182,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       Text(row.invoiceNo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       if (row.hasReturns) ...[
                         const SizedBox(width: 6),
-                        Container(
+                        InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () => _openReturns(row),
+                          child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: PharmColors.danger.withValues(alpha: 0.12),
@@ -216,6 +204,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                       color: PharmColors.danger,
                                       fontWeight: FontWeight.w700)),
                             ],
+                          ),
                           ),
                         ),
                       ],
@@ -258,124 +247,202 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     }
   }
 
+  /// فتح الفاتورة: مستند كامل بنفس شكل إيصال الكاشير (ترويسة الصيدلية، بيانات
+  /// العميل، البنود بخصم كل سطر، الضريبة والتقريب، المدفوع والباقي، والتذييل)،
+  /// وتحته المرتجعات اللي على الفاتورة وأزرار «مرتجع» و«تم الدفع».
   Future<void> _openDetail(InvoiceRow row) async {
     final items = await widget.returns.itemsOf(row.id);
+    final returns = await widget.returns.returnsOf(row.id);
+    final profile = await _profileFor(row);
     if (!mounted) return;
+    final data = receiptDataFromSale(
+      sale: row.row,
+      items: items,
+      profile: profile,
+      fallbackCashier: widget.userName,
+    );
+    await showInvoiceDocument(
+      context,
+      data: data,
+      printer: widget.printService,
+      below: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (returns.isNotEmpty) _returnsSection(row, returns),
+          if (_canReturn)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await _openReturn(row);
+                },
+                icon: const Icon(Icons.assignment_return_outlined, size: 18),
+                label: Text(tr('مرتجع')),
+              ),
+            ),
+          if (row.hasCreditDue)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      trf('آجل متبقي {amount} ج.م',
+                          {'amount': row.creditRemaining.toStringAsFixed(2)}),
+                      style: const TextStyle(fontSize: 11.5, color: PharmColors.warn),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await _collect(row);
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    icon: const Icon(Icons.price_check_rounded, size: 16),
+                    label: Text(tr('تم الدفع'), style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+          if (!row.synced)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(tr('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.'),
+                  style: TextStyle(color: PharmColors.warn, fontSize: 11.5)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// إعدادات الإيصال المشتركة (اسم الصيدلية، التليفون، الكود، الفرع، التذييل،
+  /// الضريبة) — نفس اللي الكاشير بيطبع بيها.
+  Future<ReceiptProfile> _profileFor(InvoiceRow row) async {
+    var settings = <String, dynamic>{};
+    try {
+      final bundle = await SettingsRepository().cached();
+      if (bundle != null) settings = bundle.settings;
+    } catch (_) {
+      // مفيش إعدادات مخزنة — الافتراضي.
+    }
+    var code = '';
+    try {
+      code = await PharmacyCode.current();
+    } catch (_) {
+      // مفيش كود محلي.
+    }
+    var branch = '';
+    final branchId = (row.row['branch_id'] as num?)?.toInt();
+    if (branchId != null) {
+      try {
+        final cache = await LocalDb.get('branch_names_cache');
+        if (cache != null && cache.isNotEmpty) {
+          final map = jsonDecode(cache);
+          if (map is Map) branch = (map['$branchId'] ?? '').toString();
+        }
+      } catch (_) {
+        // مفيش كاش لأسماء الفروع.
+      }
+    }
+    return ReceiptProfile.fromSettings(settings, pharmacyCode: code, branchName: branch);
+  }
+
+  /// المرتجعات اللي على الفاتورة — كل واحد بيفتح مستند مرتجع كامل.
+  Widget _returnsSection(InvoiceRow row, List<Map<String, Object?>> returns) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        Text(tr('المرتجعات على الفاتورة'),
+            style: const TextStyle(
+                fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.danger)),
+        const SizedBox(height: 2),
+        for (final ret in returns)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _openReturnDoc(row, ret),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.assignment_return_rounded, size: 14, color: PharmColors.danger),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${returnDocNumber(sale: row.row, ret: ret)} · '
+                      '${(ret['created_at'] ?? '').toString().replaceFirst('T', ' ').split('.').first}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  Text(((ret['total'] as num?)?.toDouble() ?? 0).toStringAsFixed(2),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  const Icon(Icons.chevron_left_rounded, size: 16),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// مستند مرتجع كامل (زي إيصال المرتجع اللي بيتعرض بعد التنفيذ).
+  Future<void> _openReturnDoc(InvoiceRow row, Map<String, Object?> ret) async {
+    final retId = (ret['id'] as num?)?.toInt();
+    final items = retId == null ? const <Map<String, Object?>>[] : await widget.returns.returnItemsOf(retId);
+    final profile = await _profileFor(row);
+    if (!mounted) return;
+    final data = receiptDataFromReturn(
+      sale: row.row,
+      ret: ret,
+      items: items,
+      profile: profile,
+      fallbackCashier: widget.userName,
+    );
+    await showInvoiceDocument(context, data: data, printer: widget.printService);
+  }
+
+  /// الضغط على شارة «مرتجع» في القايمة: مرتجع واحد بيتفتح على طول، وأكتر من
+  /// واحد بيتعرضوا في قايمة صغيرة تختار منها.
+  Future<void> _openReturns(InvoiceRow row) async {
+    final returns = await widget.returns.returnsOf(row.id);
+    if (!mounted || returns.isEmpty) return;
+    if (returns.length == 1) {
+      await _openReturnDoc(row, returns.first);
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(trf('فاتورة {no}', {'no': row.invoiceNo}),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            SizedBox(height: 6),
-            Text(
-                trf('{status} · {amount} ج.م', {
-                  'status': row.statusLabel,
-                  'amount': row.total.toStringAsFixed(2),
-                }),
-                style: TextStyle(color: PharmColors.mutedOf(context))),
-            if (row.discount > 0) ...[
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                      child: Text(tr('إجمالي الخصم'),
-                          style: const TextStyle(fontSize: 12, color: PharmColors.danger))),
-                  Text('−${row.discount.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          color: PharmColors.danger,
-                          fontWeight: FontWeight.w700)),
-                ],
-              ),
-              if (row.subtotal > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    trf('قبل الخصم {amount} ج.م', {'amount': row.subtotal.toStringAsFixed(2)}),
-                    style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
-                  ),
-                ),
-            ],
-            const Divider(),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 260),
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final item in items)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text((item['product_name'] ?? '').toString(),
-                              style: const TextStyle(fontSize: 13))),
-                          Text(_itemLine(item),
-                              style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+              child: Text(tr('المرتجعات على الفاتورة'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
-            const Divider(),
-            if (_canReturn)
-              Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      await _openReturn(row);
-                    },
-                    icon: const Icon(Icons.assignment_return_outlined, size: 18),
-                    label: Text(tr('مرتجع')),
-                  ),
-                ),
-              ],
-            ),
-            if (row.hasCreditDue)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        trf('آجل متبقي {amount} ج.م', {'amount': row.creditRemaining.toStringAsFixed(2)}),
-                        style: const TextStyle(fontSize: 11.5, color: PharmColors.warn),
-                      ),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        await _collect(row);
-                      },
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      icon: const Icon(Icons.price_check_rounded, size: 16),
-                      label: Text(tr('تم الدفع'), style: const TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
+            for (final ret in returns)
+              ListTile(
+                leading: const Icon(Icons.assignment_return_rounded, color: PharmColors.danger),
+                title: Text(returnDocNumber(sale: row.row, ret: ret)),
+                subtitle: Text((ret['created_at'] ?? '').toString().replaceFirst('T', ' ').split('.').first),
+                trailing: Text(((ret['total'] as num?)?.toDouble() ?? 0).toStringAsFixed(2),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openReturnDoc(row, ret);
+                },
               ),
-            if (!row.synced)
-              Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(tr('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.'),
-                    style: TextStyle(color: PharmColors.warn, fontSize: 11.5)),
-              ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -484,124 +551,16 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     }
   }
 
-  /// مستند المرتجع: ترويسة حمرا «فاتورة مرتجع» + رقم RT + الفاتورة الأصلية + البنود.
-  Future<void> _showReturnDoc(InvoiceRow row, ReturnResult done, ReturnPlan plan, _ReturnInput input) async {
-    if (!mounted) return;
-    final returnNo = done.displayNo;
-    final customer = (row.row['customer_name'] ?? '').toString().trim();
-    final customerPhone = (row.row['customer_phone'] ?? '').toString().trim();
-    final customerAddress = (row.row['customer_address'] ?? '').toString().trim();
-    // تذييل الفاتورة من إعدادات الصيدلية (نفس تذييل الإيصال).
-    var footer = tr('شكرًا لتعاملكم معنا');
-    try {
-      final bundle = await SettingsRepository().cached();
-      final saved = bundle?.text('receipt_footer').trim() ?? '';
-      if (saved.isNotEmpty) footer = saved;
-    } catch (_) {
-      // مفيش إعدادات مخزنة.
-    }
-    if (!mounted) return;
-    final lines = [
-      for (final l in plan.lines)
-        ReceiptLine(
-          name: l.productName,
-          qty: l.qtyStrips,
-          unitPrice: l.qtyStrips == 0 ? 0 : l.total / l.qtyStrips,
-          total: l.total,
-          unitLabel: tr('شريط'),
-        ),
-    ];
-    final data = ReceiptData(
-      pharmacyName: tr('فاتورة مرتجع'),
-      invoiceNo: row.invoiceNo,
-      returnNo: returnNo,
-      originalInvoiceNo: row.invoiceNo,
-      originalDate: row.createdAt.split('T').first,
-      dateTime: DateTime.now(),
-      cashierName: widget.userName,
-      customerName: customer,
-      customerPhone: customerPhone,
-      customerAddress: customerAddress,
-      footer: footer,
-      paymentMethod: input.refundMethod,
-      refundMethod: input.refundMethod,
-      isReturn: true,
-      lines: lines,
-      total: done.total,
+  /// مستند المرتجع بعد التنفيذ: نفس مستند الفاتورة المشترك بترويسة «فاتورة
+  /// مرتجع»، وبيتقري من الصف المحفوظ فلو اتبعت للسيرفر بيتطبع برقم المرتجع الرسمي.
+  Future<void> _showReturnDoc(InvoiceRow row, ReturnResult done) async {
+    final returns = await widget.returns.returnsOf(row.id);
+    final ret = returns.firstWhere(
+      (r) => (r['id'] as num?)?.toInt() == done.returnId,
+      orElse: () => <String, Object?>{'id': done.returnId, 'total': done.total},
     );
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.assignment_return_rounded, color: PharmColors.danger),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(tr('فاتورة مرتجع'),
-                  style: const TextStyle(color: PharmColors.danger, fontWeight: FontWeight.w800)),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: 340,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _kv(tr('رقم المرتجع'), returnNo),
-                _kv(tr('الفاتورة الأصلية'), row.invoiceNo),
-                _kv(tr('تاريخ الفاتورة الأصلية'), row.createdAt.split('T').first),
-                _kv(tr('العميل'), customer.isEmpty ? tr('عميل نقدي') : customer),
-                if (customerPhone.isNotEmpty) _kv(tr('تليفون العميل'), customerPhone),
-                if (customerAddress.isNotEmpty) _kv(tr('العنوان'), customerAddress),
-                _kv(tr('طريقة الاسترداد'), _methodLabel(input.refundMethod)),
-                const Divider(),
-                for (final l in plan.lines)
-                  _kv('${l.productName} × ${l.qtyStrips.toStringAsFixed(0)}', l.total.toStringAsFixed(2)),
-                const Divider(),
-                _kv(tr('الإجمالي المسترد'), trf('{amount} ج.م', {'amount': done.total.toStringAsFixed(2)})),
-                _kv(tr('الكاشير'), widget.userName),
-                _kv(tr('التاريخ'), data.dateTime.toIso8601String().substring(0, 16).replaceFirst('T', ' ')),
-                const SizedBox(height: 8),
-                Text(
-                  formatText(data, width: 40),
-                  style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: PharmColors.mutedOf(ctx)),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: formatText(data, width: 40)));
-              Navigator.pop(ctx);
-            },
-            child: Text(tr('نسخ')),
-          ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تمام'))),
-        ],
-      ),
-    );
+    await _openReturnDoc(row, ret);
   }
-
-  Widget _kv(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5))),
-            Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      );
-
-  String _methodLabel(String method) => switch (method) {
-        'cash' => tr('كاش'),
-        'card' => tr('كارت'),
-        'wallet' => tr('محفظة'),
-        'credit' => tr('آجل'),
-        _ => method,
-      };
 
   Future<void> _openReturn(InvoiceRow row) async {
     final lines = await widget.returns.returnableLines(row.id);
@@ -641,7 +600,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           })),
         ),
       );
-      await _showReturnDoc(row, done, plan, result);
+      await _showReturnDoc(row, done);
       _load();
     } catch (e) {
       if (!mounted) return;

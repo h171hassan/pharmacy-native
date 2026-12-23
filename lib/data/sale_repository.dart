@@ -193,6 +193,10 @@ class SaleRepository {
         // العميل لازم يتخزن على الفاتورة — عليه بيانات المرتجع والتقارير.
         'customer_id': customerId,
         'created_at': when.toIso8601String(),
+        // الضريبة والتقريب بيتخزنوا مع الفاتورة عشان الإيصال الكامل
+        // (صفحة الفواتير) يطبع نفس أرقام الكاشير بالحرف.
+        'tax_amount': totals?.taxAmount ?? 0,
+        'rounding_amount': totals?.roundingAmount ?? 0,
         'credit_override': creditOverride ? 1 : 0,
         'credit_override_by': creditOverrideBy.isEmpty ? null : creditOverrideBy,
         'credit_collected': 0,
