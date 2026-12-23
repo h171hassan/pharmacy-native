@@ -18,6 +18,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pharmacy_native/data/update_service.dart';
 import 'package:pharmacy_native/features/accounting/accounting_screen.dart';
+import 'package:pharmacy_native/data/opening_repository.dart';
+import 'package:pharmacy_native/features/accounting/opening_balances_screen.dart';
 import 'package:pharmacy_native/widgets/update_bar.dart';
 import 'package:pharmacy_native/features/settings/audit_log_screen.dart';
 import 'package:pharmacy_native/app/app_prefs.dart';
@@ -399,6 +401,55 @@ void main() {
     // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/accounting_light.png'));
+  });
+
+  testWidgets('شاشة الأرصدة الافتتاحية — فاتح/غامق', (tester) async {
+    tester.view.physicalSize = const Size(412, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const openingPayload = {
+      'ok': true,
+      'as_of': '2026-12-23',
+      'posted': {'id': 4154, 'code': 'JE-13-XXXX-795', 'entry_date': '2026-12-23'},
+      'proposed': [
+        {'account_code': '1010', 'name': 'النقدية والخزنة', 'debit': 1060, 'credit': 0},
+        {'account_code': '1020', 'name': 'البنك والمحافظ', 'debit': 500, 'credit': 0},
+        {'account_code': '3010', 'name': 'أرصدة افتتاحية / رأس المال', 'debit': 0, 'credit': 1560},
+      ],
+      'no_cost_items': [
+        {'id': 2079, 'name': 'صنف بلا تكلفة', 'qty': 30, 'value': 0},
+      ],
+      'detail': {
+        'inventory': {'stock_cost': 385, 'ledger': 385, 'opening': 0},
+        'cash': {'counted': 1000, 'ledger': -60, 'opening': 1060},
+        'bank': {'counted': 500, 'ledger': 0, 'opening': 500},
+      },
+      'equity': 1560,
+      'totals': {'debit': 1560, 'credit': 1560},
+    };
+
+    Widget page(bool dark) => _wrap(
+          OpeningBalancesScreen(
+            repository: OpeningRepository(api: _client(_mock((path) => openingPayload))),
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/opening_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/opening_dark.png'));
   });
 
 }

@@ -1,144 +1,174 @@
 import 'api_client.dart';
 
-/// سطر في شاشة الأرصدة الافتتاحية: القيمة الفعلية (فيزيائي)، رصيد الدفاتر،
-/// والفرق بينهم اللي بيتحول لقيد افتتاحي.
+/// بند في القيد المقترح (`proposed`) — السيرفر هو اللي بيحسبه.
 class OpeningLine {
   const OpeningLine({
     required this.code,
     required this.name,
-    this.kind = '',
-    this.physical,
-    this.ledger,
-    this.opening,
-    this.note = '',
+    this.debit = 0,
+    this.credit = 0,
   });
 
   final String code;
   final String name;
-
-  /// inventory / receivable / payable / cash / bank / equity
-  final String kind;
-  final double? physical;
-  final double? ledger;
-
-  /// الفرق اللي هيتقيد (فيزيائي − دفاتر) — جاي من السيرفر.
-  final double? opening;
-  final String note;
-
-  bool get isCashOrBank => kind == 'cash' || kind == 'bank';
-  bool get isEquity => kind == 'equity' || code == '3010';
+  final double debit;
+  final double credit;
 
   factory OpeningLine.fromJson(Map<String, dynamic> j) {
-    double? num_(Object? v) {
-      if (v == null) return null;
-      if (v is num) return v.toDouble();
-      final text = v.toString().trim();
-      if (text.isEmpty) return null;
-      return double.tryParse(text.replaceAll(',', ''));
-    }
-
     return OpeningLine(
       code: (j['account_code'] ?? j['code'] ?? '').toString(),
       name: (j['name'] ?? j['account_name'] ?? '').toString(),
-      kind: (j['kind'] ?? j['type'] ?? '').toString(),
-      physical: num_(j['physical'] ?? j['physical_value'] ?? j['counted']),
-      ledger: num_(j['ledger'] ?? j['ledger_value']),
-      opening: num_(j['opening'] ?? j['opening_amount'] ?? j['difference']),
-      note: (j['note'] ?? '').toString(),
+      debit: _num(j['debit']) ?? 0,
+      credit: _num(j['credit']) ?? 0,
     );
   }
+}
 
-  Map<String, dynamic> toJson() => {
-        'account_code': code,
-        'name': name,
-        'kind': kind,
-        'physical': physical,
-        'ledger': ledger,
-        'opening': opening,
-        'note': note,
-      };
+/// سطر في `detail`: المعدود، رصيد الدفاتر، والفرق اللي هيتقيد.
+class OpeningDetail {
+  const OpeningDetail({required this.key, this.counted, this.ledger, this.opening});
+
+  /// inventory / receivables / payables / cash / bank
+  final String key;
+  final double? counted;
+  final double? ledger;
+  final double? opening;
+
+  factory OpeningDetail.fromJson(String key, Map<String, dynamic> j) => OpeningDetail(
+        key: key,
+        counted: _num(j['counted']),
+        ledger: _num(j['ledger']),
+        opening: _num(j['opening']),
+      );
+}
+
+/// صنف عليه كمية مخزون بتكلفة صفر — محتاج تكلفة قبل ما افتتاحي المخزون يبقى صح.
+class NoCostItem {
+  const NoCostItem({required this.id, required this.name, this.qty = 0, this.value = 0});
+
+  final int id;
+  final String name;
+  final double qty;
+  final double value;
+
+  factory NoCostItem.fromJson(Map<String, dynamic> j) => NoCostItem(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        name: (j['name'] ?? '').toString(),
+        qty: _num(j['qty']) ?? 0,
+        value: _num(j['value']) ?? 0,
+      );
+}
+
+/// قيد الافتتاح اليدوي المسجَّل بالفعل (لو موجود).
+class PostedOpening {
+  const PostedOpening({this.id = 0, this.code = '', this.entryDate = ''});
+
+  final int id;
+  final String code;
+  final String entryDate;
+
+  factory PostedOpening.fromJson(Map<String, dynamic> j) => PostedOpening(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        code: (j['code'] ?? '').toString(),
+        entryDate: (j['entry_date'] ?? '').toString(),
+      );
+}
+
+double? _num(Object? v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  final text = v.toString().trim();
+  if (text.isEmpty) return null;
+  return double.tryParse(text.replaceAll(',', ''));
 }
 
 /// رد `GET /api/accounting/opening`.
 class OpeningBalances {
   const OpeningBalances({
     required this.asOf,
-    required this.lines,
+    this.posted,
+    this.proposed = const [],
+    this.noCostItems = const [],
+    this.details = const [],
     this.equity,
-    this.exists = false,
-    this.entryCode = '',
-    this.cash,
-    this.bank,
+    this.totalDebit,
+    this.totalCredit,
   });
 
   final String asOf;
-  final List<OpeningLine> lines;
 
-  /// سطر موازنة حقوق الملكية (3010) لو جاي منفصل.
-  final OpeningLine? equity;
+  /// القيد اليدوي المسجَّل (null لو مفيش).
+  final PostedOpening? posted;
 
-  /// فيه قيد افتتاحي بالفعل؟
-  final bool exists;
-  final String entryCode;
-  final double? cash;
-  final double? bank;
+  /// البنود اللي السيرفر بيقترحها.
+  final List<OpeningLine> proposed;
+  final List<NoCostItem> noCostItems;
+  final List<OpeningDetail> details;
+  final double? equity;
+  final double? totalDebit;
+  final double? totalCredit;
 
-  List<OpeningLine> get allLines => [
-        ...lines,
-        if (equity != null) equity!,
-      ];
+  bool get hasPosted => posted != null;
 
   factory OpeningBalances.fromJson(Map<String, dynamic> j) {
-    final rawLines = j['lines'];
-    final lines = <OpeningLine>[];
-    OpeningLine? equity;
-    if (rawLines is List) {
-      for (final raw in rawLines.whereType<Map>()) {
-        final line = OpeningLine.fromJson(Map<String, dynamic>.from(raw));
-        if (line.isEquity) {
-          equity = line;
-        } else {
-          lines.add(line);
+    final proposed = <OpeningLine>[];
+    for (final raw in (j['proposed'] as List?) ?? const []) {
+      if (raw is Map) proposed.add(OpeningLine.fromJson(Map<String, dynamic>.from(raw)));
+    }
+    final noCost = <NoCostItem>[];
+    for (final raw in (j['no_cost_items'] as List?) ?? const []) {
+      if (raw is Map) noCost.add(NoCostItem.fromJson(Map<String, dynamic>.from(raw)));
+    }
+    final details = <OpeningDetail>[];
+    final rawDetail = j['detail'];
+    if (rawDetail is Map) {
+      for (final entry in rawDetail.entries) {
+        if (entry.value is Map) {
+          details.add(OpeningDetail.fromJson(
+              entry.key.toString(), Map<String, dynamic>.from(entry.value as Map)));
         }
       }
     }
-    final eq = j['equity'] ?? j['equity_line'];
-    if (eq is Map) {
-      equity = OpeningLine.fromJson({...Map<String, dynamic>.from(eq), 'kind': 'equity'});
-    }
-    double? num_(Object? v) {
-      if (v == null) return null;
-      if (v is num) return v.toDouble();
-      final text = v.toString().trim();
-      return text.isEmpty ? null : double.tryParse(text.replaceAll(',', ''));
-    }
-
+    final postedRaw = j['posted'];
+    final totals = j['totals'];
     return OpeningBalances(
       asOf: (j['as_of'] ?? '').toString(),
-      lines: lines,
-      equity: equity,
-      exists: j['exists'] == true || j['opening_exists'] == true,
-      entryCode: (j['entry_code'] ?? j['code'] ?? '').toString(),
-      cash: num_(j['cash']),
-      bank: num_(j['bank']),
+      posted: postedRaw is Map ? PostedOpening.fromJson(Map<String, dynamic>.from(postedRaw)) : null,
+      proposed: proposed,
+      noCostItems: noCost,
+      details: details,
+      equity: _num(j['equity']),
+      totalDebit: totals is Map ? _num(totals['debit']) : null,
+      totalCredit: totals is Map ? _num(totals['credit']) : null,
     );
   }
 }
 
-/// نتيجة ترحيل قيد الافتتاح.
+/// نتيجة ترحيل قيد الافتاح.
 class OpeningPostResult {
-  const OpeningPostResult({required this.ok, this.message = '', this.exists = false, this.entryCode = ''});
+  const OpeningPostResult({
+    required this.ok,
+    this.message = '',
+    this.exists = false,
+    this.forbidden = false,
+    this.entryCode = '',
+  });
 
   final bool ok;
   final String message;
 
   /// السيرفر رفض لأن فيه قيد افتتاحي بالفعل (409 opening_exists).
   final bool exists;
+
+  /// الدور أقل من manager (403).
+  final bool forbidden;
   final String entryCode;
 }
 
-/// مستودع الأرصدة الافتتاحية — كل الحساب على السيرفر، والتطبيق بيبعت الأرقام
-/// المعدّلة بس (مفيش أي حساب افتتاحي محلي).
+/// مستودع الأرصدة الافتتاحية — كل الحساب على السيرفر.
+///
+/// التطبيق بيبعت `cash` و`bank` بس في POST، والسيرفر بيحسب المخزون والعملاء
+/// والموردين والفرق على 3010 لوحده. مفيش أي حساب محلي.
 class OpeningRepository {
   OpeningRepository({this.api});
 
@@ -150,6 +180,8 @@ class OpeningRepository {
     return client;
   }
 
+  /// GET: بيرجّع المقترح والتفاصيل. `cash`/`bank` اختياريين — من غيرهم
+  /// السيرفر بيستخدم أرصدة الدفاتر (يعني الفرق صفر).
   Future<OpeningBalances> fetch({required String asOf, double? cash, double? bank}) async {
     final client = await _client();
     final query = <String>[
@@ -161,26 +193,18 @@ class OpeningRepository {
     return OpeningBalances.fromJson(res);
   }
 
-  /// ترحيل قيد الافتتاح. `replace` بيسمح بالكتابة فوق قيد موجود.
+  /// POST: `cash` و`bank` بس. `replace` بيمسح القيد اليدوي القديم ويكتب الجديد.
   Future<OpeningPostResult> post({
     required String asOf,
-    required List<OpeningLine> lines,
+    required double cash,
+    required double bank,
     bool replace = false,
   }) async {
     final client = await _client();
-    final body = {
+    final body = <String, dynamic>{
       'as_of': asOf,
-      'lines': [
-        for (final line in lines)
-          if (line.code.trim().isNotEmpty && (line.opening ?? 0) != 0)
-            {
-              'account_code': line.code.trim(),
-              // الرصيد الموجب مدين، والسالب دائن — والسيرفر هو اللي بيتحقق.
-              'debit': (line.opening ?? 0) > 0 ? (line.opening ?? 0).abs() : 0,
-              'credit': (line.opening ?? 0) < 0 ? (line.opening ?? 0).abs() : 0,
-              if (line.note.trim().isNotEmpty) 'note': line.note.trim(),
-            },
-      ],
+      'cash': double.parse(cash.toStringAsFixed(2)),
+      'bank': double.parse(bank.toStringAsFixed(2)),
       if (replace) 'replace': true,
     };
     try {
@@ -188,11 +212,11 @@ class OpeningRepository {
       final code = (res['entry_code'] ?? res['code'] ?? '').toString();
       return OpeningPostResult(ok: true, entryCode: code);
     } on ApiException catch (e) {
-      final exists = e.status == 409 || e.code == 'opening_exists';
       return OpeningPostResult(
         ok: false,
         message: e.message,
-        exists: exists,
+        exists: e.status == 409 || e.code == 'opening_exists',
+        forbidden: e.status == 403,
         entryCode: (e.data['entry_code'] ?? e.data['code'] ?? '').toString(),
       );
     }
