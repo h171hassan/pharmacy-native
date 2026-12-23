@@ -12,8 +12,20 @@ ApiClient _client(MockClient mock) =>
 
 Map<String, dynamic> _empty() => {'ok': true, 'accounts': [], 'trial': [], 'entries': []};
 
+/// سيرفر فيه حسابات مسجلة — القيود محتاجة حسابات حقيقية من السيرفر.
+Map<String, dynamic> _withAccounts() => {
+      'ok': true,
+      'accounts': [
+        {'code': '1100', 'name': 'نقدية', 'type': 'asset', 'balance': 0},
+        {'code': '3100', 'name': 'رأس المال', 'type': 'equity', 'balance': 0},
+      ],
+      'trial': [],
+      'entries': [],
+    };
+
 void main() {
-  testWidgets('دليل الحسابات: السيرفر فاضي → الشجرة الأساسية ظاهرة + زرار إضافة حساب', (tester) async {
+  testWidgets('دليل الحسابات: السيرفر فاضي → رسالة واضحة، مفيش حسابات مخترعة بأرصدة صفر',
+      (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 1500));
     final mock = MockClient((req) async => http.Response(jsonEncode(_empty()), 200,
         headers: {'content-type': 'application/json'}));
@@ -21,9 +33,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('دليل الحسابات'));
     await tester.pumpAndSettle();
-    // الحسابات الأساسية بتظهر حتى بدون بيانات من السيرفر
-    expect(find.text('1010 · نقدية'), findsOneWidget);
-    expect(find.text('2010 · موردين'), findsOneWidget);
+    // مفيش قايمة مكتوبة في الكود: رسالة إن مفيش حسابات على السيرفر + زرار الإضافة.
+    expect(find.textContaining('مفيش حسابات مسجلة على السيرفر'), findsWidgets);
+    expect(find.text('1010 · نقدية'), findsNothing);
+    expect(find.text('2010 · موردين'), findsNothing);
     expect(find.text('إضافة حساب'), findsOneWidget);
   });
 
@@ -121,7 +134,8 @@ void main() {
     Map<String, dynamic>? body;
     final mock = MockClient((req) async {
       if (req.method == 'POST') body = jsonDecode(req.body) as Map<String, dynamic>;
-      return http.Response(jsonEncode(_empty()), 200, headers: {'content-type': 'application/json'});
+      return http.Response(jsonEncode(_withAccounts()), 200,
+          headers: {'content-type': 'application/json'});
     });
     await tester.pumpWidget(MaterialApp(home: AccountingScreen(api: _client(mock), role: 'owner')));
     await tester.pumpAndSettle();
@@ -154,7 +168,8 @@ void main() {
     var posts = 0;
     final mock = MockClient((req) async {
       if (req.method == 'POST') posts++;
-      return http.Response(jsonEncode(_empty()), 200, headers: {'content-type': 'application/json'});
+      return http.Response(jsonEncode(_withAccounts()), 200,
+          headers: {'content-type': 'application/json'});
     });
     await tester.pumpWidget(MaterialApp(home: AccountingScreen(api: _client(mock), role: 'owner')));
     await tester.pumpAndSettle();

@@ -28,7 +28,7 @@ void main() {
   });
 
   group('قراءة تقرير السيرفر', () {
-    test('أرقام نصية وفاضية بتتقري صح والصافي = ربح − مصروفات', () {
+    test('أرقام نصية وفاضية بتتقري صح، والصافي من أرقام الأستاذ بس', () {
       final data = ReportData.fromJson({
         'summary': {'n': '12', 'total': '1223.9', 'cash': 622.3, 'credit': '', 'insurance': null},
         'profit': {'p': '356', 'cogs': 838},
@@ -47,10 +47,24 @@ void main() {
       expect(data.grossProfit, 356);
       expect(data.cogs, 838);
       expect(data.expenses, 28703);
-      expect(data.net, 356 - 28703);
+      // مفيش profit_ledger/expenses_ledger في الرد → مفيش صافي محسوب في التطبيق.
+      expect(data.net, isNull);
       expect(data.top.first.cls, 'A');
       expect(data.top.first.name, 'بانادول');
       expect(data.dead.single.lastSale, '');
+    });
+
+    test('الصافي بيتحسب من ربح ومصروفات الأستاذ اللي راجعين من السيرفر', () {
+      final data = ReportData.fromJson({
+        'summary': {'n': 1, 'total': 100},
+        'profit': {'p': 30, 'cogs': 70},
+        'expenses': {'t': 5},
+        'profit_ledger': 42.5,
+        'expenses_ledger': 12.25,
+      });
+      expect(data.profitLedger, 42.5);
+      expect(data.expensesLedger, 12.25);
+      expect(data.net, closeTo(30.25, 0.001));
     });
 
     test('تواريخ الفترات', () {
@@ -75,7 +89,14 @@ void main() {
         expect(req.url.path, '/api/reports');
         expect(req.url.queryParameters['from'], '2026-12-01');
         return http.Response(
-          jsonEncode({'ok': true, 'summary': {'n': 2, 'total': 100}, 'profit': {'p': 30, 'cogs': 70}, 'expenses': {'t': 5}}),
+          jsonEncode({
+            'ok': true,
+            'summary': {'n': 2, 'total': 100},
+            'profit': {'p': 30, 'cogs': 70},
+            'expenses': {'t': 5},
+            'profit_ledger': 30,
+            'expenses_ledger': 5,
+          }),
           200,
           headers: {'content-type': 'application/json'},
         );
@@ -85,7 +106,7 @@ void main() {
       expect(data.summary.total, 100);
       final cached = await repo.cached(from: '2026-12-01', to: '2026-12-22');
       expect(cached, isNotNull);
-      expect(cached!.net, 25);
+      expect(cached!.net, 25, reason: 'الصافي من أرقام الأستاذ المحفوظة');
       expect(cached.fetchedAt, isNotNull);
     });
   });

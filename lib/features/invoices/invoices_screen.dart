@@ -12,7 +12,9 @@ import '../../data/receipt_from_records.dart';
 import '../../data/return_math.dart';
 import '../../data/return_repository.dart';
 import '../../data/sale_repository.dart';
+import '../../data/api_client.dart';
 import '../../data/settings_repository.dart';
+import '../../data/sync_engine.dart';
 import '../../widgets/common.dart';
 import '../../widgets/invoice_document.dart';
 
@@ -537,13 +539,42 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         method: method,
         userName: widget.userName,
       );
+      // بنرفع الطابور فورًا ونقرا حالة التحصيل: السيرفر بيحدد سقف الباقي
+      // ولو رفض، بنعرض رفضه بدل ما نقول «اتحصل».
+      String? rejection;
+      String status = 'pending';
+      try {
+        final api = await ApiClient.fromSettings();
+        await SyncEngine(api: api).push();
+        final state = await sales.collectState(row.id);
+        status = state.status;
+        rejection = state.status == 'failed'
+            ? (state.error ?? tr('السيرفر رفض التحصيل'))
+            : null;
+      } catch (e) {
+        // مفيش نت — التحصيل مستني المزامنة، وده مش رفض.
+        status = 'pending';
+      }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(trf('اتحصل {amount} ج.م — رصيد العميل بقى {balance} ج.م', {
-          'amount': value.toStringAsFixed(2),
-          'balance': balance.toStringAsFixed(2),
-        })),
-      ));
+      if (rejection != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: PharmColors.danger,
+          content: Text(trf('السيرفر رفض التحصيل: {reason} — المبلغ رجع زي ما كان', {
+            'reason': rejection,
+          })),
+        ));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(status == 'done'
+              ? trf('اتحصل {amount} ج.م — رصيد العميل بقى {balance} ج.م', {
+                  'amount': value.toStringAsFixed(2),
+                  'balance': balance.toStringAsFixed(2),
+                })
+              : trf('التحصيل اتسجل ({amount} ج.م) ومستني المزامنة', {
+                  'amount': value.toStringAsFixed(2),
+                })),
+        ));
+      }
       _load();
     } catch (e) {
       if (!mounted) return;

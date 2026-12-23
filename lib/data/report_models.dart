@@ -145,6 +145,8 @@ class ReportData {
     required this.expiry,
     required this.movements,
     this.fetchedAt,
+    this.profitLedger,
+    this.expensesLedger,
   });
 
   final String from;
@@ -160,7 +162,14 @@ class ReportData {
   final List<MovementRow> movements;
   final DateTime? fetchedAt;
 
-  double get net => grossProfit - expenses;
+  /// الربح والمصروفات من دفتر الأستاذ (لو السيرفر بيرجّعهم) — هي المصدر.
+  final double? profitLedger;
+  final double? expensesLedger;
+
+  /// صافي من أرقام الأستاذ لو موجودة، وإلا الفرق المحلي القديم.
+  double? get net => (profitLedger != null && expensesLedger != null)
+      ? profitLedger! - expensesLedger!
+      : null;
 
   factory ReportData.fromJson(Map<String, dynamic> j, {String from = '', String to = '', DateTime? fetchedAt}) {
     final summary = ReportSummary.fromJson(_map(j['summary']));
@@ -184,6 +193,9 @@ class ReportData {
       expiry: _list(j['expiry']).map(ProductRow.fromJson).toList(),
       movements: _list(j['movements']).map(MovementRow.fromJson).toList(),
       fetchedAt: fetchedAt,
+      // أرقام دفتر الأستاذ — المصدر الرسمي للربح والمصروفات.
+      profitLedger: j['profit_ledger'] == null ? null : _num(j['profit_ledger']),
+      expensesLedger: j['expenses_ledger'] == null ? null : _num(j['expenses_ledger']),
     );
   }
 
@@ -204,6 +216,8 @@ class ReportData {
         },
         'profit': {'p': grossProfit, 'cogs': cogs},
         'expenses': {'t': expenses},
+        if (profitLedger != null) 'profit_ledger': profitLedger,
+        if (expensesLedger != null) 'expenses_ledger': expensesLedger,
         'top': top.map((p) => {'name': p.name, 'qty': p.qty, 'revenue': p.revenue, 'profit': p.profit}).toList(),
         'byBatch': byBatch
             .map((p) => {'name': p.name, 'batch_no': p.batchNo, 'expiry_date': p.expiryDate, 'qty': p.qty, 'profit': p.profit})

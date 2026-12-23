@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
+import '../../data/amount_reader.dart';
 import '../../data/api_client.dart';
+import '../../data/opening_repository.dart';
 import '../../widgets/common.dart';
+import 'opening_balances_screen.dart';
 import 'accounting_reports_view.dart';
 
 /// الحسابات العامة (للمالك/المدير): دليل الحسابات، ميزان المراجعة، دفتر اليومية.
@@ -80,7 +83,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           appBar: AppBar(
             title: Text(tr('الحسابات العامة')),
@@ -95,6 +98,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
               Tab(text: tr('دليل الحسابات')),
               Tab(text: tr('دفتر اليومية')),
               Tab(text: tr('التقارير')),
+              Tab(text: tr('الأرصدة الافتتاحية')),
             ]),
           ),
           body: _loading
@@ -106,6 +110,9 @@ class _AccountingScreenState extends State<AccountingScreen> {
                       _accountsTab(),
                       _entriesTab(),
                       _reportsTab(),
+                      OpeningBalancesScreen(
+                        repository: OpeningRepository(api: _api),
+                      ),
                     ]),
         ),
       ),
@@ -122,48 +129,101 @@ class _AccountingScreenState extends State<AccountingScreen> {
     if (_trial.isEmpty) {
       return EmptyState(tr('مفيش بيانات'), icon: Icons.balance_outlined, hint: tr('ميزان المراجعة بيتكوّن من القيود'), onRefresh: _load);
     }
-    final totalDebit = _trial.fold<double>(0, (s, r) => s + _n(r['debit']));
-    final totalCredit = _trial.fold<double>(0, (s, r) => s + _n(r['credit']));
+    final reader = AmountReader();
+    // كل حساب ليه أي رصيد بيظهر — مفيش صف بيتخفي لأن مدينه ودائنه صفر.
+    final rows = [
+      for (final row in _trial)
+        if (reader.orZero(row['debit'], tr('مدين')) != 0 ||
+            reader.orZero(row['credit'], tr('دائن')) != 0 ||
+            reader.orZero(row['signed_balance'] ?? row['balance'], tr('الرصيد')) != 0)
+          row,
+    ];
+    var totalDebit = 0.0;
+    var totalCredit = 0.0;
+    for (final row in rows) {
+      totalDebit += reader.orZero(row['debit'], tr('مدين'));
+      totalCredit += reader.orZero(row['credit'], tr('دائن'));
+    }
+    final gap = double.parse((totalDebit - totalCredit).toStringAsFixed(2));
+    final balanced = gap.abs() < 0.005;
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        for (final row in _trial)
-          if (_n(row['debit']) != 0 || _n(row['credit']) != 0)
-            PharmCard(
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${row['code']} · ${row['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        Text(_typeLabel('${row['type']}'), style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+        if (reader.warning != null) _warnBox(reader.warning!),
+        if (!balanced)
+          _warnBox(trf('المدين مش مساوي للدائن — الفرق {amount} ج.م', {
+            'amount': gap.abs().toStringAsFixed(2),
+          }))
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_outline_rounded, size: 16, color: PharmColors.primary),
+                const SizedBox(width: 6),
+                Text(tr('المدين = الدائن — الدفاتر متوازنة'),
+                    style: const TextStyle(fontSize: 11.5, color: PharmColors.primary)),
+              ],
+            ),
+          ),
+        for (final row in rows)
+          PharmCard(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${tr('مدين')} ${_n(row['debit']).toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5)),
-                      Text('${tr('دائن')} ${_n(row['credit']).toStringAsFixed(2)}',
-                          style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
-                      Text(_n(row['balance']).toStringAsFixed(2),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Text('${row['code']} · ${row['name']}',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(_typeLabel('${row['type']}'),
+                          style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                     ],
                   ),
-                ],
-              ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('${tr('مدين')} ${reader.text(row['debit'], tr('مدين'))}',
+                        style: const TextStyle(fontSize: 11.5)),
+                    Text('${tr('دائن')} ${reader.text(row['credit'], tr('دائن'))}',
+                        style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+                    Text(reader.text(row['signed_balance'] ?? row['balance'], tr('الرصيد')),
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ],
             ),
+          ),
         const SizedBox(height: 12),
         PharmCard(
           padding: const EdgeInsets.all(12),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('الإجمالي'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              const Spacer(),
-              Text('${tr('مدين')} ${totalDebit.toStringAsFixed(2)} · ${tr('دائن')} ${totalCredit.toStringAsFixed(2)}',
-                  style: const TextStyle(fontSize: 12)),
+              Row(
+                children: [
+                  Text(tr('الإجمالي'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                        '${tr('مدين')} ${totalDebit.toStringAsFixed(2)} · ${tr('دائن')} ${totalCredit.toStringAsFixed(2)}',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+              if (!balanced)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    trf('فرق غير متوازن: {amount} ج.م — راجع القيود قبل ما تعتمد أي تقرير.', {
+                      'amount': gap.abs().toStringAsFixed(2),
+                    }),
+                    style: const TextStyle(fontSize: 11.5, color: PharmColors.danger, fontWeight: FontWeight.w600),
+                  ),
+                ),
             ],
           ),
         ),
@@ -171,6 +231,26 @@ class _AccountingScreenState extends State<AccountingScreen> {
       ],
     );
   }
+
+  Widget _warnBox(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: PharmColors.warn.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: PharmColors.warn.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warn),
+              const SizedBox(width: 6),
+              Expanded(child: Text(text, style: const TextStyle(fontSize: 11.5, color: PharmColors.warn))),
+            ],
+          ),
+        ),
+      );
 
   String _typeLabel(String type) => switch (type) {
         'asset' => tr('أصول'),
@@ -181,40 +261,9 @@ class _AccountingScreenState extends State<AccountingScreen> {
         _ => type,
       };
 
-  /// شجرة الحسابات الأساسية — بتتعرض حتى لو السيرفر رجّع قايمة فاضية.
-  /// دليل الحسابات الفعلي في النظام (21 حساب) — بيتعرض بأرصدة صفر
-  /// لما السيرفر يرجّع قايمة فاضية أو مفيش قيود مسجلة.
-  static List<({String code, String name, String type})> get _seedAccounts => [
-        (code: '1000', name: tr('أصول'), type: 'asset'),
-        (code: '1010', name: tr('نقدية'), type: 'asset'),
-        (code: '1020', name: tr('بنك/كروت'), type: 'asset'),
-        (code: '1030', name: tr('مخزون'), type: 'asset'),
-        (code: '1040', name: tr('عملاء'), type: 'asset'),
-        (code: '1050', name: tr('تأمين'), type: 'asset'),
-        (code: '2000', name: tr('خصوم'), type: 'liability'),
-        (code: '2010', name: tr('موردين'), type: 'liability'),
-        (code: '2020', name: tr('رواتب مستحقة'), type: 'liability'),
-        (code: '2030', name: tr('ضريبة'), type: 'liability'),
-        (code: '3000', name: tr('حقوق ملكية'), type: 'equity'),
-        (code: '3010', name: tr('رأس مال'), type: 'equity'),
-        (code: '3020', name: tr('أرباح محتجزة'), type: 'equity'),
-        (code: '4000', name: tr('إيرادات'), type: 'revenue'),
-        (code: '4010', name: tr('مبيعات أدوية'), type: 'revenue'),
-        (code: '4020', name: tr('توصيل'), type: 'revenue'),
-        (code: '5000', name: tr('مصروفات'), type: 'expense'),
-        (code: '5010', name: tr('تكلفة مبيعات'), type: 'expense'),
-        (code: '5020', name: tr('تشغيل'), type: 'expense'),
-        (code: '5030', name: tr('رواتب وعمولات'), type: 'expense'),
-        (code: '5040', name: tr('خصومات ومرتجع'), type: 'expense'),
-      ];
-
   Widget _accountsTab() {
-    final rows = _accounts.isEmpty
-        ? [
-            for (final a in _seedAccounts)
-              {'code': a.code, 'name': a.name, 'type': a.type, 'balance': 0},
-          ]
-        : _accounts;
+    final reader = AmountReader();
+    final rows = _accounts;
     return Column(
       children: [
         Padding(
@@ -224,7 +273,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
               Expanded(
                 child: Text(
                   _accounts.isEmpty
-                      ? tr('دليل الحسابات الافتراضي — مفيش حسابات مسجلة على السيرفر لسه')
+                      ? tr('مفيش حسابات مسجلة على السيرفر لسه.')
                       : trf('{count} حساب', {'count': '${_accounts.length}'}),
                   style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
                 ),
@@ -238,19 +287,30 @@ class _AccountingScreenState extends State<AccountingScreen> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              for (final acc in rows)
-                ListTile(
-                  dense: true,
-                  title: Text('${acc['code']} · ${acc['name']}', style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(_typeLabel('${acc['type']}'), style: const TextStyle(fontSize: 11)),
-                  trailing: Text(_n(acc['balance']).toStringAsFixed(2),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          child: rows.isEmpty
+              // مفيش أرصدة مزيفة: مفيش قايمة حسابات من السيرفر = رسالة واضحة.
+              ? EmptyState(tr('مفيش حسابات مسجلة على السيرفر لسه.'),
+                  icon: Icons.account_tree_outlined,
+                  hint: tr('دليل الحسابات بيتسحب من السيرفر — ضيف حساب أو حدّث.'),
+                  onRefresh: _load)
+              : ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    if (reader.warning != null) _warnBox(reader.warning!),
+                    for (final acc in rows)
+                      ListTile(
+                        dense: true,
+                        title: Text('${acc['code']} · ${acc['name']}',
+                            style: const TextStyle(fontSize: 13)),
+                        subtitle: Text(_typeLabel('${acc['type']}'),
+                            style: const TextStyle(fontSize: 11)),
+                        trailing: Text(
+                            reader.text(acc['signed_balance'] ?? acc['balance'],
+                                '${acc['code']} · ${tr('الرصيد')}'),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                  ],
                 ),
-            ],
-          ),
         ),
       ],
     );
@@ -326,12 +386,14 @@ class _AccountingScreenState extends State<AccountingScreen> {
   /// قيد يومية يدوي: تاريخ + بيان + سطور، والسيرفر يرفض لو المدين ≠ الدائن.
   Future<void> _addEntry() async {
     final description = TextEditingController();
+    // الحسابات من السيرفر بس — مفيش قايمة مكتوبة في الكود.
     final accounts = [
-      for (final a in (_accounts.isEmpty
-          ? [for (final s in _seedAccounts) {'code': s.code, 'name': s.name}]
-          : _accounts))
-        '${a['code']} · ${a['name']}',
+      for (final a in _accounts) '${a['code']} · ${a['name']}',
     ];
+    if (accounts.isEmpty) {
+      setState(() => _error = tr('مفيش حسابات مسجلة على السيرفر لسه — أضف حساب الأول.'));
+      return;
+    }
     final debitCode = TextEditingController();
     final creditCode = TextEditingController();
     final amount = TextEditingController();

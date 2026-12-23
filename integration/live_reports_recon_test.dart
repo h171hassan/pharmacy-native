@@ -72,7 +72,12 @@ void main() {
     // ٢) الحساب: طرق الدفع = الإجمالي، والصافي = الربح − المصروفات
     final methods = all.summary.cash + all.summary.card + all.summary.wallet + all.summary.credit + all.summary.insurance;
     expect(_r(methods), _r(all.summary.total), reason: 'مجموع طرق الدفع لازم يساوي الإجمالي');
-    expect(_r(all.net), _r(all.grossProfit - all.expenses), reason: 'الصافي = مجمل الربح − المصروفات');
+    // الصافي بقى من أرقام دفتر الأستاذ لما السيرفر يرجّعها (profit_ledger /
+    // expenses_ledger)، وإلا بيبقى null ومفيش مقارنة محلية.
+    if (all.net != null) {
+      expect(_r(all.net!), _r((all.profitLedger ?? all.grossProfit) - (all.expensesLedger ?? all.expenses)),
+          reason: 'الصافي = ربح الأستاذ − مصروفات الأستاذ');
+    }
     // الضريبة ممكن تكون داخل السعر (tax_included) — بنقارن حسب إعداد السيرفر.
     final settings = await api.raw('GET', '/api/settings');
     final settingsMap = Map<String, dynamic>.from(settings['settings'] as Map? ?? const {});

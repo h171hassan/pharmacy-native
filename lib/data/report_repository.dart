@@ -28,6 +28,20 @@ class ReportRepository {
     return client;
   }
 
+  /// صافي الربح من دفتر الأستاذ (`/api/accounting/pnl`) — مصدر واحد للربح.
+  /// التطبيق مابيحسبش صافي ربح تاني بنفسه.
+  Future<({double? net, String? error})> ledgerNet({required String from, required String to}) async {
+    try {
+      final client = await _client();
+      final res = await client.raw('GET', '/api/accounting/pnl?from=$from&to=$to');
+      final raw = res['net_profit'] ?? res['net'];
+      final value = raw is num ? raw.toDouble() : double.tryParse('${raw ?? ''}'.trim());
+      return (net: value, error: null);
+    } catch (e) {
+      return (net: null, error: '$e');
+    }
+  }
+
   /// بيجيب تقرير من السيرفر ويحفظ نسخة محلية. لو النت قطع بيرمي الخطأ،
   /// والشاشة بتستخدم [cached] عشان تعرض آخر تقرير.
   Future<ReportData> fetch({required String from, required String to, int? branchId}) async {

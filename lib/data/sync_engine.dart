@@ -94,6 +94,11 @@ class SyncEngine {
           await db.update('outbox', {'status': 'conflict', 'last_error': e.message},
               where: 'id = ?', whereArgs: [id]);
           conflicts++;
+          // تحصيل آجل مرفوض (409/422 = رفض نهائي من السيرفر): المبلغ المحلي
+          // بيرجع فورًا — السيرفر بيحدد سقف الباقي والتطبيق مش بيفترض نجاح.
+          if (entity == 'sale_collect' && localId != null) {
+            await _revertCollect(db, localId, payload);
+          }
         } else if (e.isNetwork) {
           // شبكة قطعت — نوقف المحاولة دلوقتي وأي سطر بعده يستنى دوره.
           await db.update('outbox', {'last_error': e.message}, where: 'id = ?', whereArgs: [id]);
@@ -125,6 +130,12 @@ class SyncEngine {
           // وإلا الجهاز يبقى فيه كمية مش موجودة على السيرفر.
           if (giveUp && entity == 'return' && localId != null) {
             await _revertReturn(db, localId);
+          }
+          // تحصيل آجل اترفض نهائيًا (السيرفر بيحدد سقف الباقي): المبلغ اللي
+          // اتسجل محليًا بيرجع، ورصيد العميل بيرجع زي ما كان — مفيش «تم الدفع»
+          // وهمي على الجهاز.
+          if (giveUp && entity == 'sale_collect' && localId != null) {
+            await _revertCollect(db, localId, payload);
           }
           // إغلاق وردية اترفض: بنفتحها تاني محليًا عشان الكاشير ما يفضلش
           // مقفول على جهازه والسيرفر لسه شايفها مفتوحة.
@@ -395,6 +406,42 @@ class SyncEngine {
       await db.delete('returns', where: 'id = ?', whereArgs: [returnId]);
     } catch (_) {
       // القاعدة مش متاحة — بنكمل.
+    }
+  }
+
+  /// رجوع تحصيل آجل اترفض نهائيًا: نرجّع credit_collected ونزوّد رصيد العميل
+  /// بالمبلغ اللي كنا لسه شايلينه عليه.
+  Future<void> _revertCollect(Database db, int saleId, Map<String, dynamic> payload) async {
+    final amount = _numOrNull(payload['amount']) ?? 0;
+    try {
+      final rows = await db.query('sales',
+          columns: ['credit_collected', 'credit_collected_at', 'customer_id'],
+          where: 'id = ?',
+          whereArgs: [saleId],
+          limit: 1);
+      if (rows.isEmpty) return;
+      final collected = _numOrNull(rows.first['credit_collected']) ?? 0;
+      final left = collected - amount;
+      final restored = left > 0.005 ? left : 0.0;
+      await db.update(
+        'sales',
+        {
+          'credit_collected': restored,
+          'credit_collected_at': restored > 0 ? rows.first['credit_collected_at'] : null,
+        },
+        where: 'id = ?',
+        whereArgs: [saleId],
+      );
+      final customerId = (rows.first['customer_id'] as num?)?.toInt() ??
+          (payload['local_customer_id'] as num?)?.toInt();
+      if (customerId != null && amount > 0) {
+        await db.rawUpdate(
+          'UPDATE customers SET balance = ROUND((COALESCE(balance, 0) + ?) * 100) / 100 WHERE id = ?',
+          [amount, customerId],
+        );
+      }
+    } catch (_) {
+      // الفاتورة/العميل مش موجود — بنكمل.
     }
   }
 

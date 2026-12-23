@@ -365,6 +365,25 @@ class SaleRepository {
     });
   }
 
+  /// حالة رفع تحصيل الآجل: done / pending / failed مع رسالة السيرفر.
+  Future<({String status, String? error})> collectState(int saleId) async {
+    final db = await _db;
+    if (db == null) return (status: 'pending', error: null);
+    final rows = await db.query('outbox',
+        where: "entity = 'sale_collect' AND local_id = ?",
+        whereArgs: [saleId],
+        orderBy: 'id DESC',
+        limit: 1);
+    if (rows.isEmpty) return (status: 'done', error: null);
+    final status = (rows.first['status'] ?? '').toString();
+    final error = (rows.first['last_error'] ?? '').toString();
+    if (status == 'done') return (status: 'done', error: null);
+    if (status == 'failed' || status == 'conflict') {
+      return (status: 'failed', error: error.isEmpty ? null : error);
+    }
+    return (status: 'pending', error: error.isEmpty ? null : error);
+  }
+
   /// تعليق فاتورة (من غير خصم من المخزون).
   Future<int> holdSale(Cart cart, {String userName = ''}) async {
     final db = await _db;

@@ -43,6 +43,10 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   late String _to = _presets.last.to;
 
   ReportData? _data;
+
+  /// صافي الربح من دفتر الأستاذ (مصدر واحد) — التطبيق مابيحسبهوش بنفسه.
+  double? _ledgerNet;
+  String? _ledgerNetError;
   late bool _allBranches = widget.branchId == null;
   bool _loading = true;
   bool _stale = false;
@@ -67,9 +71,12 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     });
     try {
       final data = await _repo.fetch(from: _from, to: _to, branchId: _allBranches ? null : widget.branchId);
+      final net = await _repo.ledgerNet(from: _from, to: _to);
       if (!mounted) return;
       setState(() {
         _data = data;
+        _ledgerNet = net.net;
+        _ledgerNetError = net.error;
         _stale = false;
         _loading = false;
       });
@@ -248,11 +255,20 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         children: [
           _stat(tr('المبيعات'), d.summary.total,
               trf('{count} فاتورة', {'count': d.summary.invoices})),
-          _stat(tr('مجمل الربح'), d.grossProfit,
+          _stat(tr('مجمل الربح'), d.profitLedger ?? d.grossProfit,
               trf('تكلفة {amount}', {'amount': _money(d.cogs)})),
-          _stat(tr('المصروفات'), d.expenses,
+          _stat(tr('المصروفات'), d.expensesLedger ?? d.expenses,
               _allBranches ? '' : tr('المصروفات غير المسندة لفرع مش داخلة في فلتر الفرع')),
-          _stat(tr('صافي تقريبي'), d.net, '', accent: true),
+          // الربح من دفتر الأستاذ بس — مفيش رقم تاني محسوب في التطبيق.
+          _stat(
+              tr('صافي الربح (من الأستاذ)'),
+              _ledgerNet ?? d.net ?? double.nan,
+              (_ledgerNet ?? d.net) == null
+                  ? (_ledgerNetError == null
+                      ? tr('بيتجيب من دفتر الأستاذ')
+                      : tr('مش متاح — دفتر الأستاذ مش راجع صافي الربح'))
+                  : '',
+              accent: true),
         ],
       ),
       const SizedBox(height: 10),
@@ -326,7 +342,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         children: [
           Text(label, style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           const SizedBox(height: 4),
-          Text(_money(value),
+          Text(value.isNaN ? '—' : _money(value),
               style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
