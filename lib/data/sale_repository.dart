@@ -9,6 +9,7 @@ import 'cart_math.dart';
 import 'pricing_math.dart';
 import 'pharmacy_code.dart';
 import 'local_db.dart';
+import 'party_models.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
 import 'api_client.dart';
@@ -62,6 +63,12 @@ class SaleRepository {
     /// إجمالي الفاتورة بمعادلة السيرفر (عروض + خصم + ضريبة + تقريب) —
     /// هو المرجع: الإجمالي اللي بيتخزن واللي بيتحسب عليه الباقي.
     CartTotals? totals,
+
+    /// تجاوز حد الائتمان بموافقة مدير (بيتسجل مع الفاتورة والطلب).
+    bool creditOverride = false,
+    String creditOverrideBy = '',
+    String approvalPin = '',
+    String approvalPassword = '',
   }) async {
     final db = await _db;
     final when = now ?? DateTime.now();
@@ -186,6 +193,9 @@ class SaleRepository {
         // العميل لازم يتخزن على الفاتورة — عليه بيانات المرتجع والتقارير.
         'customer_id': customerId,
         'created_at': when.toIso8601String(),
+        'credit_override': creditOverride ? 1 : 0,
+        'credit_override_by': creditOverrideBy.isEmpty ? null : creditOverrideBy,
+        'credit_collected': 0,
       });
 
       for (final item in itemRows) {
@@ -248,6 +258,11 @@ class SaleRepository {
               }
           ],
           // بيانات محلية للعرض بعد المزامنة (السيرفر بيرجع الكود بنفسه)
+          // تجاوز حد الائتمان: بيتسجل مع الفاتورة وبيتبعت للسيرفر مع مين وافق.
+          if (creditOverride) 'credit_override': true,
+          if (creditOverride && approvalPin.isNotEmpty) 'approval_pin': approvalPin,
+          if (creditOverride && approvalPassword.isNotEmpty) 'approval_password': approvalPassword,
+          if (creditOverride && creditOverrideBy.isNotEmpty) 'credit_override_by': creditOverrideBy,
           'local_invoice_no': invoiceNo,
           'local_total': payment.total,
         }),
@@ -263,6 +278,86 @@ class SaleRepository {
         shortages: const [],
         deducted: deducted,
       );
+    });
+  }
+
+  /// الباقي على فاتورة آجل من السيرفر (`GET /api/customers/:id/invoices`).
+  ///
+  /// المرجع هو السيرفر — لأنه بيقل بالمرتجعات كمان. التطبيق مايحسبهوش بنفسه.
+  Future<double?> creditRemainingFromServer({
+    required int customerId,
+    required int saleId,
+    ApiClient? api,
+  }) async {
+    try {
+      final client = api ?? await ApiClient.fromSettings();
+      final res = await client.raw('GET', '/api/customers/$customerId/invoices');
+      final rows = (res['rows'] as List?) ?? const [];
+      for (final raw in rows.whereType<Map>()) {
+        if ((raw['sale_id'] as num?)?.toInt() != saleId) continue;
+        final value = raw['remaining'];
+        final parsed = value is num ? value.toDouble() : double.tryParse('${value ?? ''}');
+        if (parsed != null) return parsed;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// «تم الدفع» على فاتورة آجل: بيسجل التحصيل على الفاتورة، بيقلل رصيد العميل،
+  /// وبيرفع سطر `customer_payment` للسيرفر (نفس مسار تحصيل العملاء الموجود).
+  Future<double> collectCredit(int saleId, {String method = 'cash', String userName = ''}) async {
+    final db = await _db;
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
+    return db.transaction((txn) async {
+      final rows = await txn.query('sales', where: 'id = ?', whereArgs: [saleId], limit: 1);
+      if (rows.isEmpty) throw StateError(tr('الفاتورة مش موجودة'));
+      final sale = rows.first;
+      final credit = (sale['paid_credit'] as num?)?.toDouble() ?? 0;
+      final collected = (sale['credit_collected'] as num?)?.toDouble() ?? 0;
+      final remaining = (credit - collected);
+      if (remaining <= 0.005) {
+        throw StateError(tr('الفاتورة دي متحصلة بالفعل'));
+      }
+      final customerId = (sale['customer_id'] as num?)?.toInt();
+      if (customerId == null) throw StateError(tr('الفاتورة مش على عميل'));
+
+      final when = DateTime.now().toIso8601String();
+      await txn.update(
+        'sales',
+        {
+          'credit_collected': (collected + remaining),
+          'credit_collected_at': when,
+        },
+        where: 'id = ?',
+        whereArgs: [saleId],
+      );
+
+      final customerRows = await txn.query('customers', where: 'id = ?', whereArgs: [customerId], limit: 1);
+      if (customerRows.isEmpty) throw StateError(tr('العميل مش موجود'));
+      final customer = Customer.fromDb(customerRows.first);
+      final newBalance = CreditMath.balanceAfterPayment(customer.balance, remaining);
+      await txn.update('customers', {'balance': newBalance}, where: 'id = ?', whereArgs: [customerId]);
+
+      await txn.insert('outbox', {
+        // POST /api/sales/:id/collect — تحصيل الفاتورة نفسها (عقد السيرفر).
+        'entity': 'sale_collect',
+        'op': 'create',
+        'local_id': saleId,
+        'payload': jsonEncode({
+          'sale_id': (sale['server_id'] as num?)?.toInt(),
+          'amount': remaining,
+          'method': method,
+          'note': userName,
+          'local_invoice_no': sale['invoice_no'],
+          'local_customer_id': customerId,
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': when,
+      });
+      return newBalance;
     });
   }
 

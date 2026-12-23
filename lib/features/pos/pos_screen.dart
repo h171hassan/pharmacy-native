@@ -902,6 +902,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
         offers: _offers,
         pricing: _pricing,
         customers: _customers,
+        api: widget.api,
       ),
     );
     if (result == null) return;
@@ -919,6 +920,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
         loyaltyPoints: result.loyaltyPoints,
         paidParts: result.paidParts,
         totals: result.totals,
+        creditOverride: result.creditOverride,
+        creditOverrideBy: result.creditOverrideBy,
       );
       if (!mounted) return;
       // سطور الفاتورة بخصوماتها — قبل ما السلة تتفضّى.
@@ -1636,7 +1639,21 @@ class _CheckoutResult {
     this.loyaltyPoints = 0,
     this.paidParts,
     this.totals,
+    this.creditOverride = false,
+    this.creditOverrideBy = '',
+    this.approvalPin = '',
+    this.approvalPassword = '',
   });
+
+  /// تجاوز حد الائتمان بموافقة مدير (بتتسجل مع الفاتورة).
+  final bool creditOverride;
+  final String creditOverrideBy;
+
+  /// PIN المدير — بيتبعت للسيرفر للتحقق منه وقت الفاتورة، ومش بيتخزن.
+  final String approvalPin;
+
+  /// كلمة سر المدير لما ميكونش عنده PIN.
+  final String approvalPassword;
 
   final String method;
   final double paid;
@@ -1661,6 +1678,7 @@ class _CheckoutSheet extends StatefulWidget {
     required this.offers,
     required this.pricing,
     required this.customers,
+    this.api,
   });
 
   final Cart cart;
@@ -1668,6 +1686,9 @@ class _CheckoutSheet extends StatefulWidget {
   final List<Offer> offers;
   final PricingSettings pricing;
   final List<Customer> customers;
+
+  /// عميل السيرفر — بيتحقق بيه من موافقة المدير (بريد + PIN).
+  final ApiClient? api;
 
   @override
   State<_CheckoutSheet> createState() => _CheckoutSheetState();
@@ -1686,6 +1707,13 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   final _coupon = TextEditingController();
   final _points = TextEditingController();
   int? _customerId;
+
+  /// تجاوز حد الائتمان بموافقة مدير — السيرفر هو اللي بيتحقق من الـPIN،
+  /// فبنبعت الـPIN مع الفاتورة (`approval_pin`) ومش بنخزنه على الجهاز.
+  bool _creditOverrideOk = false;
+  String _creditOverrideBy = '';
+  String _approvalPin = '';
+  String _approvalPassword = '';
   final _customerSearch = TextEditingController();
   late List<Customer> _customers = [...widget.customers];
   String? _customerError;
@@ -1733,6 +1761,169 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     _coupon.dispose();
     _points.dispose();
     super.dispose();
+  }
+
+  /// صندوق حد الائتمان: بيوضّح الأرقام، وبيعرض «تجاوز بموافقة المدير».
+  Widget _creditLimitBox() {
+    final c = _customer!;
+    final available = CreditMath.availableCredit(c);
+    final credit = _creditPart;
+    final over = credit - available;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: PharmColors.danger.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: PharmColors.danger.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, size: 16, color: PharmColors.danger),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(tr('الفاتورة عدّت حد الائتمان للعميل'),
+                    style: const TextStyle(
+                        fontSize: 12, color: PharmColors.danger, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            trf('الحد {limit} · الرصيد {balance} · المتاح {available} · المطلوب آجل {credit}',
+                {
+                  'limit': c.creditLimit.toStringAsFixed(2),
+                  'balance': c.balance.toStringAsFixed(2),
+                  'available': available.toStringAsFixed(2),
+                  'credit': credit.toStringAsFixed(2),
+                }),
+            style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
+          ),
+          if (over > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(trf('التجاوز {amount} ج.م', {'amount': over.toStringAsFixed(2)}),
+                  style: const TextStyle(fontSize: 11, color: PharmColors.danger)),
+            ),
+          const SizedBox(height: 6),
+          if (_creditOverrideOk)
+            Row(
+              children: [
+                const Icon(Icons.verified_user_rounded, size: 15, color: PharmColors.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(trf('اتجاوز الحد بموافقة {name}', {'name': _creditOverrideBy}),
+                      style: const TextStyle(
+                          fontSize: 11.5, color: PharmColors.primary, fontWeight: FontWeight.w600)),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _creditOverrideOk = false;
+                    _creditOverrideBy = '';
+                  }),
+                  child: Text(tr('إلغاء'), style: const TextStyle(fontSize: 11.5)),
+                ),
+              ],
+            )
+          else
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                onPressed: _askManagerApproval,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: PharmColors.danger,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.lock_open_rounded, size: 15),
+                label: Text(tr('تجاوز الحد الائتماني بموافقة المدير'),
+                    style: const TextStyle(fontSize: 11.5)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// موافقة المدير: الـPIN بس — السيرفر هو اللي بيتحقق منه مع الفاتورة.
+  Future<void> _askManagerApproval() async {
+    final pin = TextEditingController();
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('موافقة مدير على تجاوز حد الائتمان')),
+        content: SizedBox(
+          width: 320,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('اكتب PIN المدير — السيرفر هو اللي بيتحقق منه وقت حفظ الفاتورة.'),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(ctx))),
+              const SizedBox(height: 10),
+              TextField(
+                controller: pin,
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(labelText: tr('PIN أو كلمة سر المدير')),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(error!, style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+          FilledButton(
+            onPressed: () {
+              final value = pin.text.trim();
+              if (value.isEmpty) {
+                error = tr('اكتب PIN أو كلمة سر المدير');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: Text(tr('موافقة')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      final value = pin.text.trim();
+      setState(() {
+        _creditOverrideOk = true;
+        // أرقام = PIN، وغير كده كلمة سر — والسيرفر هو اللي بيتحقق.
+        _approvalPin = RegExp(r'^[0-9]+$').hasMatch(value) ? value : '';
+        _approvalPassword = _approvalPin.isEmpty ? value : '';
+        _creditOverrideBy = _approvalPin.isNotEmpty ? tr('موافقة مدير (PIN)') : tr('موافقة مدير (كلمة سر)');
+        _payError = null;
+      });
+    }
+    pin.dispose();
+  }
+
+  /// الجزء الآجل الحالي في الدفع.
+  double get _creditPart {
+    final total = _totals.total;
+    final parts = _partsFor(total);
+    return parts['credit'] ?? 0;
+  }
+
+  /// هل الجزء الآجل عدّى حد الائتمان بتاع العميل؟
+  bool get _overCreditLimit {
+    final c = _customer;
+    final credit = _creditPart;
+    if (c == null || credit <= 0) return false;
+    return !CreditMath.canCharge(c, credit);
   }
 
   Customer? get _customer {
@@ -2230,6 +2421,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 decoration: const InputDecoration(hintText: '0.00'),
               ),
             ],
+            if (_overCreditLimit) _creditLimitBox(),
             if (_payError != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -2265,6 +2457,11 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 }
                 // المدفوع لازم يغطي الإجمالي: الناقص يا إما آجل على عميل،
                 // يا إما الفاتورة ماتتمّش (مفيش فاتورة بمدفوع أقل من الإجمالي).
+                if (_overCreditLimit && !_creditOverrideOk) {
+                  setState(() => _payError = tr(
+                      'الفاتورة عدّت حد الائتمان للعميل — محتاج موافقة مدير للتجاوز.'));
+                  return;
+                }
                 final missing = CashMath.shortfall(total: total, parts: parts);
                 if (missing > 0) {
                   setState(() => _payError = trf(
@@ -2297,6 +2494,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     loyaltyPoints: _pointsToUse,
                     paidParts: _split || _method == 'credit' ? parts : null,
                     totals: _totals,
+                    creditOverride: _overCreditLimit && _creditOverrideOk,
+                    creditOverrideBy: _creditOverrideBy,
+                    approvalPin: _approvalPin,
+                    approvalPassword: _approvalPassword,
                   ),
                 );
               },

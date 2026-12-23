@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 24,
+        version: 25,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -102,6 +102,7 @@ class LocalDb {
           if (from < 22) await _addReturnRefundMethod(db);
           if (from < 23) await _addProductOnServerColumn(db);
           if (from < 24) await _addPayrollPaidColumns(db);
+          if (from < 25) await _addSaleCreditColumns(db);
         },
         ),
       );
@@ -336,6 +337,22 @@ class LocalDb {
     ''');
   }
 
+  /// v25: تجاوز حد الائتمان بموافقة المدير + تحصيل الآجل على مستوى الفاتورة.
+  static Future<void> _addSaleCreditColumns(Database db) async {
+    Future<void> add(String sql) async {
+      try {
+        await db.execute(sql);
+      } catch (_) {
+        // العمود موجود بالفعل.
+      }
+    }
+
+    await add('ALTER TABLE sales ADD COLUMN credit_override INTEGER DEFAULT 0');
+    await add('ALTER TABLE sales ADD COLUMN credit_override_by TEXT');
+    await add('ALTER TABLE sales ADD COLUMN credit_collected REAL DEFAULT 0');
+    await add('ALTER TABLE sales ADD COLUMN credit_collected_at TEXT');
+  }
+
   /// v24: تاريخ الصرف وطريقته على سطر المرتب (بتظهر في الكارت بعد الصرف).
   static Future<void> _addPayrollPaidColumns(Database db) async {
     for (final sql in const [
@@ -543,7 +560,11 @@ class LocalDb {
         user_name TEXT,
         branch_id INTEGER,
         cart_json TEXT,
-        created_at TEXT
+        created_at TEXT,
+        credit_override INTEGER DEFAULT 0,
+        credit_override_by TEXT,
+        credit_collected REAL DEFAULT 0,
+        credit_collected_at TEXT
       )
     ''');
     await db.execute('''

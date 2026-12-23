@@ -302,6 +302,14 @@ class SyncEngine {
         return OutboxRequest('POST', '/api/chronic_meds', payload);
       case 'controlled':
         return OutboxRequest('POST', '/api/controlled', payload);
+      case 'sale_collect':
+        // POST /api/sales/:id/collect {amount, method, note}
+        final saleId = payload['sale_id'];
+        if (saleId == null) {
+          throw ApiException(tr('الفاتورة مش متزامنة قبل كده — التحصيل هيتم بعد المزامنة'),
+              code: 'missing_server_id');
+        }
+        return OutboxRequest('POST', '/api/sales/$saleId/collect', payload);
       case 'customer_payment':
         return OutboxRequest('POST', '/api/customer-payment', payload);
       case 'supplier_payment':

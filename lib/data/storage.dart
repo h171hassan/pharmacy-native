@@ -25,6 +25,11 @@ class AppSettings {
     this.printerUsbId = 0,
     this.printerName = '',
     this.printerRaster = false,
+    this.barcodeKind = 'keyboard',
+    this.barcodeHost = '',
+    this.barcodePort = 9101,
+    this.barcodeName = '',
+    this.barcodeEnter = true,
     this.telegramPromptDismissedOn = '',
     this.telegramLinkPending = false,
   });
@@ -53,6 +58,18 @@ class AppSettings {
   /// طباعة الإيصال كصورة بدل نص (لو الطابعة مش بتوصّل الحروف العربية).
   bool printerRaster;
 
+  /// قارئ الباركود: 'keyboard' (USB/بلوتوث بيشتغل زي الكيبورد)،
+  /// 'network' (بيقرا على host:port)، 'manual'.
+  String barcodeKind;
+  String barcodeHost;
+  int barcodePort;
+
+  /// اسم/موديل القارئ — للتعريف في الإعدادات.
+  String barcodeName;
+
+  /// القارئ بيبعت Enter بعد الكود (بيخلي القراءة تتسجل على طول).
+  bool barcodeEnter;
+
   /// آخر يوم اتقفل فيه تنبيه «اربط تليجرام» («لاحقًا») — بصيغة yyyy-mm-dd.
   String telegramPromptDismissedOn;
 
@@ -74,6 +91,11 @@ class AppSettings {
   static const _kPrinterUsb = 'pharm_printer_usb';
   static const _kPrinterName = 'pharm_printer_name';
   static const _kPrinterRaster = 'pharm_printer_raster';
+  static const _kBarcodeKind = 'pharm_barcode_kind';
+  static const _kBarcodeHost = 'pharm_barcode_host';
+  static const _kBarcodePort = 'pharm_barcode_port';
+  static const _kBarcodeName = 'pharm_barcode_name';
+  static const _kBarcodeEnter = 'pharm_barcode_enter';
   static const _kTgPromptDismissed = 'pharm_tg_prompt_dismissed';
   static const _kTgLinkPending = 'pharm_tg_link_pending';
 
@@ -114,6 +136,11 @@ class AppSettings {
       printerUsbId: p.getInt(_kPrinterUsb) ?? 0,
       printerName: p.getString(_kPrinterName) ?? '',
       printerRaster: p.getBool(_kPrinterRaster) ?? false,
+      barcodeKind: p.getString(_kBarcodeKind) ?? 'keyboard',
+      barcodeHost: p.getString(_kBarcodeHost) ?? '',
+      barcodePort: p.getInt(_kBarcodePort) ?? 9101,
+      barcodeName: p.getString(_kBarcodeName) ?? '',
+      barcodeEnter: p.getBool(_kBarcodeEnter) ?? true,
       telegramPromptDismissedOn: p.getString(_kTgPromptDismissed) ?? '',
       telegramLinkPending: p.getBool(_kTgLinkPending) ?? false,
     );
@@ -133,6 +160,26 @@ class AppSettings {
       deviceName = device.trim();
       await p.setString(_kDeviceName, deviceName);
     }
+  }
+
+  Future<void> saveBarcode({
+    required String kind,
+    String? host,
+    int? port,
+    String? name,
+    bool? enter,
+  }) async {
+    barcodeKind = kind;
+    if (host != null) barcodeHost = host.trim();
+    if (port != null) barcodePort = port;
+    if (name != null) barcodeName = name.trim();
+    if (enter != null) barcodeEnter = enter;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kBarcodeKind, barcodeKind);
+    await p.setString(_kBarcodeHost, barcodeHost);
+    await p.setInt(_kBarcodePort, barcodePort);
+    await p.setString(_kBarcodeName, barcodeName);
+    await p.setBool(_kBarcodeEnter, barcodeEnter);
   }
 
   Future<void> savePrinter({

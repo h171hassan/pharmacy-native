@@ -31,9 +31,25 @@ class InvoiceRow {
   bool get canReturn => status == 'completed' && serverId != null;
   bool get synced => serverId != null;
 
+  /// معرّف العميل — لازم لسؤال السيرفر عن الباقي على الفاتورة.
+  int? get customerId => (row['customer_id'] as num?)?.toInt();
+
   /// اسم وتليفون العميل (لو الفاتورة على عميل).
   String get customerName => (row['customer_name'] ?? '').toString();
   String get customerPhone => (row['customer_phone'] ?? '').toString();
+
+  /// الجزء الآجل على الفاتورة والمتحصل منه — «تم الدفع» بيقفل الباقي.
+  double get paidCredit => (row['paid_credit'] as num?)?.toDouble() ?? 0;
+  double get creditCollected => (row['credit_collected'] as num?)?.toDouble() ?? 0;
+  double get creditRemaining {
+    final left = paidCredit - creditCollected;
+    return left > 0.005 ? left : 0;
+  }
+
+  bool get hasCreditDue => creditRemaining > 0 && status == 'completed';
+
+  /// تجاوز حد الائتمان على الفاتورة (لو حصل بموافقة مدير).
+  bool get creditOverride => ((row['credit_override'] as num?)?.toInt() ?? 0) == 1;
 
   /// إجمالي المرتجعات على الفاتورة وعددها.
   double get returnedTotal => (row['returned_total'] as num?)?.toDouble() ?? 0;

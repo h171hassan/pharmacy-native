@@ -6,14 +6,24 @@ import '../../app/theme.dart';
 import '../../data/receipt.dart';
 import '../../data/return_math.dart';
 import '../../data/return_repository.dart';
+import '../../data/sale_repository.dart';
 import '../../data/settings_repository.dart';
 import '../../widgets/common.dart';
 
 /// الفواتير والمرتجعات: قائمة الفواتير، تفاصيلها، وتنفيذ مرتجع.
 class InvoicesScreen extends StatefulWidget {
-  const InvoicesScreen({super.key, required this.returns, this.userName = '', this.role = ''});
+  const InvoicesScreen({
+    super.key,
+    required this.returns,
+    this.sales,
+    this.userName = '',
+    this.role = '',
+  });
 
   final ReturnRepository returns;
+
+  /// تحصيل الآجل («تم الدفع») — بيستخدم نفس مستودع الفواتير.
+  final SaleRepository? sales;
   final String userName;
 
   /// دور المستخدم — بيحدد مين يقدر يعمل مرتجع.
@@ -334,6 +344,32 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 ),
               ],
             ),
+            if (row.hasCreditDue)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        trf('آجل متبقي {amount} ج.م', {'amount': row.creditRemaining.toStringAsFixed(2)}),
+                        style: const TextStyle(fontSize: 11.5, color: PharmColors.warn),
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _collect(row);
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      icon: const Icon(Icons.price_check_rounded, size: 16),
+                      label: Text(tr('تم الدفع'), style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
             if (!row.synced)
               Padding(
                 padding: EdgeInsets.only(top: 8),
@@ -344,6 +380,108 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         ),
       ),
     );
+  }
+
+  /// «تم الدفع» على فاتورة آجل: المبلغ (افتراضيًا الباقي) + طريقة التحصيل،
+  /// وبعدها بتتسجل في الطابور على `POST /api/sales/:id/collect`.
+  Future<void> _collect(InvoiceRow row) async {
+    final sales = widget.sales;
+    if (sales == null) return;
+    // الباقي الحقيقي من السيرفر (بيقل بالمرتجعات) — والتطبيق مايحسبهوش بنفسه.
+    double remaining = row.creditRemaining;
+    var fromServer = false;
+    final customerId = row.customerId;
+    final serverSaleId = row.serverId;
+    if (customerId != null && serverSaleId != null) {
+      final server = await sales.creditRemainingFromServer(
+        customerId: customerId,
+        saleId: serverSaleId,
+      );
+      if (server != null) {
+        remaining = server;
+        fromServer = true;
+      }
+    }
+    if (!mounted) return;
+    if (remaining <= 0.005) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('الفاتورة دي متحصلة بالفعل'))));
+      return;
+    }
+    final amount = TextEditingController(text: remaining.toStringAsFixed(2));
+    String method = 'cash';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(tr('تحصيل آجل الفاتورة')),
+          content: SizedBox(
+            width: 320,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                    trf('الفاتورة {no} · آجل متبقي {amount} ج.م',
+                        {'no': row.invoiceNo, 'amount': remaining.toStringAsFixed(2)}) +
+                        (fromServer ? ' · ${tr('من السيرفر')}' : ''),
+                    style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(ctx))),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  decoration: InputDecoration(labelText: tr('المبلغ المحصل')),
+                ),
+                const SizedBox(height: 10),
+                Text(tr('طريقة التحصيل'),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(ctx))),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final m in const ['cash', 'card', 'wallet'])
+                      ChoiceChip(
+                        label: Text(
+                          m == 'cash' ? tr('كاش') : m == 'card' ? tr('كارت') : tr('محفظة'),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        selected: method == m,
+                        onSelected: (_) => setLocal(() => method = m),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('تحصيل'))),
+          ],
+        ),
+      ),
+    );
+    final value = double.tryParse(amount.text.trim()) ?? 0;
+    amount.dispose();
+    if (ok != true || !mounted) return;
+    try {
+      final balance = await sales.collectCredit(
+        row.id,
+        method: method,
+        userName: widget.userName,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('اتحصل {amount} ج.م — رصيد العميل بقى {balance} ج.م', {
+          'amount': value.toStringAsFixed(2),
+          'balance': balance.toStringAsFixed(2),
+        })),
+      ));
+      _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   /// مستند المرتجع: ترويسة حمرا «فاتورة مرتجع» + رقم RT + الفاتورة الأصلية + البنود.

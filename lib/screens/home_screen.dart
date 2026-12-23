@@ -31,6 +31,7 @@ import '../data/party_repository.dart';
 import '../features/parties/parties_screen.dart';
 import '../features/inventory/inventory_screen.dart';
 import '../features/invoices/invoices_screen.dart';
+import '../features/settings/barcode_settings_screen.dart';
 import '../features/settings/printer_settings_screen.dart';
 import '../features/settings/app_settings_screen.dart';
 import '../features/settings/license_status_screen.dart';
@@ -106,6 +107,13 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: tr('ضبط قارئ الباركود'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => BarcodeSettingsScreen(settings: settings),
+            )),
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
           IconButton(
             tooltip: tr('إعدادات الطباعة'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
@@ -541,7 +549,12 @@ class HomeScreen extends StatelessWidget {
         }
         if (m.phase == 4) {
           Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InvoicesScreen(returns: ReturnRepository(), userName: user.name, role: user.role),
+            builder: (_) => InvoicesScreen(
+              returns: ReturnRepository(),
+              sales: SaleRepository(),
+              userName: user.name,
+              role: user.role,
+            ),
           ));
           return;
         }
