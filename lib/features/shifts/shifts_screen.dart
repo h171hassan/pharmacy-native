@@ -259,7 +259,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: PharmColors.mintSoft,
+                              color: PharmColors.mintSoftOf(context),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Icon(Icons.receipt_outlined, color: PharmColors.primary, size: 18),

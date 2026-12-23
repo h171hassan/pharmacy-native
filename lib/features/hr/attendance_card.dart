@@ -88,7 +88,7 @@ class _AttendanceCardState extends State<AttendanceCard> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: PharmColors.mintSoft,
+        color: PharmColors.mintSoftOf(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: PharmColors.line),
       ),

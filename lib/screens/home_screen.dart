@@ -264,7 +264,7 @@ class HomeScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: PharmColors.mintSoft,
+          color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: PharmColors.line),
         ),
@@ -308,7 +308,7 @@ class HomeScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: PharmColors.mintSoft,
+          color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: PharmColors.line),
         ),
@@ -602,7 +602,7 @@ class HomeScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: PharmColors.mintSoft,
+                    color: PharmColors.mintSoftOf(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(m.icon, color: PharmColors.primary, size: 20),

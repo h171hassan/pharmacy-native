@@ -216,7 +216,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
         children: [
           CircleAvatar(
             radius: 20,
-            backgroundColor: PharmColors.mintSoft,
+            backgroundColor: PharmColors.mintSoftOf(context),
             child: Text(name.isEmpty ? tr('؟') : name.characters.first,
                 style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w700)),
           ),

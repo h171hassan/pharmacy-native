@@ -343,7 +343,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: PharmColors.mintSoft,
+                color: PharmColors.mintSoftOf(context),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.medication_liquid_outlined, color: PharmColors.primary),

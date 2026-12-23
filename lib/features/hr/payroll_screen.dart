@@ -434,7 +434,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: r.paid ? PharmColors.primary : PharmColors.mintSoft,
+                    color: r.paid ? PharmColors.primary : PharmColors.mintSoftOf(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(r.paid ? tr('مدفوع') : tr('مسودة'),

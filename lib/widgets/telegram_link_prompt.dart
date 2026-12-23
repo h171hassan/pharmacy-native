@@ -99,7 +99,7 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: PharmColors.mintSoft,
+          color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: PharmColors.line),
         ),
@@ -112,7 +112,7 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: PharmColors.mint,
+                    color: PharmColors.mintOf(context),
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: const Icon(Icons.send_rounded, color: PharmColors.primary, size: 18),

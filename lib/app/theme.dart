@@ -26,6 +26,21 @@ class PharmColors {
   static Color inkOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? const Color(0xFFE7F1ED) : ink;
 
+  /// خلفية ناعمة (mint) حسب الوضع: فاتحة على الفاتح، وغامقة على الغامق.
+  /// أي سطح بيستخدم mint/mintSoft كخلفية لازم يستخدم دي، وإلا النص الفاتح
+  /// في الوضع الغامق يقع على خلفية فاتحة (تباين شبه معدوم).
+  static Color mintSoftOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF16241F)
+          : mintSoft;
+
+  static Color mintOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1C2F28) : mint;
+
+  /// سطح الكارت حسب الوضع (أبيض على الفاتح، غامق على الغامق).
+  static Color surfaceOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1B2724) : Colors.white;
+
   static Color faintOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFF93A8A0)
@@ -101,7 +116,8 @@ ThemeData buildPharmacyTheme({PharmPalette? palette, Brightness brightness = Bri
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: pal.primary,
+        // في الوضع الغامق الأخضر الغامق مش مقروء على الخلفية الغامقة.
+        foregroundColor: dark ? themePrimary : pal.primary,
         textStyle: const TextStyle(fontFamily: kFontFamily, fontWeight: FontWeight.w600),
       ),
     ),

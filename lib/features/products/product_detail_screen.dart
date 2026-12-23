@@ -147,7 +147,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(color: PharmColors.mint, borderRadius: BorderRadius.circular(13)),
+                decoration: BoxDecoration(color: PharmColors.mintOf(context), borderRadius: BorderRadius.circular(13)),
                 child: const Icon(Icons.medication_liquid_outlined, color: PharmColors.primary),
               ),
               const SizedBox(width: 12),
@@ -278,7 +278,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             decoration: BoxDecoration(
               color: expired
                   ? PharmColors.danger.withValues(alpha: 0.1)
-                  : (near ? PharmColors.warn.withValues(alpha: 0.12) : PharmColors.mintSoft),
+                  : (near ? PharmColors.warn.withValues(alpha: 0.12) : PharmColors.mintSoftOf(context)),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Text(
@@ -449,7 +449,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _hint(String text) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: PharmColors.mintSoft,
+          color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Text(text, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5, height: 1.6)),

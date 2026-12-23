@@ -165,7 +165,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               decoration: BoxDecoration(
                 color: row.hasReturns
                     ? PharmColors.danger.withValues(alpha: 0.10)
-                    : PharmColors.mintSoft,
+                    : PharmColors.mintSoftOf(context),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(

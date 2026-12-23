@@ -1811,7 +1811,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: PharmColors.mintSoft,
+              color: PharmColors.mintSoftOf(context),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: PharmColors.line),
             ),
@@ -2206,7 +2206,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
-                            color: _method == m.$1 ? PharmColors.mint : Colors.white,
+                            color: _method == m.$1 ? PharmColors.mintOf(context) : PharmColors.surfaceOf(context),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                                 color: _method == m.$1 ? PharmColors.primary : PharmColors.line),

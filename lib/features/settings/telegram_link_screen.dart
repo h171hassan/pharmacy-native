@@ -331,7 +331,7 @@ class _TelegramLinkScreenState extends State<TelegramLinkScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: PharmColors.mint,
+        color: PharmColors.mintOf(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: PharmColors.line),
       ),

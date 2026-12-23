@@ -316,7 +316,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       Container(
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          color: PharmColors.mint,
+                          color: PharmColors.mintOf(context),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(Icons.key_rounded, color: PharmColors.primary, size: 20),
@@ -481,7 +481,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: PharmColors.mint,
+                  color: PharmColors.mintOf(context),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(Icons.send_rounded, color: PharmColors.primary, size: 18),
@@ -516,7 +516,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: PharmColors.mintSoft,
+        color: PharmColors.mintSoftOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: PharmColors.line),
       ),
@@ -569,7 +569,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: PharmColors.mint,
+          color: PharmColors.mintOf(context),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: PharmColors.line),
         ),

@@ -92,7 +92,9 @@ void main() {
           dark: dark,
           palette: palette,
         ));
-        await tester.pump(const Duration(milliseconds: 300));
+        // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+        // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+        await tester.pumpAndSettle();
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/audit_${palette.id}_${dark ? 'dark' : 'light'}.png'),
@@ -113,7 +115,9 @@ void main() {
           dark: dark,
           palette: palette,
         ));
-        await tester.pump(const Duration(milliseconds: 300));
+        // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+        // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+        await tester.pumpAndSettle();
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/accounting_${palette.id}_${dark ? 'dark' : 'light'}.png'),
@@ -171,11 +175,15 @@ void main() {
         );
 
     await tester.pumpWidget(page(false));
-    await tester.pump(const Duration(milliseconds: 200));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bars_light.png'));
 
     await tester.pumpWidget(page(true));
-    await tester.pump(const Duration(milliseconds: 200));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bars_dark.png'));
   });
 
@@ -276,11 +284,15 @@ void main() {
         );
 
     await tester.pumpWidget(page(false));
-    await tester.pump(const Duration(milliseconds: 200));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/activation_light.png'));
 
     await tester.pumpWidget(page(true));
-    await tester.pump(const Duration(milliseconds: 200));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/activation_dark.png'));
   });
 
@@ -322,7 +334,9 @@ void main() {
       dark: false,
       palette: PharmPalette.all.first,
     ));
-    await tester.pump(const Duration(milliseconds: 200));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     assertNoArabic('شاشة التفعيل');
 
     await tester.pumpWidget(_wrap(
@@ -351,7 +365,9 @@ void main() {
       dark: false,
       palette: PharmPalette.all.first,
     ));
-    await tester.pump(const Duration(milliseconds: 300));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/audit_light.png'));
   });
 
@@ -364,7 +380,9 @@ void main() {
       dark: true,
       palette: PharmPalette.all.first,
     ));
-    await tester.pump(const Duration(milliseconds: 300));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/audit_dark.png'));
   });
 
@@ -377,7 +395,9 @@ void main() {
       dark: false,
       palette: PharmPalette.all.first,
     ));
-    await tester.pump(const Duration(milliseconds: 300));
+    // الثيم بيتغيّر بأنيميشن (200ms) والنص الموروث بيتحرك بعده؛ لازم نستقر
+    // قبل التقاط الصورة عشان ماتتسجلش ألوان الثيم القديم.
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/accounting_light.png'));
   });
 

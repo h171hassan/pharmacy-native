@@ -47,10 +47,13 @@ class AuthBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [PharmColors.mint, PharmColors.bg, Colors.white],
+          colors: dark
+              ? const [Color(0xFF101B18), Color(0xFF0E1715), Color(0xFF0B1210)]
+              : const [PharmColors.mint, PharmColors.bg, Colors.white],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),

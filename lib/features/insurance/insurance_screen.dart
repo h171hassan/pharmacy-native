@@ -354,7 +354,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: PharmColors.mint,
+            color: PharmColors.mintOf(context),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: PharmColors.line),
           ),

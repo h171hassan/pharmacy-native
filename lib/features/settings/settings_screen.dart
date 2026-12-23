@@ -589,7 +589,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: PharmColors.mintSoft,
+                  color: PharmColors.mintSoftOf(context),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: PharmColors.line),
                 ),
