@@ -34,6 +34,10 @@ class RootGate extends StatefulWidget {
 
   final AppPrefs prefs;
 
+  /// إشارة عامة: أي شاشة مسحت التفعيل (إعادة التفعيل/تغيير الصيدلية) بتزوّدها،
+  /// والمسار هنا بيرجع يقرا الإعدادات من جديد ويقرر: تفعيل ← دخول ← رئيسية.
+  static final ValueNotifier<int> restartSignal = ValueNotifier<int>(0);
+
   @override
   State<RootGate> createState() => _RootGateState();
 }
@@ -59,6 +63,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    RootGate.restartSignal.addListener(_onRestartSignal);
     super.initState();
     _start();
   }
@@ -71,8 +76,22 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     }
   }
 
+  /// إعادة التفعيل من داخل التطبيق: بنقرا الإعدادات تاني (الترخيص اتمسح)
+  /// والمسار بيرجع لشاشة التفعيل بدل ما يفضل على شاشة قديمة.
+  Future<void> _onRestartSignal() async {
+    _user = null;
+    _bootstrapKeys = const [];
+    _lastPull = null;
+    _sessionExpired = false;
+    _settings = await AppSettings.load();
+    _rebuildApi();
+    if (!mounted) return;
+    await _checkLicense();
+  }
+
   @override
   void dispose() {
+    RootGate.restartSignal.removeListener(_onRestartSignal);
     WidgetsBinding.instance.removeObserver(this);
     AutoSync.instance.stop();
     super.dispose();

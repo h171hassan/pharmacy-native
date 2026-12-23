@@ -279,6 +279,23 @@ class AppSettings {
 
   Future<void> clearSession() => saveSession(null, null);
 
+  /// إعادة التفعيل: بتمسح الترخيص والصيدلية والجلسة من الجهاز (معرّف التثبيت
+  /// بيفضل زي ما هو، فالسيرفر بيعرف إنه نفس الجهاز). بعدها التطبيق بيرجع
+  /// لشاشة التفعيل زي أول تشغيل — من غير ما يحتاج حذف وإعادة تثبيت.
+  Future<void> clearActivation() async {
+    licenseJson = null;
+    userJson = null;
+    sessionCookie = null;
+    tenantSlug = '';
+    deviceName = '';
+    lastEmail = '';
+    final p = await SharedPreferences.getInstance();
+    for (final key in const [_kLicense, _kUser, _kSession, _kTenant, _kDeviceName, _kLastEmail]) {
+      await p.remove(key);
+    }
+    await LocalDb.clearLicenseState();
+  }
+
   /// UUID v4 — معرّف التثبيت الثابت اللي السيرفر بيعرف بيه الجهاز.
   static String newInstallId() {
     final r = Random.secure();

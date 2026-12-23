@@ -292,6 +292,15 @@ const Map<String, String> kEnglishStrings = {
   'حذف البند؟': 'Delete this item?',
   '{label} — {amount} ج.م هيتشال من المرتب.': '{label} — {amount} EGP will be removed from the payroll.',
   'إعادة تهيئة البيانات المحلية': 'Reset local data',
+  'إعادة التفعيل (تغيير الصيدلية)': 'Re-activate (change pharmacy)',
+  'إعادة التفعيل': 'Re-activate',
+  'إعادة التفعيل؟': 'Re-activate?',
+  'تفعيل': 'activate',
+  'اكتب «تفعيل» للتأكيد': 'Type "activate" to confirm',
+  'بتمسح ترخيص الجهاز والصيدلية والجلسة من الجهاز، والتطبيق بيرجع لشاشة التفعيل زي أول مرة. الفواتير والأصناف مش بتتمسح.':
+      'Clears the device license, pharmacy and session, and the app goes back to the activation screen like the first run. Invoices and products are not deleted.',
+  'هتخرج من الحساب، والصيدلية والترخيص هيتمسحوا من الجهاز، وهتحتاج مفتاح الترخيص تاني (أو «مالك عام»). الفواتير والأصناف مش بتتمسح.':
+      'You will be signed out, the pharmacy and license are removed from this device, and you will need the license key again (or "General owner"). Invoices and products are not deleted.',
   'بتمسح الفواتير والمرتجعات والورديات وطابور المزامنة من الجهاز، وبعدها تسحب البيانات من السيرفر من جديد.':
       'Clears invoices, returns, shifts and the sync queue on this device, then pulls everything from the server again.',
   'هيتم مسح الفواتير والمرتجعات والورديات والعمليات المستنية من الجهاز. الأصناف والعملاء هيتسحبوا من السيرفر من جديد. متأكد؟':

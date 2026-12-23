@@ -8,6 +8,8 @@ import '../../data/api_client.dart';
 import '../../data/catalog_sync.dart';
 import '../../data/local_db.dart';
 import '../../data/update_service.dart';
+import '../../data/storage.dart';
+import '../../app/root_gate.dart';
 import '../../widgets/common.dart';
 import 'telegram_link_screen.dart';
 
@@ -740,6 +742,20 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 icon: const Icon(Icons.delete_forever_rounded, size: 18),
                 label: Text(tr('امسح كل البيانات'), style: const TextStyle(fontSize: 12)),
               ),
+              const SizedBox(height: 14),
+              Text(tr('إعادة التفعيل (تغيير الصيدلية)'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: PharmColors.danger)),
+              const SizedBox(height: 3),
+              Text(
+                  tr('بتمسح ترخيص الجهاز والصيدلية والجلسة من الجهاز، والتطبيق بيرجع لشاشة التفعيل زي أول مرة. الفواتير والأصناف مش بتتمسح.'),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _resetting ? null : _reActivate,
+                style: OutlinedButton.styleFrom(foregroundColor: PharmColors.danger),
+                icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                label: Text(tr('إعادة التفعيل'), style: const TextStyle(fontSize: 12)),
+              ),
             ],
           ],
         ),
@@ -769,6 +785,48 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     } finally {
       if (mounted) setState(() => _resetting = false);
     }
+  }
+
+  /// إعادة التفعيل: بتمسح الترخيص والصيدلية والجلسة وترجّع شاشة التفعيل.
+  /// بتأكيد مكتوب لأنها بتخرج المستخدم من الحساب.
+  Future<void> _reActivate() async {
+    final word = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('إعادة التفعيل؟')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('هتخرج من الحساب، والصيدلية والترخيص هيتمسحوا من الجهاز، وهتحتاج مفتاح الترخيص تاني (أو «مالك عام»). الفواتير والأصناف مش بتتمسح.')),
+            const SizedBox(height: 10),
+            TextField(
+              controller: word,
+              decoration: InputDecoration(hintText: tr('اكتب «تفعيل» للتأكيد'), isDense: true),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(
+            onPressed: () {
+              final typed = word.text.trim();
+              Navigator.pop(ctx, typed == tr('تفعيل') || typed.toLowerCase() == 'activate');
+            },
+            child: Text(tr('إعادة التفعيل')),
+          ),
+        ],
+      ),
+    );
+    word.dispose();
+    if (ok != true || !mounted) return;
+    final settings = await AppSettings.load();
+    await settings.clearActivation();
+    // المسار بيرجع يقرا الإعدادات ويوديه لشاشة التفعيل.
+    RootGate.restartSignal.value++;
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   /// مسح كل البيانات — تحت «متقدم» بتأكيد مزدوج وكتابة كلمة التأكيد.

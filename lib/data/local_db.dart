@@ -902,6 +902,22 @@ class LocalDb {
     await _put(db, key, value);
   }
 
+  /// مسح حالة الترخيص المحفوظة في القاعدة (مع إعادة التفعيل).
+  static Future<void> clearLicenseState() async {
+    final db = await instance();
+    if (db == null) return;
+    await clearLicenseStateOn(db);
+  }
+
+  /// نفس المسح على قاعدة معطاة (للاختبارات وللاستخدام الداخلي).
+  static Future<void> clearLicenseStateOn(Database db) async {
+    try {
+      await db.delete('license_state');
+    } catch (_) {
+      // الجدول مش موجود — مفيش حاجة تتشال.
+    }
+  }
+
   /// إعادة تهيئة البيانات المحلية (للمالك): بتمسح الحركات والفواتير والطابور
   /// وتخلي الأصناف والعملاء زي ما هم — بعدها بيعمل pull كامل من السيرفر.
   static Future<void> resetLocalData() async {

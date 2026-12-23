@@ -11,10 +11,16 @@
     <!-- طباعة اختيارية: USB host -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+    <!-- من غير نسخ احتياطي ولا نقل بيانات: الترخيص والصيدلية والجلسة بيتفعّلوا
+         على الجهاز نفسه. لو أندرويد رجّع بيانات التطبيق القديمة بعد إعادة التثبيت
+         كان التطبيق بيدخل على صيدلية قديمة من غير شاشة تفعيل. -->
     <application
         android:label="Pharmacy Management"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <!-- إشعارات Push (FCM): القناة والأيقونة الافتراضية -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
