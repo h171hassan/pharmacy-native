@@ -82,7 +82,7 @@ void main() {
       'job_title': 'اختبار',
       'salary': 0,
       'commission_percent': 0,
-      'password': 'AppTest2026!x',
+      'password': 'Test-${DateTime.now().microsecondsSinceEpoch}',
       'pin': '4321',
     });
 

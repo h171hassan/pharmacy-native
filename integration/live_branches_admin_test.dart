@@ -9,6 +9,8 @@ const _tenant = String.fromEnvironment('PHARM_TENANT');
 const _device = String.fromEnvironment('PHARM_DEVICE');
 const _email = String.fromEnvironment('PHARM_EMAIL');
 const _password = String.fromEnvironment('PHARM_PASSWORD');
+const _cashierEmail = String.fromEnvironment('PHARM_CASHIER_EMAIL');
+const _cashierPassword = String.fromEnvironment('PHARM_CASHIER_PASSWORD');
 bool get _configured => _base.isNotEmpty && _tenant.isNotEmpty && _device.isNotEmpty;
 
 void main() {
@@ -84,7 +86,7 @@ void main() {
 
     // الصلاحيات: الكاشير ممنوع يضيف فرع أو يغيّر ربط مستخدم
     final cashier = ApiClient(baseUrl: _base, tenantSlug: _tenant, deviceId: _device);
-    await cashier.loginPassword(email: 'cashier2@test-pharmacy.com', password: 'Branch2Test2026!');
+    await cashier.loginPassword(email: _cashierEmail, password: _cashierPassword);
     final cashierRepo = BranchAdminRepository(api: cashier);
     var createBlocked = false;
     try {

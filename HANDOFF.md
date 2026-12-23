@@ -34,7 +34,7 @@
 - السيرفر: `https://pharmacy-system.medicalstore-pharmacy.workers.dev` · tenant `test-pharmacy` · device `test-desk-1`
 - `dev@test-pharmacy.com` (مدير) · كاشير 1004: `cashier2@test-pharmacy.com` — كلمات المرور في مدير الأسرار/ملاحظات المالك، مش هنا.
 - فروع: 1003 (الرئيسي) و1004 (فرع اختبار التطبيق).
-- أوامر: `flutter test integration/<file> --dart-define=PHARM_BASE=… --dart-define=PHARM_TENANT=test-pharmacy --dart-define=PHARM_DEVICE=test-desk-1 --dart-define=PHARM_EMAIL=dev@test-pharmacy.com --dart-define=PHARM_PASSWORD='<من مدير الأسرار>'`
+- أوامر: `flutter test integration/<file> --dart-define=PHARM_BASE=… --dart-define=PHARM_TENANT=test-pharmacy --dart-define=PHARM_DEVICE=test-desk-1 --dart-define=PHARM_EMAIL=dev@test-pharmacy.com --dart-define=PHARM_PASSWORD=<REDACTED>`
 
 ## مرحلة الإشعارات (Push) — 1.10.0+15
 - `lib/data/push_service.dart`: أندرويد FCM (`firebase_core` 5.3.0، `firebase_messaging` 17.2.0،
@@ -567,4 +567,37 @@
   `{as_of, cash, bank}`، مفيش POST من غير مبالغ، الاستبدال بيبعت `replace:true`،
   403 من غير ديالوج، وقراءة الرد الجديد.
 - Golden جديد: `opening_light.png` / `opening_dark.png`.
+
+## 1.21.5+51 — تقارير الحسابات مطابقة للردود الحقيقية
+
+الردود الخام اتسحبت من اللايف (tenant 13) واتحطت في
+`test/fixtures/accounting_live_payloads.json`؛ وكل تقرير ليه اختبار على الرد
+نفسه في `test/accounting_reports_live_payload_test.dart` (7 اختبارات) بيتأكد إن
+مفيش «0.00» مكان رقم حقيقي ومفيش بانر «حقول ناقصة» على تقرير شغال.
+
+| التقرير | مفاتيح السيرفر (اللي التطبيق بيقراها) |
+|---|---|
+| أرباح وخسائر | `revenues[]{code,name,amount}`, `total_revenue`, `expenses[]`, `total_expense`, `net_profit` (بدائل: `net`, `profit`) |
+| ميزانية عمومية | `assets`/`liabilities`/`equity` **أرقام** + `accounts[]{code,name,type,debit,credit}` + `total_liabilities_equity` |
+| حركة الخزينة | `rows[]{entry_date,description,ref,debit,credit,balance}`, `balance` |
+| أعمار الذمم | `rows[]{name,balance,days,bucket}`, `total` (fallback: مجموع السطور), `count`, `buckets{}` |
+| دفتر أستاذ | `account_name`, `opening{balance}`, `rows[]{entry_date,description,debit,credit}`, `balance` |
+| فحص الدفاتر | `totals{debit,credit,entries}`, `unbalanced[]`, `unknown_accounts[]`, `gaps{}`, `failed_postings`, `reconcile{inventory,receivables,payables}` |
+| دليل الحسابات / ميزان المراجعة / دفتر اليومية | `GET /api/accounting` → `accounts[]`, `trial[]`, `entries[]{code,entry_date,description,ref,total,lines[]}` |
+
+إصلاحات:
+- الميزانية كانت بتقرا `assets`/`liabilities`/`equity` كمصفوفات (بقوا أرقام) →
+  بقت تقرا الأرقام + التفصيل من `accounts[]` بالنوع، وبتحسب قيمة كل سطر من
+  `debit`/`credit` (زي دفتر الأستاذ)، وبتستخدم `total_liabilities_equity`.
+- فحص الدفاتر كان بيقرا `issues`/`problems` (مش موجودين) فكان بيقول «الدفاتر
+  سليمة» غلط → بقى يبني الفروق من `unbalanced`/`unknown_accounts`/`gaps`/
+  `failed_postings`/`reconcile` ويعرض إجماليات `totals`.
+- أعمار الذمم: الإجمالي من `total`، ومجموع السطور fallback بس؛ وبيبعت
+  `from`/`to`؛ وبقى يعرض شريحة العمر وعدد الأيام.
+- دفتر الأستاذ: رصيد أول المدة من `opening`.
+- **باج حقيقي اتكشف:** `FilledButton.icon` جوه `Row` في تابي «دليل الحسابات»
+  و«دفتر اليومية» كان بياخد `minimumSize` بعرض لا نهائي من الثيم → استثناء
+  BoxConstraints وقت الرسم. اتصلح بـ`minimumSize: Size(0, 40)`.
+- golden الأرصدة الافتتاحية بقى بتاريخ ثابت (`initialDate`) عشان مايتغيرش مع
+  تغيّر تاريخ اليوم.
 

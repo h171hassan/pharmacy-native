@@ -76,7 +76,9 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
         case 'cashbook':
           res = await widget.api.raw('GET', '/api/accounting/cashbook?from=${_date(_from)}&to=${_date(_to)}');
         case 'aging':
-          res = await widget.api.raw('GET', '/api/accounting/aging');
+          // from/to مش مدعومين في الوركر الحالي (الهاندلر مش بيقرا تواريخ)،
+          // بس بنبعتهم عشان أول ما يتضافوا الفلترة تشتغل من غير تعديل تاني.
+          res = await widget.api.raw('GET', '/api/accounting/aging?from=${_date(_from)}&to=${_date(_to)}');
         case 'ledger':
           res = await widget.api
               .raw('GET',
@@ -342,30 +344,68 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
           _total(tr('إجمالي المصروفات'),
               r.orZero(data['total_expense'] ?? data['expense_total'], tr('إجمالي المصروفات'))),
           const SizedBox(height: 10),
-          _total(tr('صافي الربح'), r.read(data['net_profit'] ?? data['net'], tr('صافي الربح')), big: true),
+          _total(tr('صافي الربح'),
+              r.read(data['net_profit'] ?? data['net'] ?? data['profit'], tr('صافي الربح')),
+              big: true),
         ];
       case 'balance':
-        final assets = _list(data['assets']);
-        final liabilities = _list(data['liabilities']);
-        final equity = _list(data['equity']);
+        // الرد الحقيقي: assets/liabilities/equity **أرقام إجمالية**، والتفصيل
+        // في accounts[] بالنوع (asset/liability/equity).
+        final accounts = _list(data['accounts']);
+        List<Map> ofType(String t) => accounts.where((a) => '${a['type']}' == t).toList();
+        final assets = ofType('asset');
+        final liabilities = ofType('liability');
+        final equity = ofType('equity');
+        final totalAssets = _num(data['assets']) ?? _num(data['total_assets']);
+        final totalLiabilities = _num(data['liabilities']) ?? _num(data['total_liabilities']);
+        final totalEquity = _num(data['equity']);
+        // السيرفر بقى بيرجّع الإجمالي ده جاهز؛ بنستخدمه وبنحسبه بس لو مش موجود.
+        final rightSide = _num(data['total_liabilities_equity']) ??
+            ((totalLiabilities == null || totalEquity == null)
+                ? null
+                : totalLiabilities + totalEquity);
         return [
           _sectionTitle(tr('الأصول')),
-          for (final row in assets)
-            _line('${row['name'] ?? '—'}',
-                r.read(row['balance'] ?? row['amount'], '${tr('الأصول')}: ${row['name'] ?? ''}')),
-          _total(tr('إجمالي الأصول'), r.read(data['total_assets'], tr('إجمالي الأصول'))),
+          for (final row in assets) _accountLine(row, r, creditNormal: false),
+          _total(tr('إجمالي الأصول'),
+              totalAssets != null ? r.read(totalAssets, tr('إجمالي الأصول')) : null),
           const SizedBox(height: 10),
           _sectionTitle(tr('الخصوم')),
-          for (final row in liabilities)
-            _line('${row['name'] ?? '—'}',
-                r.read(row['balance'] ?? row['amount'], '${tr('الخصوم')}: ${row['name'] ?? ''}')),
+          for (final row in liabilities) _accountLine(row, r, creditNormal: true),
+          _total(tr('إجمالي الخصوم'),
+              totalLiabilities != null ? r.read(totalLiabilities, tr('إجمالي الخصوم')) : null),
+          const SizedBox(height: 10),
           _sectionTitle(tr('حقوق الملكية')),
-          for (final row in equity)
-            _line('${row['name'] ?? '—'}',
-                r.read(row['balance'] ?? row['amount'], '${tr('حقوق الملكية')}: ${row['name'] ?? ''}')),
-          _total(tr('إجمالي الخصوم وحقوق الملكية'),
-              r.read(data['total_liabilities_equity'] ?? data['total_liabilities'],
-                  tr('إجمالي الخصوم وحقوق الملكية'))),
+          for (final row in equity) _accountLine(row, r, creditNormal: true),
+          _total(tr('إجمالي حقوق الملكية'),
+              totalEquity != null ? r.read(totalEquity, tr('إجمالي حقوق الملكية')) : null),
+          const SizedBox(height: 10),
+          _total(tr('الخصوم + حقوق الملكية'), rightSide, big: true),
+          if (totalAssets != null && rightSide != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Icon(
+                      (totalAssets - rightSide).abs() < 0.005
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.error_outline_rounded,
+                      size: 16,
+                      color: (totalAssets - rightSide).abs() < 0.005
+                          ? PharmColors.primary
+                          : PharmColors.danger),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                        (totalAssets - rightSide).abs() < 0.005
+                            ? tr('الميزانية متوازنة: الأصول = الخصوم + حقوق الملكية')
+                            : trf('الميزانية مش متوازنة — الفرق {amount}',
+                                {'amount': (totalAssets - rightSide).abs().toStringAsFixed(2)}),
+                        style: const TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+            ),
         ];
       case 'cashbook':
         final rows = _list(data['rows'] ?? data['entries']);
@@ -375,11 +415,28 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
         ];
       case 'aging':
         final rows = _list(data['rows'] ?? data['customers']);
+        // الوركر الحالي مش بيرجّع total ولا بيقرا from/to؛ فبنجمع السطور
+        // كـfallback بدل ما نطلع بانر «حقول ناقصة» على تقرير شغال.
+        final serverTotal = _num(data['total']) ?? _num(data['total_balance']);
+        var sum = 0.0;
+        var allReadable = true;
+        for (final row in rows) {
+          final v = _num(row['balance'] ?? row['amount']);
+          if (v == null) {
+            allReadable = false;
+          } else {
+            sum += v;
+          }
+        }
         return [
-          for (final row in rows)
-            _line('${row['name'] ?? row['customer_name'] ?? '—'}',
-                r.read(row['balance'] ?? row['amount'], tr('أعمار الذمم'))),
-          _total(tr('الإجمالي'), r.read(data['total'], tr('الإجمالي'))),
+          for (final row in rows) _agingLine(row, r),
+          _total(
+            tr('الإجمالي'),
+            serverTotal != null
+                ? r.read(serverTotal, tr('الإجمالي'))
+                : (allReadable ? double.parse(sum.toStringAsFixed(2)) : null),
+            big: true,
+          ),
         ];
       case 'ledger':
         if (_accountCode.trim().isEmpty) {
@@ -391,8 +448,10 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
           ];
         }
         final rows = _list(data['rows'] ?? data['entries']);
-        final accountName = '${data['account_name'] ?? data['name'] ?? ''}'.trim();
-        if (rows.isEmpty) {
+        final accountName = '${data['account_name'] ?? data['name'] ?? (data['account'] is Map ? (data['account'] as Map)['name'] : '') ?? ''}'.trim();
+        final opening = data['opening'];
+        final openingBalance = opening is Map ? _num(opening['balance']) : null;
+        if (rows.isEmpty && openingBalance == null) {
           return [
             if (accountName.isNotEmpty) _sectionTitle(accountName),
             Center(child: Text(tr('مفيش حركات للحساب ده في الفترة دي'))),
@@ -400,30 +459,176 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
         }
         return [
           if (accountName.isNotEmpty) _sectionTitle(accountName),
+          if (openingBalance != null)
+            _total(tr('رصيد أول المدة'), r.read(openingBalance, tr('رصيد أول المدة'))),
           for (final row in rows)
             _line('${row['entry_date'] ?? ''} · ${row['description'] ?? ''}', _ledgerValue(row, r)),
-          _total(tr('الرصيد'), r.read(data['balance'], tr('الرصيد'))),
+          _total(tr('الرصيد'),
+              r.read(data['balance'] ?? data['closing_balance'], tr('الرصيد'))),
         ];
       case 'check':
-        final issues = _list(data['issues'] ?? data['problems']);
+        // الرد الحقيقي: totals{debit,credit,entries} + unbalanced[] +
+        // unknown_accounts[] + gaps{} + failed_postings + reconcile{}.
+        final totals = data['totals'];
+        final issues = <Widget>[];
+        for (final row in _list(data['unbalanced'])) {
+          final debit = _num(row['debit']);
+          final credit = _num(row['credit']);
+          issues.add(_issue(trf(
+            'قيد غير متوازن: {code} — مدين {debit} ≠ دائن {credit}',
+            {
+              'code': '${row['code'] ?? row['entry_code'] ?? '—'}',
+              'debit': debit?.toStringAsFixed(2) ?? '—',
+              'credit': credit?.toStringAsFixed(2) ?? '—',
+            },
+          )));
+        }
+        for (final row in _list(data['unknown_accounts'])) {
+          issues.add(_issue(trf('حساب غير موجود في الدليل: {code}',
+              {'code': '${row['code'] ?? row['account_code'] ?? row}'.trim()})));
+        }
+        final failed = _num(data['failed_postings']);
+        if (failed != null && failed > 0) {
+          issues.add(_issue(trf('عمليات فشل ترحيلها: {n}', {'n': failed.toStringAsFixed(0)})));
+        }
+        final gaps = data['gaps'];
+        if (gaps is Map) {
+          for (final entry in gaps.entries) {
+            final v = _num(entry.value);
+            if (v != null && v.abs() > 0.004) {
+              issues.add(_issue(trf('فجوة ترحيل — {label}: {n}',
+                  {'label': _gapLabel(entry.key.toString()), 'n': v.toStringAsFixed(2)})));
+            }
+          }
+        }
+        final reconcile = data['reconcile'];
+        if (reconcile is Map) {
+          for (final entry in reconcile.entries) {
+            final value = entry.value;
+            if (value is! Map) continue;
+            if (value['ok'] == true) continue;
+            final ledger = _num(value['ledger']);
+            final actual = _num(value['stock_cost'] ?? value['customers'] ?? value['suppliers']);
+            final diff = _num(value['diff']);
+            issues.add(_issue(trf('فرق {label}: الدفاتر {ledger} مقابل {actual} — الفرق {diff}',
+                {
+                  'label': _gapLabel(entry.key.toString()),
+                  'ledger': ledger?.toStringAsFixed(2) ?? '—',
+                  'actual': actual?.toStringAsFixed(2) ?? '—',
+                  'diff': diff?.toStringAsFixed(2) ?? '—',
+                })));
+          }
+        }
         return [
+          if (totals is Map)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                trf('إجمالي المدين {debit} · إجمالي الدائن {credit} · عدد القيود {n}', {
+                  'debit': _num(totals['debit'])?.toStringAsFixed(2) ?? '—',
+                  'credit': _num(totals['credit'])?.toStringAsFixed(2) ?? '—',
+                  'n': _num(totals['entries'])?.toStringAsFixed(0) ?? '—',
+                }),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
+              ),
+            ),
           if (issues.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(tr('الدفاتر سليمة — مفيش فروقات'),
                   style: const TextStyle(color: PharmColors.primary)),
-            ),
-          for (final issue in issues)
-            PharmCard(
-              padding: const EdgeInsets.all(10),
-              child: Text('${issue['message'] ?? issue['description'] ?? issue}',
-                  style: const TextStyle(fontSize: 12)),
-            ),
+            )
+          else ...[
+            for (final issue in issues) issue,
+          ],
         ];
       default:
         return [Text(_data.toString())];
     }
   }
+
+  static double? _num(Object? v) {
+    if (v is num) return v.toDouble();
+    final text = '${v ?? ''}'.trim();
+    if (text.isEmpty) return null;
+    return double.tryParse(text.replaceAll(',', ''));
+  }
+
+  String _gapLabel(String key) => switch (key) {
+        'sales' => tr('المبيعات'),
+        'returns' => tr('المرتجعات'),
+        'expenses' => tr('المصروفات'),
+        'customer_payments' => tr('تحصيل العملاء'),
+        'supplier_payments' => tr('مدفوعات الموردين'),
+        'purchases' => tr('المشتريات'),
+        'shifts' => tr('الورديات'),
+        'stocktakes' => tr('الجرد'),
+        'claims' => tr('المطالبات'),
+        'payrolls' => tr('الرواتب'),
+        'inventory' => tr('المخزون'),
+        'receivables' => tr('العملاء'),
+        'payables' => tr('الموردون'),
+        _ => key,
+      };
+
+  /// سطر حساب في الميزانية: القيمة = مدين − دائن للأصول، والعكس للخصوم
+  /// وحقوق الملكية (زي دفتر الأستاذ).
+  Widget _accountLine(Map row, AmountReader r, {required bool creditNormal}) {
+    final debit = r.read(row['debit'], '${row['code'] ?? ''}: ${tr('مدين')}');
+    final credit = r.read(row['credit'], '${row['code'] ?? ''}: ${tr('دائن')}');
+    final double? value =
+        (debit == null || credit == null) ? null : (creditNormal ? credit - debit : debit - credit);
+    return _line('${row['code'] ?? ''} · ${row['name'] ?? '—'}', value);
+  }
+
+  /// سطر أعمار الذمم: الاسم + شريحة العمر + عدد الأيام + الرصيد.
+  Widget _agingLine(Map row, AmountReader r) {
+    final bucket = '${row['bucket'] ?? ''}'.trim();
+    final days = _num(row['days']);
+    return PharmCard(
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${row['name'] ?? row['customer_name'] ?? '—'}',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                if (bucket.isNotEmpty || days != null)
+                  Text(
+                    [
+                      if (bucket.isNotEmpty) bucket,
+                      if (days != null) trf('{n} يوم', {'n': days.toStringAsFixed(0)}),
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(r.text(row['balance'] ?? row['amount'], tr('أعمار الذمم')),
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _issue(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: PharmCard(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warn),
+              const SizedBox(width: 6),
+              Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
+            ],
+          ),
+        ),
+      );
 
   /// قيمة سطر الأستاذ = مدين − دائن (اصطلاح التطبيق)، و«—» لو أي رقم مش مقروء.
   double? _ledgerValue(Map row, AmountReader r) {

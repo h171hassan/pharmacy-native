@@ -17,7 +17,7 @@ void main() {
   Map<String, dynamic> payload({bool posted = false}) => {
         'ok': true,
         'as_of': '2026-12-23',
-        if (posted) 'posted': {'id': 4154, 'code': 'JE-13-XXXX-795', 'entry_date': '2026-12-23'},
+        if (posted) 'posted': {'id': 7, 'code': 'JE-TEST-0900', 'entry_date': '2026-12-23'},
         'proposed': [
           {'account_code': '1010', 'name': 'النقدية والخزنة', 'debit': 1060, 'credit': 0},
           {'account_code': '1020', 'name': 'البنك والمحافظ', 'debit': 500, 'credit': 0},
@@ -53,7 +53,7 @@ void main() {
         requests.add(request);
         if (request.method == 'POST') {
           return http.Response(
-              jsonEncode(postResponse ?? {'ok': true, 'id': 4154, 'entry_code': 'JE-13-NEW-001'}),
+              jsonEncode(postResponse ?? {'ok': true, 'id': 7, 'entry_code': 'JE-TEST-0901'}),
               postStatus,
               headers: {'content-type': 'application/json'});
         }
@@ -127,7 +127,7 @@ void main() {
     expect(body['cash'], 1000.0);
     expect(body['bank'], 500.0);
     expect(body['as_of'], isA<String>());
-    expect(find.textContaining('JE-13-NEW-001'), findsWidgets);
+    expect(find.textContaining('JE-TEST-0901'), findsWidgets);
   });
 
   testWidgets('من غير مبالغ: مفيش POST خالص ورسالة واضحة', (tester) async {
@@ -144,10 +144,10 @@ void main() {
       postStatus: 409,
       postResponse: {
         'ok': false,
-        'error': 'الأرصدة الافتتاحية اتسجلت بالفعل (JE-13-OLD-777)',
+        'error': 'الأرصدة الافتتاحية اتسجلت بالفعل (JE-TEST-0902)',
         'code': 'opening_exists',
         'entry_id': 4154,
-        'entry_code': 'JE-13-OLD-777',
+        'entry_code': 'JE-TEST-0902',
       },
     );
     await tester.enterText(find.widgetWithText(TextField, 'النقدية في الدرج'), '1000');
@@ -160,7 +160,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('فيه قيد افتتاحي بالفعل'), findsOneWidget);
-    expect(find.textContaining('JE-13-OLD-777'), findsWidgets);
+    expect(find.textContaining('JE-TEST-0902'), findsWidgets);
 
     await tester.tap(find.text('استبدل قيد الافتتاح'));
     await tester.runAsync(() async {
@@ -233,7 +233,7 @@ void main() {
       expect(data.totalCredit, 1560);
       expect(data.details.map((d) => d.key), containsAll(['inventory', 'cash', 'bank']));
       expect(data.noCostItems.single.name, 'صنف بلا تكلفة');
-      expect(data.posted?.code, 'JE-13-XXXX-795');
+      expect(data.posted?.code, 'JE-TEST-0900');
       expect(data.hasPosted, isTrue);
     });
   });

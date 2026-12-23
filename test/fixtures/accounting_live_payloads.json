@@ -1,0 +1,242 @@
+{
+  "_note": "Shape-only fixture: same keys, types and relations as the live responses (captured 2026-12-24, tenant 13), with every id, code, reference, description and amount replaced by synthetic values. No real records.",
+  "GET /api/accounting": {
+    "ok": true,
+    "accounts": [
+      {
+        "id": 1,
+        "tenant_id": 1,
+        "code": "1010",
+        "name": "النقدية والخزنة",
+        "type": "asset",
+        "parent_code": "",
+        "active": 1,
+        "debit": 1000,
+        "credit": 0,
+        "balance_raw": 1000,
+        "balance": 1000
+      }
+    ],
+    "trial": [
+      {
+        "code": "1010",
+        "name": "النقدية والخزنة",
+        "type": "asset",
+        "debit": 1000,
+        "credit": 0,
+        "balance_raw": 1000,
+        "balance": 1000
+      }
+    ],
+    "entries": [
+      {
+        "id": 1,
+        "code": "JE-TEST-0001",
+        "entry_date": "2026-01-01",
+        "branch_id": null,
+        "source": "stocktake",
+        "ref": "TEST-REF-1",
+        "description": "حركة تجريبية 1",
+        "total": 100,
+        "lines": [
+          {
+            "account_code": "1010",
+            "account_name": "النقدية والخزنة",
+            "debit": 0,
+            "credit": 100
+          }
+        ]
+      }
+    ]
+  },
+  "GET /api/accounting/aging": {
+    "ok": true,
+    "rows": [
+      {
+        "id": 1,
+        "name": "عميل تجريبي 1",
+        "phone": "01000000000",
+        "balance": 300,
+        "days": 120,
+        "bucket": "90+"
+      }
+    ]
+  },
+  "_aging_notes": "Shape only. The live handler also returns total/count/buckets/from/to/as_of.",
+  "GET /api/accounting/check": {
+    "ok": true,
+    "totals": {
+      "debit": 4000,
+      "credit": 4000,
+      "entries": 10
+    },
+    "unbalanced": [],
+    "unknown_accounts": [],
+    "gaps": {
+      "sales": 0,
+      "returns": 0,
+      "expenses": 0,
+      "customer_payments": 0,
+      "supplier_payments": 0,
+      "purchases": 0,
+      "shifts": 0,
+      "stocktakes": 0,
+      "claims": 0,
+      "payrolls": 0
+    },
+    "failed_postings": 0,
+    "reconcile": {
+      "inventory": {
+        "ledger": 3000,
+        "stock_cost": 3000,
+        "diff": 0,
+        "ok": true
+      },
+      "receivables": {
+        "ledger": 0,
+        "customers": 300,
+        "diff": 300,
+        "ok": false
+      },
+      "payables": {
+        "ledger": 400,
+        "suppliers": 250,
+        "diff": 150,
+        "ok": false
+      }
+    }
+  },
+  "GET /api/accounting/pnl": {
+    "ok": true,
+    "from": "2026-01-01",
+    "to": "2026-01-31",
+    "branch_id": null,
+    "revenues": [
+      {
+        "code": "4020",
+        "name": "إيرادات أخرى (بونص/فروق)",
+        "amount": 100
+      }
+    ],
+    "total_revenue": 100,
+    "expenses": [
+      {
+        "code": "5010",
+        "name": "تكلفة البضاعة المباعة",
+        "amount": 40
+      },
+      {
+        "code": "5050",
+        "name": "خصومات المشتريات",
+        "amount": -140
+      }
+    ],
+    "total_expense": -100,
+    "net_profit": 200,
+    "net": 200,
+    "profit": 200,
+    "accounts": [
+      {
+        "code": "4020",
+        "type": "revenue",
+        "debit": 0,
+        "credit": 100
+      }
+    ]
+  },
+  "GET /api/accounting/balance-sheet": {
+    "ok": true,
+    "as_of": "2026-01-31",
+    "assets": 4000,
+    "liabilities": 400,
+    "equity": 3600,
+    "net_profit": 200,
+    "accounts": [
+      {
+        "code": "1010",
+        "name": "النقدية والخزنة",
+        "type": "asset",
+        "debit": 1000,
+        "credit": 0
+      },
+      {
+        "code": "1030",
+        "name": "المخزون",
+        "type": "asset",
+        "debit": 3000,
+        "credit": 0
+      },
+      {
+        "code": "2010",
+        "name": "ذمم الموردين",
+        "type": "liability",
+        "debit": 0,
+        "credit": 400
+      },
+      {
+        "code": "3010",
+        "name": "رأس المال",
+        "type": "equity",
+        "debit": 0,
+        "credit": 3400
+      }
+    ]
+  },
+  "_balance_sheet_notes": "assets/liabilities/equity are NUMBERS (totals), NOT arrays. Row detail is accounts[] grouped by type.",
+  "GET /api/accounting/cashbook": {
+    "ok": true,
+    "from": "2026-01-01",
+    "to": "2026-01-31",
+    "rows": [
+      {
+        "entry_id": 1,
+        "entry_date": "2026-01-01",
+        "source": "purchase",
+        "ref": "TEST-REF-2",
+        "description": "حركة تجريبية 1",
+        "account_code": "1010",
+        "debit": 0,
+        "credit": 100,
+        "balance": -100
+      }
+    ],
+    "balance": 900
+  },
+  "GET /api/accounting/ledger": {
+    "ok": true,
+    "account_code": "1030",
+    "account": {
+      "code": "1030",
+      "name": "المخزون",
+      "type": "asset"
+    },
+    "account_name": "المخزون",
+    "type": "asset",
+    "from": "2026-01-01",
+    "to": "2026-01-31",
+    "opening": {
+      "debit": 0,
+      "credit": 0,
+      "balance": 0,
+      "balance_raw": 0
+    },
+    "rows": [
+      {
+        "entry_id": 2,
+        "entry_code": "JE-TEST-0002",
+        "entry_date": "2026-01-01",
+        "source": "opening",
+        "ref": "TEST-REF-3",
+        "description": "حركة تجريبية 2",
+        "debit": 3000,
+        "credit": 0,
+        "note": "",
+        "balance": 3000,
+        "balance_raw": 3000
+      }
+    ],
+    "balance": 3000,
+    "balance_raw": 3000,
+    "closing_balance": 3000
+  }
+}

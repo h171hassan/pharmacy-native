@@ -411,7 +411,7 @@ void main() {
     const openingPayload = {
       'ok': true,
       'as_of': '2026-12-23',
-      'posted': {'id': 4154, 'code': 'JE-13-XXXX-795', 'entry_date': '2026-12-23'},
+      'posted': {'id': 7, 'code': 'JE-TEST-0900', 'entry_date': '2026-12-23'},
       'proposed': [
         {'account_code': '1010', 'name': 'النقدية والخزنة', 'debit': 1060, 'credit': 0},
         {'account_code': '1020', 'name': 'البنك والمحافظ', 'debit': 500, 'credit': 0},
@@ -431,6 +431,8 @@ void main() {
 
     Widget page(bool dark) => _wrap(
           OpeningBalancesScreen(
+            // تاريخ ثابت: اللقطة كانت بتتغير لما التاريخ يتغيّر (منتصف الليل).
+            initialDate: DateTime(2026, 12, 23),
             repository: OpeningRepository(api: _client(_mock((path) => openingPayload))),
           ),
           dark: dark,

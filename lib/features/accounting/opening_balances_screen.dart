@@ -12,9 +12,12 @@ import '../../widgets/common.dart';
 ///
 /// التطبيق مش بيحسب أي حاجة محليًا، و`POST` بيبعت `cash` و`bank` بس.
 class OpeningBalancesScreen extends StatefulWidget {
-  const OpeningBalancesScreen({super.key, this.repository});
+  const OpeningBalancesScreen({super.key, this.repository, this.initialDate});
 
   final OpeningRepository? repository;
+
+  /// تاريخ البداية (للعرض والاختبارات) — الافتراضي النهاردة.
+  final DateTime? initialDate;
 
   @override
   State<OpeningBalancesScreen> createState() => _OpeningBalancesScreenState();
@@ -22,7 +25,7 @@ class OpeningBalancesScreen extends StatefulWidget {
 
 class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
   late final OpeningRepository _repo = widget.repository ?? OpeningRepository();
-  late DateTime _asOf = DateTime.now();
+  late DateTime _asOf = widget.initialDate ?? DateTime.now();
 
   OpeningBalances? _data;
   final _cashCtrl = TextEditingController();

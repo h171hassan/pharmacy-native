@@ -5,6 +5,11 @@ import 'package:pharmacy_native/data/pricing_math.dart';
 
 // عنوان السيرفر: --dart-define=SERVER_URL=... (وPHARM_BASE لسه شغالة للتوافق)
 const _base = String.fromEnvironment('SERVER_URL', defaultValue: String.fromEnvironment('PHARM_BASE'));
+const _tenant = String.fromEnvironment('PHARM_TENANT');
+const _device = String.fromEnvironment('PHARM_DEVICE');
+const _email = String.fromEnvironment('PHARM_EMAIL');
+const _password = String.fromEnvironment('PHARM_PASSWORD');
+bool get _configured => _base.isNotEmpty && _tenant.isNotEmpty && _device.isNotEmpty && _email.isNotEmpty;
 
 double _num(Object? v) {
   if (v == null) return 0;
@@ -13,13 +18,17 @@ double _num(Object? v) {
 }
 
 void main() {
+  if (!_configured) {
+    test('كوبون (متخطاة)', () {}, skip: 'مفيش بيانات صيدلية');
+    return;
+  }
   test('فاتورة بكود خصم + نقاط ولاء بتتقبل من السيرفر', timeout: const Timeout(Duration(minutes: 2)), () async {
     final api = ApiClient(
       baseUrl: _base,
-      tenantSlug: 'test-pharmacy',
-      deviceId: 'test-desk-1',
+      tenantSlug: _tenant,
+      deviceId: _device,
     );
-    await api.loginPassword(email: 'dev@test-pharmacy.com', password: 'DevTest2026!');
+    await api.loginPassword(email: _email, password: _password);
     final boot = await api.bootstrap();
     final settings = (boot['settings'] as Map?)?.cast<String, dynamic>() ?? const {};
     final offers = ((boot['offers'] as List?) ?? const [])

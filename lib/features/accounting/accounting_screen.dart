@@ -279,6 +279,12 @@ class _AccountingScreenState extends State<AccountingScreen> {
                 ),
               ),
               FilledButton.icon(
+                // جوه Row: الثيم بيحدد minimumSize بعرض لا نهائي (زرار بعرض
+                // الشاشة)، فلازم نتجاوزه هنا وإلا التخطيط يرمي BoxConstraints.
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
                 onPressed: _busy ? null : _addAccount,
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: Text(tr('إضافة حساب'), style: const TextStyle(fontSize: 12)),
@@ -490,6 +496,10 @@ class _AccountingScreenState extends State<AccountingScreen> {
                       style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                 ),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
                   onPressed: _busy ? null : _addEntry,
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(tr('قيد جديد'), style: const TextStyle(fontSize: 12)),

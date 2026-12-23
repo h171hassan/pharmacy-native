@@ -9,6 +9,8 @@ const _tenant = String.fromEnvironment('PHARM_TENANT');
 const _device = String.fromEnvironment('PHARM_DEVICE');
 const _email = String.fromEnvironment('PHARM_EMAIL');
 const _password = String.fromEnvironment('PHARM_PASSWORD');
+const _cashierEmail = String.fromEnvironment('PHARM_CASHIER_EMAIL');
+const _cashierPassword = String.fromEnvironment('PHARM_CASHIER_PASSWORD');
 bool get _configured => _base.isNotEmpty && _tenant.isNotEmpty && _device.isNotEmpty;
 
 void main() {
@@ -37,7 +39,7 @@ void main() {
     String firstAction = '';
     try {
       final first = await repo.clock(
-          email: 'cashier2@test-pharmacy.com', secret: 'Branch2Test2026!', usePin: false, branchId: 1004);
+          email: _cashierEmail, secret: _cashierPassword, usePin: false, branchId: 1004);
       firstAction = first.action;
       // ignore: avoid_print
       print('CLOCK 1: action=${first.action} time=${first.time}');
@@ -57,7 +59,7 @@ void main() {
 
     if (!alreadyDone) {
       final second = await repo.clock(
-          email: 'cashier2@test-pharmacy.com', secret: 'Branch2Test2026!', usePin: false, branchId: 1004);
+          email: _cashierEmail, secret: _cashierPassword, usePin: false, branchId: 1004);
       // ignore: avoid_print
       print('CLOCK 2: action=${second.action} time=${second.time}');
       expect(second.action, anyOf('in', 'out'));

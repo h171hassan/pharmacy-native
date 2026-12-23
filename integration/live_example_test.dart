@@ -5,15 +5,24 @@ import 'package:pharmacy_native/data/pricing_math.dart';
 
 // عنوان السيرفر: --dart-define=SERVER_URL=... (وPHARM_BASE لسه شغالة للتوافق)
 const _base = String.fromEnvironment('SERVER_URL', defaultValue: String.fromEnvironment('PHARM_BASE'));
+const _tenant = String.fromEnvironment('PHARM_TENANT');
+const _device = String.fromEnvironment('PHARM_DEVICE');
+const _email = String.fromEnvironment('PHARM_EMAIL');
+const _password = String.fromEnvironment('PHARM_PASSWORD');
+bool get _configured => _base.isNotEmpty && _tenant.isNotEmpty && _device.isNotEmpty && _email.isNotEmpty;
 
 void main() {
+  if (!_configured) {
+    test('مثال السيرفر (متخطاة)', () {}, skip: 'مفيش بيانات صيدلية');
+    return;
+  }
   test('مثال السيرفر الحقيقي: 2 جاست ريج × 32، خصم 5.10 → 59.00', () async {
     final api = ApiClient(
       baseUrl: _base,
-      tenantSlug: 'test-pharmacy',
-      deviceId: 'test-desk-1',
+      tenantSlug: _tenant,
+      deviceId: _device,
     );
-    await api.loginPassword(email: 'dev@test-pharmacy.com', password: 'DevTest2026!');
+    await api.loginPassword(email: _email, password: _password);
     final products = await api.raw('GET', '/api/products');
     final rows = ((products['rows'] as List?) ?? const []).whereType<Map>().toList();
     final p = rows.firstWhere((r) => '${r['name']}'.contains('جاست'), orElse: () => <String, dynamic>{});
