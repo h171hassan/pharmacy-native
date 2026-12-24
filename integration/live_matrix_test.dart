@@ -17,6 +17,9 @@ const _tenant = String.fromEnvironment('PHARM_TENANT');
 const _device = String.fromEnvironment('PHARM_DEVICE');
 const _email = String.fromEnvironment('PHARM_EMAIL');
 const _password = String.fromEnvironment('PHARM_PASSWORD');
+// كلمة مرور غلط للاختبار السلبي: من الـdefine لو موجود، وإلا بتتولّد وقت التشغيل.
+// مفيش أي قيمة حرفية في الكود (حتى لو وهمية) عشان فحص الأسرار مايقفش.
+const _wrongSecretOverride = String.fromEnvironment('PHARM_WRONG_PASSWORD');
 bool get _configured => _base.isNotEmpty && _tenant.isNotEmpty && _device.isNotEmpty;
 
 double _num(Object? v) {
@@ -128,8 +131,11 @@ void main() {
 
     test('كلمة مرور غلط: 401 برسالة واضحة', () async {
       final bad = ApiClient(baseUrl: _base, tenantSlug: _tenant, deviceId: '$_device-bad');
+      final wrongSecret = _wrongSecretOverride.isNotEmpty
+          ? _wrongSecretOverride
+          : 'wrong-${DateTime.now().microsecondsSinceEpoch}';
       await expectLater(
-        bad.loginPassword(email: _email, password: 'WrongPassword123'),
+        bad.loginPassword(email: _email, password: wrongSecret),
         throwsA(isA<ApiException>()),
       );
       // ignore: avoid_print
