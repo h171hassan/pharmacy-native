@@ -9,6 +9,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout
@@ -179,3 +182,54 @@ jobs:
           name: pharmacy-native-aab
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+
+      - name: Publish arm64 APK to pharmacy server
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1 | tr -d '\r')"
+          OIDC_JSON="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=pharmacy-upload")"
+          OIDC_TOKEN="$(printf '%s' "$OIDC_JSON" | jq -er '.value | select(type == "string" and length > 0)')"
+          unset OIDC_JSON
+          RESPONSE_FILE="$RUNNER_TEMP/pharmacy-upload-arm64.json"
+          STATUS="$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -F "file=@build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" \
+            -F "platform=android-arm64" \
+            -F "version=$VERSION" \
+            -F "notes=CI build" \
+            "https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev/api/app/upload")"
+          unset OIDC_TOKEN
+          if [[ ! "$STATUS" =~ ^2[0-9][0-9]$ ]]; then
+            REASON="$(jq -r '.reason // .error // .message // "unknown"' "$RESPONSE_FILE" 2>/dev/null || printf 'unreadable response')"
+            echo "Pharmacy upload failed: HTTP $STATUS reason=$REASON" >&2
+            exit 1
+          fi
+          jq -e '.ok == true and (.url | type == "string" and length > 0) and (.latest_url | type == "string" and length > 0) and (.sha256 | type == "string" and length > 0) and (.size != null)' "$RESPONSE_FILE" >/dev/null
+          jq -r '"url=\(.url)\nlatest_url=\(.latest_url)\nsha256=\(.sha256)\nsize=\(.size)"' "$RESPONSE_FILE"
+
+      - name: Publish armv7 APK to pharmacy server
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1 | tr -d '\r')"
+          OIDC_JSON="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=pharmacy-upload")"
+          OIDC_TOKEN="$(printf '%s' "$OIDC_JSON" | jq -er '.value | select(type == "string" and length > 0)')"
+          unset OIDC_JSON
+          RESPONSE_FILE="$RUNNER_TEMP/pharmacy-upload-armv7.json"
+          STATUS="$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -F "file=@build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk" \
+            -F "platform=android-armv7" \
+            -F "version=$VERSION" \
+            -F "notes=CI build" \
+            "https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev/api/app/upload")"
+          unset OIDC_TOKEN
+          if [[ ! "$STATUS" =~ ^2[0-9][0-9]$ ]]; then
+            REASON="$(jq -r '.reason // .error // .message // "unknown"' "$RESPONSE_FILE" 2>/dev/null || printf 'unreadable response')"
+            echo "Pharmacy upload failed: HTTP $STATUS reason=$REASON" >&2
+            exit 1
+          fi
+          jq -e '.ok == true and (.url | type == "string" and length > 0) and (.latest_url | type == "string" and length > 0) and (.sha256 | type == "string" and length > 0) and (.size != null)' "$RESPONSE_FILE" >/dev/null
+          jq -r '"url=\(.url)\nlatest_url=\(.latest_url)\nsha256=\(.sha256)\nsize=\(.size)"' "$RESPONSE_FILE"

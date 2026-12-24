@@ -10,6 +10,9 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -86,3 +89,41 @@ jobs:
           name: pharmacy-native-windows
           path: pharmacy-native-windows.zip
           if-no-files-found: error
+
+      - name: Publish Windows ZIP to pharmacy server
+        shell: pwsh
+        run: |
+          $versionLine = Get-Content pubspec.yaml | Where-Object { $_ -match '^version:' } | Select-Object -First 1
+          if (-not $versionLine) { throw "pubspec.yaml version is missing" }
+          $version = ($versionLine -replace '^version:\s*','').Trim()
+          $oidcUrl = "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=pharmacy-upload"
+          $oidc = Invoke-RestMethod -Method Get -Uri $oidcUrl -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }
+          $token = $oidc.value
+          if (-not $token) { throw "OIDC token request returned no value" }
+          $responsePath = Join-Path $env:RUNNER_TEMP "pharmacy-upload-windows.json"
+          $status = & curl.exe -sS -o $responsePath -w "%{http_code}" -X POST `
+            -H "Authorization: Bearer $token" `
+            -F "file=@pharmacy-native-windows.zip" `
+            -F "platform=windows" `
+            -F "version=$version" `
+            -F "notes=CI build" `
+            "https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev/api/app/upload"
+          if ($LASTEXITCODE -ne 0) { throw "Upload request failed (curl exit $LASTEXITCODE)" }
+          $httpCode = [int]$status
+          if ($httpCode -lt 200 -or $httpCode -ge 300) {
+            $reason = "unknown"
+            try {
+              $errorBody = Get-Content $responsePath -Raw | ConvertFrom-Json
+              if ($errorBody.reason) { $reason = $errorBody.reason }
+            } catch { $reason = "unreadable error response" }
+            Write-Output "Pharmacy upload failed: HTTP $httpCode reason=$reason"
+            exit 1
+          }
+          $response = Get-Content $responsePath -Raw | ConvertFrom-Json
+          if (-not $response.ok -or -not $response.url -or -not $response.latest_url -or -not $response.sha256 -or $null -eq $response.size) {
+            throw "Invalid upload response: required fields missing"
+          }
+          Write-Output "url=$($response.url)"
+          Write-Output "latest_url=$($response.latest_url)"
+          Write-Output "sha256=$($response.sha256)"
+          Write-Output "size=$($response.size)"
