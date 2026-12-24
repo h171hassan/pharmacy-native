@@ -97,7 +97,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+            // Wrap مش Row: الشريحتين + الإجمالي أوسع من شاشة 360px (كان
+            // بيطلع overflow 187px على الموبايلات الصغيرة).
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ChoiceChip(
                   label: Text(tr('النهارده')),
@@ -110,7 +115,6 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   labelStyle: TextStyle(color: _todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
-                const SizedBox(width: 8),
                 ChoiceChip(
                   label: Text(tr('كل الفواتير')),
                   selected: !_todayOnly,
@@ -122,7 +126,6 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   labelStyle: TextStyle(color: !_todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
-                const Spacer(),
                 Text(trf('إجمالي: {amount} ج.م', {'amount': total.toStringAsFixed(2)}),
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
               ],

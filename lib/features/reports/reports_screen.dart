@@ -245,14 +245,26 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
 
   List<Widget> _reportBody(ReportData d) {
     return [
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 1.7,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        children: [
+      // Wrap بدل GridView.count: الـaspect ratio كان بيثبّت ارتفاع الكارت (97px
+      // على 360) والنص العربي محتاج 119px فبيطلع overflow سفلي 22px.
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final cellWidth = (constraints.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final card in _statCards(d))
+                SizedBox(width: cellWidth, child: card),
+            ],
+          );
+        },
+      ),
+      ..._reportSections(d),
+    ];
+  }
+
+  List<Widget> _statCards(ReportData d) => [
           _stat(tr('المبيعات'), d.summary.total,
               trf('{count} فاتورة', {'count': d.summary.invoices})),
           _stat(tr('مجمل الربح'), d.profitLedger ?? d.grossProfit,
@@ -269,8 +281,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                       : tr('مش متاح — دفتر الأستاذ مش راجع صافي الربح'))
                   : '',
               accent: true),
-        ],
-      ),
+  ];
+
+  List<Widget> _reportSections(ReportData d) => [
       const SizedBox(height: 10),
       // الضريبة والتقريب وخصم العروض — نفس أرقام السيرفر بالظبط.
       _taxLine(d),
@@ -331,7 +344,6 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       ], empty: tr('مفيش حركة مخزون')),
       const SizedBox(height: 20),
     ];
-  }
 
   Widget _stat(String label, double value, String note, {bool accent = false}) {
     return PharmCard(
