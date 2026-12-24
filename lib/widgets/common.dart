@@ -102,7 +102,10 @@ class PharmCard extends StatelessWidget {
           ),
         ],
       ),
-      child: child,
+      // Material شفاف جوه الكارت: من غيره أي ListTile جوه كارت ملون بيطلع
+      // assertion «ListTile background color or ink splashes may be invisible»
+      // والـink splashes بتختفي فعلًا على الجهاز.
+      child: Material(type: MaterialType.transparency, child: child),
     );
     if (onTap == null) return card;
     return InkWell(borderRadius: BorderRadius.circular(20), onTap: onTap, child: card);
@@ -237,9 +240,14 @@ class PrimaryButton extends StatelessWidget {
               height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
           : Row(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
-                Text(label),
+                // النص لازم يكون مرن: من غير Flexible أي ليبل أطول من الزر بيطلع
+                // overflow (46px على شاشة 360 في الأرصدة الافتتاحية).
+                Flexible(
+                  child: Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+                ),
               ],
             ),
     );
