@@ -290,7 +290,14 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                       children: [
                         Icon(option.$3, size: 18, color: PharmColors.primary),
                         const SizedBox(width: 8),
-                        Text(option.$2, style: const TextStyle(fontSize: 13.5)),
+                        // Expanded: أسماء أنواع الطباعة أطول من شاشة 360px
+                        // وكانت بتعمل overflow جوه RadioListTile.
+                        Expanded(
+                          child: Text(option.$2,
+                              style: const TextStyle(fontSize: 13.5),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis),
+                        ),
                       ],
                     ),
                     contentPadding: EdgeInsets.zero,
