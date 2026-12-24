@@ -189,7 +189,10 @@ class CatalogSync {
             'key': 'pricing_settings',
             'value': jsonEncode({
               'tax_rate': settings['tax_rate'] ?? 0,
-              'tax_included': settings['tax_included'] ?? '0',
+              // السيرفر بيحسب الضريبة شاملة السعر دايمًا (tax = subtotal × 14/114)،
+              // فلو المفتاح مش راجع من السيرفر بنفترض «شاملة» — مش «مضافة».
+              // لو السيرفر بيقول '0' صريح، بنحترمه.
+              'tax_included': settings['tax_included'] ?? '1',
               'price_rounding': settings['price_rounding'] ?? 0,
             }),
             'updated_at': DateTime.now().toIso8601String(),
