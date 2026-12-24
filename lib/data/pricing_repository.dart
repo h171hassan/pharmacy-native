@@ -15,7 +15,10 @@ class PricingSettings {
 
   factory PricingSettings.fromMap(Map<String, dynamic> m) => PricingSettings(
         taxRate: _num(m['tax_rate']),
-        taxIncluded: '${m['tax_included']}' == '1',
+        // غياب المفتاح = شاملة (زي السيرفر)، و'0' صريح = مضافة.
+        taxIncluded: m['tax_included'] == null || '${m['tax_included']}'.trim().isEmpty
+            ? true
+            : '${m['tax_included']}' == '1',
         roundingStep: _num(m['price_rounding']),
       );
 
