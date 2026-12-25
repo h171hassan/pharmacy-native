@@ -117,9 +117,6 @@ List<_Group> _schema = [
     _Field('notify_expiry', tr('تنبيه صلاحية'), type: 'bool'),
     _Field('notify_shortages', tr('تنبيه نواقص'), type: 'bool'),
     _Field('notify_daily_report', tr('تقرير يومي تلقائي'), type: 'bool'),
-    _Field('notify_telegram_phone', tr('رقم موبايل تليجرام المستلم')),
-    _Field('notify_telegram_bot_token', tr('توكن بوت تليجرام (سر، للمدير فقط)'), type: 'password'),
-    _Field('notify_telegram_chat_id', tr('Telegram Chat ID (يتكتشف تلقائيًا)')),
     _Field('notify_branch_alerts', tr('تنبيهات مجمّعة باسم الفرع'), type: 'bool'),
     _Field('notify_branch_ids', tr('فروع التنبيهات (فاضي = كل الفروع النشطة) — مثال: 1003,1004')),
     _Field('notify_shift_variance', tr('تنبيه فروق عهدة الورديات'), type: 'bool'),
@@ -383,55 +380,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   }
 
   // ===== تليجرام =====
-  bool _tgBusy = false;
-  String? _tgNote;
-
-  Future<void> _telegramTest(String action) async {
-    setState(() {
-      _tgBusy = true;
-      _tgNote = null;
-    });
-    try {
-      // السر المخفي (••••) مش بيتبعت — السيرفر بيرفضه أصلًا وبيرجع المحفوظ.
-      final rawToken = _draft['notify_telegram_bot_token'] ?? '';
-      final result = await _repo.telegramTest(
-        action: action,
-        token: rawToken.contains('•') ? '' : rawToken,
-        phone: _draft['notify_telegram_phone'] ?? '',
-        chatId: _draft['notify_telegram_chat_id'] ?? '',
-      );
-      if (!mounted) return;
-      if (result.settings.isNotEmpty) {
-        _draft['notify_telegram_chat_id'] = result.chatId.isNotEmpty
-            ? result.chatId
-            : '${result.settings['notify_telegram_chat_id'] ?? _draft['notify_telegram_chat_id'] ?? ''}';
-      }
-      setState(() {
-        _tgBusy = false;
-        _tgNote = result.ok
-            ? trf('✅ اتربط البوت @{bot} · Chat ID: {chat}', {
-                'bot': result.botUsername,
-                'chat': result.chatId,
-              }) +
-                (action == 'test'
-                    ? (result.sent
-                        ? tr(' · رسالة الاختبار وصلت ✅')
-                        : trf(' · الاختبار فشل: {note}', {'note': result.note}))
-                    : '')
-            : trf('تعذر الربط: {error}', {
-                'error': result.error.isEmpty ? tr('رد غير متوقع من السيرفر') : result.error,
-              });
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _tgBusy = false;
-        _tgNote = trf('تعذر الربط ({error}). اتأكد إن النت شغال وإن التوكن صح.',
-            {'error': _short(e)});
-      });
-    }
-  }
-
   /// النسخة الحالية (من الحزمة المثبتة) وآخر نسخة على السيرفر — للتشخيص السريع.
   Widget _versionCard() {
     return Padding(
@@ -478,47 +426,19 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr('ربط تليجرام'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(tr('ربط تليجرام لكل مستخدم'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 6),
-            Text(tr('حط التوكن ورقم الموبايل، وبعدين اكتشف الـChat ID. التوكن بيتخزن على السيرفر ومش بيرجع للقراءة أبدًا.'),
-                style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _tgBusy ? null : () => _telegramTest('test'),
-                    icon: _tgBusy
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send_outlined, size: 16),
-                    label: Text(tr('اكتشاف Chat ID وإرسال رسالة اختبار'), style: TextStyle(fontSize: 12)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: _tgBusy ? null : () => _telegramTest('discover'),
-                  child: Text(tr('اكتشاف بس'), style: TextStyle(fontSize: 12)),
-                ),
-              ],
+            Text(
+              tr('كل مستخدم بيربط حسابه بنفسه من إعدادات التطبيق. التنبيهات بتوصل لمحادثته الخاصة مع البوت، من غير قناة مشتركة.'),
+              style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context), height: 1.6),
             ),
-            if (_tgNote != null) ...[
-              const SizedBox(height: 8),
-              Text(_tgNote!, style: const TextStyle(fontSize: 12)),
-            ],
             const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(
-                      builder: (_) => TelegramLinkScreen(role: widget.role, repository: _repo),
-                    ))
-                    .then((_) {
-                  if (mounted) _load();
-                }),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: Text(tr('شاشة الربط'), style: const TextStyle(fontSize: 12)),
-              ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TelegramLinkScreen(role: widget.role, repository: _repo),
+              )),
+              icon: const Icon(Icons.send_rounded, size: 16),
+              label: Text(tr('إعدادات ربط تليجرام'), style: const TextStyle(fontSize: 12)),
             ),
           ],
         ),

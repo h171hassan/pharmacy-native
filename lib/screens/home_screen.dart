@@ -140,7 +140,11 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             tooltip: tr('إعدادات التطبيق'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => AppSettingsScreen(prefs: prefs),
+              builder: (_) => AppSettingsScreen(
+                prefs: prefs,
+                role: user.role,
+                repository: api == null ? null : SettingsRepository(api: api),
+              ),
             )),
             icon: const Icon(Icons.tune_rounded),
           ),

@@ -39,14 +39,7 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
     _check();
   }
 
-  /// الحساب اللي مش مدير/مالك مش هيعرف يربط أصلًا، فالتنبيه مش بيظهر له.
-  bool get _allowed => canManageSettings(widget.role);
-
   Future<void> _check() async {
-    if (!_allowed) {
-      if (mounted) setState(() => _checking = false);
-      return;
-    }
     // «اربط تليجرام» من شاشة التفعيل: نفتح شاشة الربط مرة واحدة بعد الدخول.
     if (widget.settings.telegramLinkPending) {
       await widget.settings.setTelegramLinkPending(false);
@@ -59,12 +52,11 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
       return;
     }
     try {
-      final bundle = await _repo.fetch();
+      final status = await _repo.telegramLinkStatus();
       if (!mounted) return;
-      final linked = bundle.text('notify_telegram_chat_id').isNotEmpty;
       setState(() {
         _checking = false;
-        _visible = !linked;
+        _visible = !status.linked;
       });
     } catch (_) {
       // لو مفيش نت أو مفيش صلاحية: نسكت بدل ما نزعّج المستخدم.
@@ -93,7 +85,7 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_allowed || _checking || !_visible) return const SizedBox.shrink();
+    if (_checking || !_visible) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
