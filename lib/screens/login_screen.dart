@@ -15,6 +15,8 @@ class LoginScreen extends StatefulWidget {
     required this.offlineNote,
     this.initialEmail = '',
     this.sessionExpired = false,
+    this.onOwnerLogin,
+    this.initialOwnerMode = false,
   });
 
   final LicenseStatus? license;
@@ -26,6 +28,16 @@ class LoginScreen extends StatefulWidget {
 
   /// الجلسة كانت موجودة وانتهت (مش أول تشغيل).
   final bool sessionExpired;
+
+  /// دخول المالك العام: عنوان السيرفر + بريد + كلمة مرور، من غير تفعيل جهاز
+  /// ومن غير حساب مربوط بصيدلية. بعد الخروج بترجع صفحة دخول صيدلية عادية.
+  final Future<void> Function({
+    required String serverUrl,
+    required String email,
+    required String password,
+  })? onOwnerLogin;
+
+  final bool initialOwnerMode;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,9 +52,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _usePin = false;
   bool _obscure = true;
   String? _error;
+  late bool _ownerMode = widget.initialOwnerMode;
+  late final _server = TextEditingController(text: _defaultServer);
+
+  String get _defaultServer => 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev';
 
   @override
   void dispose() {
+    _server.dispose();
     _email.dispose();
     _password.dispose();
     _pin.dispose();
@@ -64,11 +81,24 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await widget.onLogin(
-        email: _email.text,
-        password: _usePin ? '' : _password.text,
-        pin: _usePin ? _pin.text : '',
-      );
+      if (_ownerMode) {
+        final ownerLogin = widget.onOwnerLogin;
+        if (ownerLogin == null) {
+          setState(() => _error = tr('دخول المالك مش متاح في النسخة دي.'));
+          return;
+        }
+        await ownerLogin(
+          serverUrl: _server.text.trim(),
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+      } else {
+        await widget.onLogin(
+          email: _email.text,
+          password: _usePin ? '' : _password.text,
+          pin: _usePin ? _pin.text : '',
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -94,9 +124,9 @@ class _LoginScreenState extends State<LoginScreen> {
               style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: PharmColors.primaryDark),
             ),
             const SizedBox(height: 4),
-            Text(tr('دخول فريق الصيدلية'),
+            Text(_ownerMode ? tr('دخول المالك العام') : tr('دخول فريق الصيدلية'),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13.5)),
-            if (lic != null)
+            if (lic != null && !_ownerMode)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Wrap(
@@ -146,6 +176,16 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_ownerMode) ...[
+                    FieldLabel(tr('عنوان السيرفر')),
+                    TextField(
+                      controller: _server,
+                      keyboardType: TextInputType.url,
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(hintText: 'https://…'),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   FieldLabel(tr('البريد')),
                   TextField(
                     controller: _email,
@@ -184,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (_error != null) ErrorBanner(_error!),
                   const SizedBox(height: 18),
                   PrimaryButton(
-                    label: tr('تسجيل الدخول'),
+                    label: _ownerMode ? tr('دخول المالك') : tr('تسجيل الدخول'),
                     icon: Icons.login_rounded,
                     busy: _busy,
                     onPressed: _submit,
@@ -197,11 +237,27 @@ class _LoginScreenState extends State<LoginScreen> {
                     }),
                     child: Text(_usePin ? tr('الدخول بكلمة المرور بدل الـPIN') : tr('الدخول بـPIN سريع')),
                   ),
+                  // زرار صغير يحوّل الصفحة لدخول المالك — ومن غير تفعيل جهاز.
+                  TextButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                              _ownerMode = !_ownerMode;
+                              _usePin = false;
+                              _error = null;
+                            }),
+                    icon: Icon(_ownerMode ? Icons.local_pharmacy_outlined : Icons.admin_panel_settings_outlined,
+                        size: 18),
+                    label: Text(_ownerMode ? tr('رجوع لدخول الصيدلية') : tr('دخول المالك')),
+                  ),
                 ],
               ),
             ),
-            SizedBox(height: 16),
-            Text(trf('الجهاز مفعّل · {name}', {'name': lic?.clientName ?? ''}),
+            const SizedBox(height: 16),
+            Text(
+                _ownerMode
+                    ? tr('دخول المالك العام — من غير تفعيل جهاز')
+                    : trf('الجهاز مفعّل · {name}', {'name': lic?.clientName ?? ''}),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
         ),

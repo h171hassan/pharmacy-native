@@ -44,6 +44,8 @@ import '../widgets/common.dart';
 import '../widgets/sync_bar.dart';
 import '../widgets/telegram_link_prompt.dart';
 import '../widgets/update_bar.dart';
+import '../widgets/app_sidebar.dart';
+import '../data/platform_owner_repository.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
 class HomeScreen extends StatelessWidget {
@@ -60,6 +62,8 @@ class HomeScreen extends StatelessWidget {
     this.pullNote,
     this.onProfileUpdated,
     required this.prefs,
+    this.ownerRepository,
+    this.accountRepository,
   });
 
   final SessionUser user;
@@ -85,6 +89,10 @@ class HomeScreen extends StatelessWidget {
 
   /// عميل الـAPI — بتستخدمه الشاشات اللي بتسحب من السيرفر مباشرة.
   final ApiClient? api;
+
+  /// أدوات المالك العام (بس لما `user.isSuper`).
+  final PlatformOwnerRepository? ownerRepository;
+  final AccountRepository? accountRepository;
 
   static final List<_Module> _modules = [
     _Module(tr('التفعيل والدخول'), Icons.verified_user_outlined, 1, done: true),
@@ -137,6 +145,18 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // السايدبار إضافة فوق الشاشات — مش بديل عنها.
+      drawer: AppSidebar(
+        user: user,
+        settings: settings,
+        isSuper: user.isSuper,
+        onLogout: onLogout,
+        ownerRepository: ownerRepository,
+        accountRepository: accountRepository,
+        prefs: prefs,
+        onProfileUpdated: onProfileUpdated,
+        api: api,
+      ),
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -697,7 +717,7 @@ class HomeScreen extends StatelessWidget {
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => ShiftsScreen(
-                repository: ShiftRepository(),
+                repository: ShiftRepository(api: api),
                 userName: user.name,
                 branchId: user.branchId,
               ),
