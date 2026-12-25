@@ -31,6 +31,13 @@ import '../features/settings/settings_screen.dart';
 import '../data/inventory_repository.dart';
 import '../features/insurance/insurance_screen.dart';
 import '../data/party_repository.dart';
+import '../data/delivery_repository.dart';
+import '../features/delivery/online_orders_screen.dart';
+import '../features/delivery/rx_requests_screen.dart';
+import '../features/marketing/offers_screen.dart';
+import '../features/complaints/complaints_screen.dart';
+import '../features/central/central_branches_screen.dart';
+import '../features/tools/tools_screen.dart';
 import '../features/parties/parties_screen.dart';
 import '../features/inventory/inventory_screen.dart';
 import '../features/invoices/invoices_screen.dart';
@@ -141,7 +148,37 @@ class HomeScreen extends StatelessWidget {
       10,
       done: true,
     ),
+    _Module(
+      tr('طلبات أونلاين والتوصيل'),
+      Icons.delivery_dining_outlined,
+      11,
+      done: true,
+    ),
+    _Module(tr('العروض والولاء'), Icons.local_offer_outlined, 13, done: true),
+    _Module(tr('الشكاوى والتواصل'), Icons.campaign_outlined, 14, done: true),
+    // الفروع المركزية: مدير ومالك بس — نفس `TABMIN.central = 3` في الموقع.
+    _Module(tr('الفروع المركزية'), Icons.apartment_outlined, 15, done: true, minRank: 3),
+    _Module(tr('الأدوات والمساعدة'), Icons.build_outlined, 16, done: true),
+    // الروشتات: صيدلي ومدير ومالك بس — نفس شرط الموقع (`TABMIN.rx = 2`).
+    _Module(
+      tr('الروشتات'),
+      Icons.description_outlined,
+      12,
+      done: true,
+      minRank: 2,
+    ),
   ];
+
+  /// رتب الأدوار زي الموقع: كاشير ١، صيدلي ٢، مدير ٣، مالك ٤.
+  static int _rankOf(String role) => const {'cashier': 1, 'pharmacist': 2, 'manager': 3, 'owner': 4}[role] ?? 1;
+
+  /// الأقسام اللي الدور الحالي مسموح له يشوفها.
+  List<_Module> get _visibleModules =>
+      [for (final m in _modules) if (_rankOf(user.role) >= m.minRank) m];
+
+  /// عناوين الأقسام الظاهرة لدور معيّن — نفس اللي الشاشة والسايدبار بيعرضوه.
+  static List<String> moduleTitlesFor(String role) =>
+      [for (final m in _modules) if (_rankOf(role) >= m.minRank) m.title];
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +195,7 @@ class HomeScreen extends StatelessWidget {
         onProfileUpdated: onProfileUpdated,
         api: api,
         shortcuts: [
-          for (final m in _modules)
+          for (final m in _visibleModules)
             SidebarShortcut(
               label: m.title,
               icon: m.icon,
@@ -286,7 +323,7 @@ class HomeScreen extends StatelessWidget {
                 ),
                 Spacer(),
                 Text(
-                  '${_modules.length} ${tr('أقسام')}',
+                  '${_visibleModules.length} ${tr('أقسام')}',
                   style: TextStyle(
                     color: PharmColors.mutedOf(context),
                     fontSize: 12,
@@ -298,14 +335,14 @@ class HomeScreen extends StatelessWidget {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: _modules.length,
+              itemCount: _visibleModules.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: 1.45,
               ),
-              itemBuilder: (context, i) => _moduleTile(context, _modules[i]),
+              itemBuilder: (context, i) => _moduleTile(context, _visibleModules[i]),
             ),
             if (canManageBranches(user.role)) ...[
               const SizedBox(height: 12),
@@ -693,6 +730,55 @@ class HomeScreen extends StatelessWidget {
           );
           return;
         }
+        if (m.phase == 11) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => OnlineOrdersScreen(
+                repository: DeliveryRepository(api: api),
+                branches: user.branchList,
+                branchId: user.branchId,
+                role: user.role,
+              ),
+            ),
+          );
+          return;
+        }
+        if (m.phase == 12) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RxRequestsScreen(
+                repository: DeliveryRepository(api: api),
+                branches: user.branchList,
+                branchId: user.branchId,
+                role: user.role,
+              ),
+            ),
+          );
+          return;
+        }
+        if (m.phase == 13) {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => OffersScreen()));
+          return;
+        }
+        if (m.phase == 14) {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComplaintsScreen()));
+          return;
+        }
+        if (m.phase == 15) {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => CentralBranchesScreen(role: user.role)));
+          return;
+        }
+        if (m.phase == 16) {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ToolsScreen(
+                    api: api,
+                    role: user.role,
+                    branches: user.branchList,
+                    branchId: user.branchId,
+                  )));
+          return;
+        }
         if (m.phase == 9) {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -874,10 +960,13 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _Module {
-  const _Module(this.title, this.icon, this.phase, {this.done = false});
+  const _Module(this.title, this.icon, this.phase, {this.done = false, this.minRank = 1});
 
   final String title;
   final IconData icon;
   final int phase;
   final bool done;
+
+  /// أقل رتبة دور مسموح لها تشوف القسم (زي `TABMIN` في الموقع).
+  final int minRank;
 }
