@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +36,9 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
   double _cashExpenses = 0;
   bool _loading = true;
   String? _error;
+  List<Shift> _remote = const [];
+  String? _remoteError;
+  bool _remoteLoading = true;
 
   @override
   void initState() {
@@ -47,11 +52,34 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
+  /// سجل ورديات كل الأجهزة/الكاشيرين من السيرفر (`GET /api/shifts`).
+  Future<void> _loadRemote() async {
+    setState(() {
+      _remoteLoading = true;
+      _remoteError = null;
+    });
+    try {
+      final rows = await widget.repository.remoteHistory();
+      if (!mounted) return;
+      setState(() {
+        _remote = rows;
+        _remoteLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _remoteError = e.toString().replaceFirst('Exception: ', '');
+        _remoteLoading = false;
+      });
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
+    unawaited(_loadRemote());
     final current = await widget.repository.currentShift();
     final history = await widget.repository.history();
     final expenses = await widget.repository.expenses();
@@ -195,6 +223,73 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               ],
             ),
           ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: Text(tr('ورديات كل الأجهزة (من السيرفر)'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            ),
+            IconButton(
+              tooltip: tr('تحديث'),
+              onPressed: _remoteLoading ? null : _loadRemote,
+              icon: const Icon(Icons.refresh_rounded, size: 20),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (_remoteError != null)
+          ErrorBanner(_remoteError!)
+        else if (_remoteLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_remote.isEmpty)
+          Text(tr('مفيش ورديات على السيرفر'), style: TextStyle(color: PharmColors.mutedOf(context)))
+        else
+          for (final shift in _remote)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: PharmColors.surfaceOf(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: PharmColors.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(shift.userName.isEmpty ? tr('مستخدم') : shift.userName,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      const Spacer(),
+                      InfoPill(
+                        text: shift.isOpen ? tr('مفتوحة') : tr('مقفولة'),
+                        color: shift.isOpen ? PharmColors.warn : PharmColors.primary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                      shift.closedAt.isEmpty
+                          ? trf('فتح {open}', {'open': _fmt(shift.openedAt)})
+                          : trf('فتح {open} · غلق {close}',
+                              {'open': _fmt(shift.openedAt), 'close': _fmt(shift.closedAt)}),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
+                  if (shift.expectedCash != null)
+                    Text(
+                      trf('متوقع {expected} · فعلي {counted} · {diff}', {
+                        'expected': shift.expectedCash!.toStringAsFixed(2),
+                        'counted': shift.countedCash?.toStringAsFixed(2) ?? '—',
+                        'diff': CashMath.differenceLabel(shift.difference ?? 0),
+                      }),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
+                    ),
+                ],
+              ),
+            ),
       ],
     );
   }
