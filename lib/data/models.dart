@@ -73,12 +73,12 @@ class LicenseStatus {
       code: _s(j['code']).isNotEmpty
           ? _s(j['code'])
           : _s(j['pharmacy_code']).isNotEmpty
-              ? _s(j['pharmacy_code'])
-              : _s(j['short_code']).isNotEmpty
-                  ? _s(j['short_code'])
-                  : _s(j['tenant_code']).isNotEmpty
-                      ? _s(j['tenant_code'])
-                      : _s(j['slug']),
+          ? _s(j['pharmacy_code'])
+          : _s(j['short_code']).isNotEmpty
+          ? _s(j['short_code'])
+          : _s(j['tenant_code']).isNotEmpty
+          ? _s(j['tenant_code'])
+          : _s(j['slug']),
       barcodePrefix: _s(j['barcode_prefix']).isNotEmpty
           ? _s(j['barcode_prefix'])
           : _s(j['barcodePrefix']),
@@ -107,15 +107,21 @@ class LicenseStatus {
   String get gateReason {
     if (message.isNotEmpty) return message;
     if (deviceActivationRequired || deviceActivated == false) {
-      return tr('الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.');
+      return tr(
+        'الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.',
+      );
     }
     if (expired || trialEnded) {
       return trialEnded
-          ? tr('انتهت الفترة التجريبية. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.')
+          ? tr(
+              'انتهت الفترة التجريبية. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.',
+            )
           : tr('انتهى الاشتراك. أدخل مفتاح التجديد عشان تكمّل بنفس بياناتك.');
     }
-    if (effectiveStatus == 'disabled') return tr('السيستم معطّل. كلّم مالك البرنامج.');
-    if (effectiveStatus == 'deleted') return tr('الصيدلية دي اتحذفت من السيستم.');
+    if (effectiveStatus == 'disabled')
+      return tr('السيستم معطّل. كلّم مالك البرنامج.');
+    if (effectiveStatus == 'deleted')
+      return tr('الصيدلية دي اتحذفت من السيستم.');
     if (effectiveStatus == 'revoked') return tr('الترخيص ده ملغي.');
     return tr('أدخل مفتاح الترخيص عشان تفعّل السيستم على الجهاز ده.');
   }
@@ -140,8 +146,12 @@ class LicenseStatus {
   String get expiryLabel {
     if (expiresAt.isEmpty) return tr('دائم');
     if (daysLeft != null) {
-      if (daysLeft! < 0) return trf('منتهي من {days} يوم', {'days': -daysLeft!});
-      return trf('{date} (باقي {days} يوم)', {'date': expiresAt, 'days': daysLeft!});
+      if (daysLeft! < 0)
+        return trf('منتهي من {days} يوم', {'days': -daysLeft!});
+      return trf('{date} (باقي {days} يوم)', {
+        'date': expiresAt,
+        'days': daysLeft!,
+      });
     }
     return expiresAt;
   }
@@ -173,6 +183,7 @@ class SessionUser {
     required this.name,
     required this.email,
     required this.role,
+    this.phone = '',
     this.isSuper = false,
     this.branchId,
     this.pharmacyName = '',
@@ -185,6 +196,7 @@ class SessionUser {
   final String name;
   final String email;
   final String role;
+  final String phone;
   final bool isSuper;
   final int? branchId;
   final String pharmacyName;
@@ -195,8 +207,12 @@ class SessionUser {
   final Map<String, dynamic> raw;
 
   factory SessionUser.fromBootstrap(Map<String, dynamic> boot) {
-    final user = (boot['user'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
-    final settings = (boot['settings'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final user =
+        (boot['user'] as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+    final settings =
+        (boot['settings'] as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
     final branchList = (boot['branches'] as List?) ?? const [];
     final branchNames = <String>[];
     final branchesWithIds = <({int id, String name})>[];
@@ -205,7 +221,8 @@ class SessionUser {
         final n = b['name'] ?? b['title'];
         if (n != null) branchNames.add(n.toString());
         final id = (b['id'] as num?)?.toInt();
-        if (id != null && n != null) branchesWithIds.add((id: id, name: n.toString()));
+        if (id != null && n != null)
+          branchesWithIds.add((id: id, name: n.toString()));
       }
     }
     return SessionUser(
@@ -213,6 +230,7 @@ class SessionUser {
       name: LicenseStatus._s(user['name']),
       email: LicenseStatus._s(user['email']),
       role: LicenseStatus._s(user['role']),
+      phone: LicenseStatus._s(user['phone']),
       isSuper: LicenseStatus._b(user['is_super']),
       branchId: LicenseStatus._i(user['branch_id']),
       pharmacyName: LicenseStatus._s(settings['pharmacy_name']),
@@ -221,6 +239,44 @@ class SessionUser {
       raw: user,
     );
   }
+
+  SessionUser copyWithProfile({
+    required String name,
+    required String email,
+    required String phone,
+  }) {
+    final nextRaw = <String, dynamic>{
+      ...raw,
+      'name': name,
+      'email': email,
+      'phone': phone,
+    };
+    return SessionUser(
+      id: id,
+      name: name,
+      email: email,
+      role: role,
+      phone: phone,
+      isSuper: isSuper,
+      branchId: branchId,
+      pharmacyName: pharmacyName,
+      branches: branches,
+      branchList: branchList,
+      raw: nextRaw,
+    );
+  }
+
+  factory SessionUser.fromUserJson(Map<String, dynamic> user) => SessionUser(
+    id: LicenseStatus._i(user['id']) ?? 0,
+    name: LicenseStatus._s(user['name']),
+    email: LicenseStatus._s(user['email']),
+    role: LicenseStatus._s(user['role']),
+    phone: LicenseStatus._s(user['phone']),
+    isSuper: LicenseStatus._b(user['is_super']),
+    branchId: LicenseStatus._i(user['branch_id']),
+    pharmacyName: LicenseStatus._s(user['_pharmacy']),
+    raw: user,
+  );
 
   String get roleLabel {
     if (isSuper) return tr('مالك عام');

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../app/i18n.dart';
+
 import 'package:flutter/services.dart';
 
 import '../app/app_prefs.dart';
@@ -11,6 +13,7 @@ import '../data/print_service.dart';
 import '../data/sale_repository.dart';
 import '../data/return_repository.dart';
 import '../data/api_client.dart';
+import '../data/account_repository.dart';
 import '../data/branch_admin_repository.dart';
 import '../data/catalog_sync.dart';
 import '../data/insurance_repository.dart';
@@ -55,6 +58,7 @@ class HomeScreen extends StatelessWidget {
     this.onSync,
     this.api,
     this.pullNote,
+    this.onProfileUpdated,
     required this.prefs,
   });
 
@@ -74,6 +78,7 @@ class HomeScreen extends StatelessWidget {
 
   /// رسالة آخر سحب بيانات (نجاح أو فشل) — بتظهر فوق لو فيها مشكلة.
   final String? pullNote;
+  final ValueChanged<AccountProfile>? onProfileUpdated;
 
   /// إعدادات التطبيق (وضع/لغة/ثيم/إشعارات).
   final AppPrefs prefs;
@@ -83,15 +88,50 @@ class HomeScreen extends StatelessWidget {
 
   static final List<_Module> _modules = [
     _Module(tr('التفعيل والدخول'), Icons.verified_user_outlined, 1, done: true),
-    _Module(tr('الأصناف والتشغيلات والبدائل'), Icons.medication_outlined, 2 , done: true),
-    _Module(tr('الكاشير (POS)'), Icons.point_of_sale_outlined, 3 , done: true),
-    _Module(tr('الفواتير والمرتجعات'), Icons.receipt_long_outlined, 4 , done: true),
-    _Module(tr('المخزون والتحويلات والنواقص'), Icons.inventory_2_outlined, 5 , done: true),
-    _Module(tr('الموردون والعملاء والآجل'), Icons.local_shipping_outlined, 6 , done: true),
-    _Module(tr('التأمين والمطالبات والمزمنة'), Icons.health_and_safety_outlined, 7 , done: true),
-    _Module(tr('الورديات والخزنة والمصروفات'), Icons.account_balance_wallet_outlined, 8 , done: true),
-    _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9 , done: true),
-    _Module(tr('الإعدادات والفريق والصلاحيات'), Icons.settings_outlined, 10 , done: true),
+    _Module(
+      tr('الأصناف والتشغيلات والبدائل'),
+      Icons.medication_outlined,
+      2,
+      done: true,
+    ),
+    _Module(tr('الكاشير (POS)'), Icons.point_of_sale_outlined, 3, done: true),
+    _Module(
+      tr('الفواتير والمرتجعات'),
+      Icons.receipt_long_outlined,
+      4,
+      done: true,
+    ),
+    _Module(
+      tr('المخزون والتحويلات والنواقص'),
+      Icons.inventory_2_outlined,
+      5,
+      done: true,
+    ),
+    _Module(
+      tr('الموردون والعملاء والآجل'),
+      Icons.local_shipping_outlined,
+      6,
+      done: true,
+    ),
+    _Module(
+      tr('التأمين والمطالبات والمزمنة'),
+      Icons.health_and_safety_outlined,
+      7,
+      done: true,
+    ),
+    _Module(
+      tr('الورديات والخزنة والمصروفات'),
+      Icons.account_balance_wallet_outlined,
+      8,
+      done: true,
+    ),
+    _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9, done: true),
+    _Module(
+      tr('الإعدادات والفريق والصلاحيات'),
+      Icons.settings_outlined,
+      10,
+      done: true,
+    ),
   ];
 
   @override
@@ -101,29 +141,43 @@ class HomeScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(user.pharmacyName.isNotEmpty ? user.pharmacyName : (license?.clientName ?? tr('نظام الصيدلية'))),
-            Text(tr('نظام إدارة الصيدلية'),
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, color: Colors.white70)),
+            Text(
+              user.pharmacyName.isNotEmpty
+                  ? user.pharmacyName
+                  : (license?.clientName ?? tr('نظام الصيدلية')),
+            ),
+            Text(
+              tr('نظام إدارة الصيدلية'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w400,
+                color: Colors.white70,
+              ),
+            ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: tr('ضبط قارئ الباركود'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => BarcodeSettingsScreen(settings: settings),
-            )),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => BarcodeSettingsScreen(settings: settings),
+              ),
+            ),
             icon: const Icon(Icons.qr_code_scanner_rounded),
           ),
           IconButton(
             tooltip: tr('إعدادات الطباعة'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => PrinterSettingsScreen(
-                settings: settings,
-                onSystemText: (text) async {
-                  await Clipboard.setData(ClipboardData(text: text));
-                },
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PrinterSettingsScreen(
+                  settings: settings,
+                  onSystemText: (text) async {
+                    await Clipboard.setData(ClipboardData(text: text));
+                  },
+                ),
               ),
-            )),
+            ),
             icon: const Icon(Icons.print_outlined),
           ),
           if (onSync != null)
@@ -132,20 +186,28 @@ class HomeScreen extends StatelessWidget {
               onPressed: () async {
                 final message = await onSync!();
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(message)));
                 }
               },
               icon: const Icon(Icons.sync_rounded),
             ),
           IconButton(
             tooltip: tr('إعدادات التطبيق'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => AppSettingsScreen(
-                prefs: prefs,
-                role: user.role,
-                repository: api == null ? null : SettingsRepository(api: api),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AppSettingsScreen(
+                  prefs: prefs,
+                  role: user.role,
+                  repository: api == null ? null : SettingsRepository(api: api),
+                  accountRepository: api == null
+                      ? null
+                      : AccountRepository(api!),
+                  user: user,
+                  onProfileUpdated: onProfileUpdated,
+                ),
               ),
-            )),
+            ),
             icon: const Icon(Icons.tune_rounded),
           ),
           IconButton(
@@ -189,11 +251,18 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                Text(tr('أقسام النظام'),
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                Text(
+                  tr('أقسام النظام'),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
                 Spacer(),
-                Text('${_modules.length} ${tr('أقسام')}',
-                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
+                Text(
+                  '${_modules.length} ${tr('أقسام')}',
+                  style: TextStyle(
+                    color: PharmColors.mutedOf(context),
+                    fontSize: 12,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -220,9 +289,11 @@ class HomeScreen extends StatelessWidget {
                 title: tr('سجل التدقيق'),
                 subtitle: tr('مين عمل إيه وامتى — بحث وفلترة'),
                 icon: Icons.history_rounded,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => AuditLogScreen(role: user.role, api: api),
-                )),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AuditLogScreen(role: user.role, api: api),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               _ownerTile(
@@ -230,27 +301,38 @@ class HomeScreen extends StatelessWidget {
                 title: tr('الحسابات العامة'),
                 subtitle: tr('دليل الحسابات، ميزان المراجعة، دفتر اليومية'),
                 icon: Icons.account_balance_outlined,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => AccountingScreen(role: user.role, api: api),
-                )),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AccountingScreen(role: user.role, api: api),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               _ownerTile(
                 context,
                 title: tr('الموظفون والرواتب'),
-                subtitle: tr('توليد رواتب الشهر، مكافأة/خصم، وصرف — للمالك والمدير'),
+                subtitle: tr(
+                  'توليد رواتب الشهر، مكافأة/خصم، وصرف — للمالك والمدير',
+                ),
                 icon: Icons.badge_outlined,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => PayrollScreen(role: user.role),
-                )),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PayrollScreen(role: user.role),
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: 18),
-  
+
             SizedBox(height: 14),
             Center(
-              child: Text(trf('إصدار {version}', {'version': versionLabel}),
-                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
+              child: Text(
+                trf('إصدار {version}', {'version': versionLabel}),
+                style: TextStyle(
+                  color: PharmColors.mutedOf(context),
+                  fontSize: 11.5,
+                ),
+              ),
             ),
           ],
         ),
@@ -262,9 +344,9 @@ class HomeScreen extends StatelessWidget {
   Widget _branchesTile(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => BranchesScreen(role: user.role),
-      )),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => BranchesScreen(role: user.role)),
+      ),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -276,18 +358,35 @@ class HomeScreen extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: PharmColors.primary, borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.storefront_outlined, color: Colors.white, size: 20),
+              decoration: BoxDecoration(
+                color: PharmColors.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.storefront_outlined,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(tr('الفروع'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(
+                    tr('الفروع'),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
                   SizedBox(height: 2),
-                  Text(tr('إضافة وتعديل فروع، مخزون كل فرع، وربط المستخدمين — للمالك'),
-                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+                  Text(
+                    tr(
+                      'إضافة وتعديل فروع، مخزون كل فرع، وربط المستخدمين — للمالك',
+                    ),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: PharmColors.mutedOf(context),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -320,7 +419,10 @@ class HomeScreen extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: PharmColors.primary, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: PharmColors.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Icon(icon, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 12),
@@ -328,9 +430,21 @@ class HomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
                   SizedBox(height: 2),
-                  Text(subtitle, style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: PharmColors.mutedOf(context),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -367,45 +481,76 @@ class HomeScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: Colors.white24,
-                child: Text(user.initials,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 18)),
+                child: Text(
+                  user.initials,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(user.name.isEmpty ? tr('مستخدم') : user.name,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+                    Text(
+                      user.name.isEmpty ? tr('مستخدم') : user.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(user.email,
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    Text(
+                      user.email,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(30),
                 ),
-                child: Text(user.roleLabel,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                child: Text(
+                  user.roleLabel,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              const Icon(Icons.storefront_outlined, color: Colors.white70, size: 16),
+              const Icon(
+                Icons.storefront_outlined,
+                color: Colors.white70,
+                size: 16,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   user.branches.isEmpty
                       ? tr('الفرع الرئيسي')
-                      : trf('الفروع: {list}', {'list': user.branches.take(3).join(' · ')}),
+                      : trf('الفروع: {list}', {
+                          'list': user.branches.take(3).join(' · '),
+                        }),
                   style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -426,19 +571,35 @@ class HomeScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.verified_user_outlined, color: PharmColors.primary, size: 20),
+              const Icon(
+                Icons.verified_user_outlined,
+                color: PharmColors.primary,
+                size: 20,
+              ),
               const SizedBox(width: 8),
-              Text(tr('الترخيص والجهاز'),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+              Text(
+                tr('الترخيص والجهاز'),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+              ),
               const Spacer(),
-              InfoPill(text: lic?.statusLabel ?? tr('مفعّل'), icon: Icons.check_circle, filled: true),
+              InfoPill(
+                text: lic?.statusLabel ?? tr('مفعّل'),
+                icon: Icons.check_circle,
+                filled: true,
+              ),
             ],
           ),
           const Divider(),
-          _row(tr('الصيدلية'), lic?.clientName.isNotEmpty == true ? lic!.clientName : '—'),
+          _row(
+            tr('الصيدلية'),
+            lic?.clientName.isNotEmpty == true ? lic!.clientName : '—',
+          ),
           _row(tr('الخطة'), lic?.planLabel ?? '—'),
           _row(tr('الانتهاء'), lic?.expiryLabel ?? '—'),
-          _row(tr('اسم الجهاز'), settings.deviceName.isEmpty ? tr('غير محدد') : settings.deviceName),
+          _row(
+            tr('اسم الجهاز'),
+            settings.deviceName.isEmpty ? tr('غير محدد') : settings.deviceName,
+          ),
           _row(tr('معرّف التثبيت'), settings.installId, mono: true),
         ],
       ),
@@ -453,7 +614,10 @@ class HomeScreen extends StatelessWidget {
         children: [
           SizedBox(
             width: 96,
-            child: Text(label, style: TextStyle(color: PharmColors.muted, fontSize: 13)),
+            child: Text(
+              label,
+              style: TextStyle(color: PharmColors.muted, fontSize: 13),
+            ),
           ),
           Expanded(
             child: Text(
@@ -477,118 +641,154 @@ class HomeScreen extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       onTap: () {
         if (m.phase == 2) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ProductsScreen(
-              repository: ProductRepository(),
-              role: user.role,
-              onPull: api == null
-                  ? null
-                  : () async {
-                      final report = await CatalogSync(api: api!).pullAll();
-                      return report.summary;
-                    },
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ProductsScreen(
+                repository: ProductRepository(),
+                role: user.role,
+                onPull: api == null
+                    ? null
+                    : () async {
+                        final report = await CatalogSync(api: api!).pullAll();
+                        return report.summary;
+                      },
+              ),
             ),
-          ));
+          );
           return;
         }
         if (m.phase == 1) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => LicenseStatusScreen(user: user, license: license, version: versionLabel),
-          ));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => LicenseStatusScreen(
+                user: user,
+                license: license,
+                version: versionLabel,
+              ),
+            ),
+          );
           return;
         }
         if (m.phase == 10) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => SettingsScreen(role: user.role, userName: user.name),
-          ));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  SettingsScreen(role: user.role, userName: user.name),
+            ),
+          );
           return;
         }
         if (m.phase == 9) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ReportsScreen(
-              role: user.role,
-              branchId: user.branchId,
-              branchName: user.branchList
-                  .where((b) => b.id == user.branchId)
-                  .map((b) => b.name)
-                  .join(),
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ReportsScreen(
+                role: user.role,
+                branchId: user.branchId,
+                branchName: user.branchList
+                    .where((b) => b.id == user.branchId)
+                    .map((b) => b.name)
+                    .join(),
+              ),
             ),
-          ));
+          );
           return;
         }
         if (m.phase == 8) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ShiftsScreen(
-              repository: ShiftRepository(),
-              userName: user.name,
-              branchId: user.branchId,
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ShiftsScreen(
+                repository: ShiftRepository(),
+                userName: user.name,
+                branchId: user.branchId,
+              ),
             ),
-          ));
+          );
           return;
         }
         if (m.phase == 7) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InsuranceScreen(repository: InsuranceRepository(api: api), role: user.role),
-          ));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => InsuranceScreen(
+                repository: InsuranceRepository(api: api),
+                role: user.role,
+              ),
+            ),
+          );
           return;
         }
         if (m.phase == 6) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => PartiesScreen(repository: PartyRepository()),
-          ));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PartiesScreen(repository: PartyRepository()),
+            ),
+          );
           return;
         }
         if (m.phase == 5) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InventoryScreen(
-              inventory: InventoryRepository(),
-              products: ProductRepository(),
-              branches: user.branchList,
-              currentBranchId: user.branchId,
-              userName: user.name,
-              userRole: user.role,
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => InventoryScreen(
+                inventory: InventoryRepository(),
+                products: ProductRepository(),
+                branches: user.branchList,
+                currentBranchId: user.branchId,
+                userName: user.name,
+                userRole: user.role,
+              ),
             ),
-          ));
+          );
           return;
         }
         if (m.phase == 4) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InvoicesScreen(
-              returns: ReturnRepository(),
-              sales: SaleRepository(),
-              printService: PrintService(
-                settings,
-                onSystemText: (text) async {
-                  await Clipboard.setData(ClipboardData(text: text));
-                },
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => InvoicesScreen(
+                returns: ReturnRepository(),
+                sales: SaleRepository(),
+                printService: PrintService(
+                  settings,
+                  onSystemText: (text) async {
+                    await Clipboard.setData(ClipboardData(text: text));
+                  },
+                ),
+                userName: user.name,
+                role: user.role,
               ),
-              userName: user.name,
-              role: user.role,
             ),
-          ));
+          );
           return;
         }
         if (m.phase == 3) {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => PosScreen(
-              products: ProductRepository(),
-              sales: SaleRepository(),
-              api: api,
-              branchId: user.branchId,
-              userName: user.name,
-              pharmacyName: user.pharmacyName.isEmpty ? tr('نظام الصيدلية') : user.pharmacyName,
-              printService: PrintService(
-                settings,
-                onSystemText: (text) async {
-                  await Clipboard.setData(ClipboardData(text: text));
-                },
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PosScreen(
+                products: ProductRepository(),
+                sales: SaleRepository(),
+                api: api,
+                branchId: user.branchId,
+                userName: user.name,
+                pharmacyName: user.pharmacyName.isEmpty
+                    ? tr('نظام الصيدلية')
+                    : user.pharmacyName,
+                printService: PrintService(
+                  settings,
+                  onSystemText: (text) async {
+                    await Clipboard.setData(ClipboardData(text: text));
+                  },
+                ),
               ),
             ),
-          ));
+          );
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(trf('{module} — الشاشة دي مش متاحة على الجهاز ده', {'module': m.title}))),
+          SnackBar(
+            content: Text(
+              trf('{module} — الشاشة دي مش متاحة على الجهاز ده', {
+                'module': m.title,
+              }),
+            ),
+          ),
         );
       },
       child: Container(
@@ -614,26 +814,38 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
             const Spacer(),
-            Text(m.title,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis),
+            Text(
+              m.title,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
         ),
       ),
     );
   }
 
-
   Future<void> _confirmLogout(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('تسجيل الخروج')),
-        content: Text(tr('الموظف اللي بعده هيدخل ببياناته. الجهاز هيفضل مفعّل.')),
+        content: Text(
+          tr('الموظف اللي بعده هيدخل ببياناته. الجهاز هيفضل مفعّل.'),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('خروج'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('خروج')),
+          ),
         ],
       ),
     );

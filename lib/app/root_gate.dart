@@ -1,14 +1,19 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../data/account_repository.dart';
 import '../data/active_branch.dart';
 import '../data/api_client.dart';
+import '../data/platform_owner_repository.dart';
 import '../data/pharmacy_code.dart';
+
 import 'dart:io';
 
 import '../data/auto_sync.dart';
 import '../data/backup_service.dart';
+import 'authenticated_landing.dart';
 import 'app_prefs.dart';
 import 'i18n.dart';
 import '../data/catalog_sync.dart';
@@ -21,7 +26,6 @@ import '../data/models.dart';
 import '../data/storage.dart';
 import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart';
-import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
@@ -71,7 +75,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   /// الرجوع للتطبيق = مزامنة فورية في الاتجاهين (تعديلات الموقع تظهر على طول).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _user != null) {
+    if (state == AppLifecycleState.resumed &&
+        _user != null &&
+        !_user!.isSuper) {
       AutoSync.instance.syncNow();
     }
   }
@@ -105,6 +111,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       _versionLabel = '—';
     }
     _settings = await AppSettings.load();
+    _user = _settings.userJson == null
+        ? null
+        : SessionUser.fromUserJson(_settings.userJson!);
     _rebuildApi();
     _ready = true;
     await _checkLicense();
@@ -154,8 +163,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     try {
       final lic = await _api.licenseStatus();
       _license = lic;
-      // كود الصيدلية وبادئة الباركود من /api/context (لو متاح).
-      unawaited(_captureContext());
       final decision = StartupRouter.decide(
         hasLocalActivation: hasLocalActivation,
         hasSession: _settings.sessionCookie?.isNotEmpty == true,
@@ -169,11 +176,35 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         });
         return;
       }
-      if (_settings.sessionCookie != null && _settings.sessionCookie!.isNotEmpty) {
+      if (_settings.sessionCookie != null &&
+          _settings.sessionCookie!.isNotEmpty) {
         try {
           final boot = await _api.bootstrap();
-          _user = SessionUser.fromBootstrap(boot);
-          await ActiveBranch.save(_user?.branchId);
+          final restoredUser = SessionUser.fromBootstrap(boot);
+          if (!restoredUser.isSuper &&
+              !LoginGuard.matchesTenant(
+                LoginGuard.tenantSlugFromBootstrap(boot),
+                _settings.tenantSlug,
+              )) {
+            await _api.logout();
+            await _settings.clearSession();
+            _user = null;
+            _sessionExpired = false;
+            setState(() {
+              _offlineNote = LoginGuard.tenantMismatchMessage;
+              _stage = _Stage.login;
+            });
+            return;
+          }
+          _user = restoredUser;
+          if (restoredUser.isSuper) {
+            _lastPull = null;
+            AutoSync.instance.stop();
+            unawaited(PushService.instance.stop());
+          } else {
+            await ActiveBranch.save(restoredUser.branchId);
+            if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
+          }
           _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
           setState(() => _stage = _Stage.home);
           return;
@@ -200,7 +231,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       final cached = _settings.licenseJson;
       // الجهاز مش مفعّل على السيرفر: شاشة التفعيل مش شاشة خطأ.
       if (e.needsDeviceActivation) {
-        _license = e.license ?? (cached != null ? LicenseStatus.fromJson(cached) : null);
+        _license =
+            e.license ??
+            (cached != null ? LicenseStatus.fromJson(cached) : null);
         setState(() {
           _gateMessage = e.message;
           _stage = _Stage.activation;
@@ -216,14 +249,18 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         );
         if (decision == StartupScreen.activation) {
           setState(() {
-            _gateMessage = tr('مفيش اتصال بالخادم. محتاج نت عشان تفعّل الجهاز أول مرة.');
+            _gateMessage = tr(
+              'مفيش اتصال بالخادم. محتاج نت عشان تفعّل الجهاز أول مرة.',
+            );
             _stage = _Stage.activation;
           });
           return;
         }
         _license = cached != null ? LicenseStatus.fromJson(cached) : null;
         setState(() {
-          _offlineNote = tr('مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.');
+          _offlineNote = tr(
+            'مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.',
+          );
           _stage = decision == StartupScreen.home ? _Stage.home : _Stage.login;
         });
         return;
@@ -267,11 +304,20 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     required bool ownerLicense,
   }) async {
     // الصيدلية بتتحدد مرة واحدة بس: مسارها بيتخزن مع التفعيل وبيستخدم بعد كده.
-    await _settings.saveServer(url: serverUrl, tenant: ownerLicense ? '' : tenantSlug, device: deviceName);
+    await _settings.saveServer(
+      url: serverUrl,
+      tenant: ownerLicense ? '' : tenantSlug,
+      device: deviceName,
+    );
     _rebuildApi();
-    final lic = await _api.activate(licenseKey: licenseKey, deviceName: deviceName);
+    final lic = await _api.activate(
+      licenseKey: licenseKey,
+      deviceName: deviceName,
+    );
     await _settings.saveLicense(lic);
-    final returnedSlug = lic.slug.isNotEmpty ? lic.slug : (ownerLicense ? '' : tenantSlug);
+    final returnedSlug = lic.slug.isNotEmpty
+        ? lic.slug
+        : (ownerLicense ? '' : tenantSlug);
     if (returnedSlug.isNotEmpty) {
       await _settings.saveServer(tenant: returnedSlug);
       _rebuildApi();
@@ -292,14 +338,21 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
 
   /// «مالك عام»: مفيش مفتاح ترخيص — بنحفظ عنوان السيرفر، ونسجّل حالة الترخيص
   /// اللي السيرفر بيرجّعها (owner/grandfathered)، وبعدها شاشة الدخول.
-  Future<void> _ownerContinue({required String serverUrl, required String deviceName}) async {
+  Future<void> _ownerContinue({
+    required String serverUrl,
+    required String deviceName,
+  }) async {
     await _settings.saveServer(url: serverUrl, tenant: '', device: deviceName);
     _rebuildApi();
     final lic = await _api.licenseStatus();
     if (!lic.deviceReady) {
       // السيرفر مش بيعتبر النشر owner — منسجّلش حاجة ونقول للمستخدم السبب.
-      throw ApiException(lic.gateReason.isEmpty ? tr('التفعيل محتاج مفتاح ترخيص.') : lic.gateReason,
-          code: 'owner_not_ready');
+      throw ApiException(
+        lic.gateReason.isEmpty
+            ? tr('التفعيل محتاج مفتاح ترخيص.')
+            : lic.gateReason,
+        code: 'owner_not_ready',
+      );
     }
     _license = lic;
     await _settings.saveLicense(lic);
@@ -311,7 +364,11 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _login({required String email, required String password, required String pin}) async {
+  Future<void> _login({
+    required String email,
+    required String password,
+    required String pin,
+  }) async {
     try {
       if (pin.isNotEmpty) {
         await _api.loginPin(email: email, pin: pin);
@@ -321,8 +378,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     } on ApiException catch (e) {
       if (e.status == 401) {
         // رسالة واضحة: غالبًا الحساب مش تابع للصيدلية المفعّلة على الجهاز.
-        throw ApiException(LoginGuard.unauthorizedMessage(_settings.tenantSlug),
-            code: e.code, status: e.status, data: e.data);
+        throw ApiException(
+          LoginGuard.unauthorizedMessage(_settings.tenantSlug),
+          code: e.code,
+          status: e.status,
+          data: e.data,
+        );
       }
       rethrow;
     }
@@ -330,28 +391,39 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     await _settings.saveSession(_api.sessionCookie, null);
     try {
       final boot = await _api.bootstrap();
-      // مفيش طريق للرئيسية بحساب من صيدلية تانية.
+      final user = SessionUser.fromBootstrap(boot);
+      // حساب المالك العام لا يتبع صيدلية؛ كل الحسابات العادية تظل مربوطة بترخيص الجهاز.
       final bootSlug = LoginGuard.tenantSlugFromBootstrap(boot);
-      if (!LoginGuard.matchesTenant(bootSlug, _settings.tenantSlug)) {
+      if (!user.isSuper &&
+          !LoginGuard.matchesTenant(bootSlug, _settings.tenantSlug)) {
         await _api.logout();
         await _settings.clearSession();
-        throw ApiException(LoginGuard.tenantMismatchMessage, code: 'tenant_mismatch', status: 403);
+        throw ApiException(
+          LoginGuard.tenantMismatchMessage,
+          code: 'tenant_mismatch',
+          status: 403,
+        );
       }
-      final user = SessionUser.fromBootstrap(boot);
       _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
       await _settings.saveSession(_api.sessionCookie, user);
-      await LocalDb.logSession(user);
-      // سحب الأصناف والتشغيلات والعملاء والموردين بعد الدخول — من غيرها
-      // الشاشات بتفتح فاضية. لو النت قطع بنكمل باللي محفوظ محليًا.
-      await _pullCatalog();
-      await ActiveBranch.save(user.branchId);
-      AutoSync.instance.start(_api);
-      _startPush();
-      _autoBackup();
+      _user = user;
+      if (user.isSuper) {
+        // المالك العام يدخل على المنصة فقط، ولا يقرأ قاعدة صيدلية محلية.
+        _lastPull = null;
+        AutoSync.instance.stop();
+        await PushService.instance.stop();
+      } else {
+        await LocalDb.logSession(user);
+        if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
+        await _pullCatalog();
+        await ActiveBranch.save(user.branchId);
+        AutoSync.instance.start(_api);
+        _startPush();
+        _autoBackup();
+      }
       if (mounted) setState(() {});
       if (!mounted) return;
       setState(() {
-        _user = user;
         _offlineNote = null;
         _stage = _Stage.home;
       });
@@ -376,7 +448,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       onOpen: (target) {
         final user = _user;
         if (user == null) return;
-        PushRouter.open(appNavigatorKey.currentContext ?? context, target, user: user, api: _api);
+        PushRouter.open(
+          appNavigatorKey.currentContext ?? context,
+          target,
+          user: user,
+          api: _api,
+        );
       },
     );
   }
@@ -387,7 +464,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       final dbPath = await LocalDb.databasePathForPlatform();
       final service = BackupService(
         databasePath: dbPath,
-        backupDir: '${File(dbPath).parent.path}${Platform.pathSeparator}backups',
+        backupDir:
+            '${File(dbPath).parent.path}${Platform.pathSeparator}backups',
       );
       await service.autoDailyIfNeeded();
     } catch (_) {
@@ -401,8 +479,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     try {
       final reconciled = await CatalogSync(api: _api).reconcile();
       final report = PullReport(
-          products: reconciled.products, batches: reconciled.batches,
-          error: reconciled.ok ? null : reconciled.error);
+        products: reconciled.products,
+        batches: reconciled.batches,
+        error: reconciled.ok ? null : reconciled.error,
+      );
       _lastPull = report;
       return report;
     } catch (e) {
@@ -421,6 +501,22 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     return report.summary;
   }
 
+  void _onProfileUpdated(AccountProfile profile) {
+    final current = _user;
+    if (current == null ||
+        current.id != profile.id ||
+        current.isSuper != profile.isSuper)
+      return;
+    final updated = current.copyWithProfile(
+      name: profile.name,
+      email: profile.email,
+      phone: profile.phone,
+    );
+    _user = updated;
+    unawaited(_settings.saveSession(_api.sessionCookie, updated));
+    if (mounted) setState(() {});
+  }
+
   Future<void> _logout() async {
     AutoSync.instance.stop();
     await PushService.instance.stop();
@@ -437,13 +533,20 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: PharmColors.primary)));
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: PharmColors.primary),
+        ),
+      );
     }
     switch (_stage) {
       case _Stage.boot:
         return const _BootScreen();
       case _Stage.bootError:
-        return _BootErrorScreen(message: _bootError ?? tr('مشكلة في الاتصال'), onRetry: _checkLicense);
+        return _BootErrorScreen(
+          message: _bootError ?? tr('مشكلة في الاتصال'),
+          onRetry: _checkLicense,
+        );
       case _Stage.activation:
         return ActivationScreen(
           settings: _settings,
@@ -462,8 +565,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           onLogin: _login,
         );
       case _Stage.home:
-        return HomeScreen(
-          user: _user ?? const SessionUser(id: 0, name: '', email: '', role: ''),
+        final user =
+            _user ?? const SessionUser(id: 0, name: '', email: '', role: '');
+        return AuthenticatedLanding(
+          user: user,
           license: _license,
           settings: _settings,
           bootstrapKeys: _bootstrapKeys,
@@ -472,9 +577,14 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           api: _api,
           pullNote: _lastPull?.error == null
               ? null
-              : trf('مش قادر أسحب بيانات النظام: {error}', {'error': _lastPull!.error}),
+              : trf('مش قادر أسحب بيانات النظام: {error}', {
+                  'error': _lastPull!.error,
+                }),
           prefs: widget.prefs,
           versionLabel: _versionLabel,
+          onProfileUpdated: _onProfileUpdated,
+          ownerRepository: PlatformOwnerRepository(_api),
+          accountRepository: AccountRepository(_api),
         );
     }
   }
@@ -492,11 +602,20 @@ class _BootScreen extends StatelessWidget {
           children: [
             const BrandMark(size: 84),
             const SizedBox(height: 20),
-            Text(tr('💊 جاري تحميل الصيدلية...'),
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w600, color: PharmColors.primaryDark)),
+            Text(
+              tr('💊 جاري تحميل الصيدلية...'),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: PharmColors.primaryDark,
+              ),
+            ),
             const SizedBox(height: 18),
-            const SizedBox(height: 26, width: 26, child: CircularProgressIndicator(strokeWidth: 2.6)),
+            const SizedBox(
+              height: 26,
+              width: 26,
+              child: CircularProgressIndicator(strokeWidth: 2.6),
+            ),
           ],
         ),
       ),
@@ -518,16 +637,34 @@ class _BootErrorScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 46, color: PharmColors.warn),
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 46,
+                color: PharmColors.warn,
+              ),
               const SizedBox(height: 12),
-              Text(tr('تعذر الوصول للنظام'),
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              Text(
+                tr('تعذر الوصول للنظام'),
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               SizedBox(height: 8),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: PharmColors.mutedOf(context), height: 1.6)),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: PharmColors.mutedOf(context),
+                  height: 1.6,
+                ),
+              ),
               const SizedBox(height: 18),
-              PrimaryButton(label: tr('حاول تاني'), icon: Icons.refresh_rounded, onPressed: onRetry),
+              PrimaryButton(
+                label: tr('حاول تاني'),
+                icon: Icons.refresh_rounded,
+                onPressed: onRetry,
+              ),
             ],
           ),
         ),
