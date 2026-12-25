@@ -514,6 +514,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       name: profile.name,
       email: profile.email,
       phone: profile.phone,
+      avatar: profile.avatar,
     );
     _user = updated;
     unawaited(_settings.saveSession(_api.sessionCookie, updated));

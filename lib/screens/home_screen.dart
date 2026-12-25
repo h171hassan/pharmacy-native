@@ -45,6 +45,7 @@ import '../widgets/sync_bar.dart';
 import '../widgets/telegram_link_prompt.dart';
 import '../widgets/update_bar.dart';
 import '../widgets/app_sidebar.dart';
+import '../widgets/user_avatar.dart';
 import '../data/platform_owner_repository.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
@@ -156,6 +157,14 @@ class HomeScreen extends StatelessWidget {
         prefs: prefs,
         onProfileUpdated: onProfileUpdated,
         api: api,
+        shortcuts: [
+          for (final m in _modules)
+            SidebarShortcut(
+              label: m.title,
+              icon: m.icon,
+              onTap: (ctx) => _openModule(ctx, m),
+            ),
+        ],
       ),
       appBar: AppBar(
         title: Column(
@@ -498,18 +507,7 @@ class HomeScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: Colors.white24,
-                child: Text(
-                  user.initials,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
+              UserAvatar(user: user, size: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -656,10 +654,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _moduleTile(BuildContext context, _Module m) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () {
+  void _openModule(BuildContext context, _Module m) {
         if (m.phase == 2) {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -810,7 +805,12 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         );
-      },
+  }
+
+  Widget _moduleTile(BuildContext context, _Module m) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _openModule(context, m),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(

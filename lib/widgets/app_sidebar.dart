@@ -9,10 +9,21 @@ import '../data/platform_owner_repository.dart';
 import '../data/storage.dart';
 import '../data/api_client.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/inventory/shortages_screen.dart';
+import '../data/shortages_repository.dart';
 import '../data/dashboard_repository.dart';
 import '../features/platform/platform_owner_dashboard_screen.dart';
 import '../features/platform/platform_owner_management_screens.dart';
 import '../features/settings/my_account_screen.dart';
+import 'user_avatar.dart';
+
+/// اختصار لقسم من أقسام البرنامج جوه السايدبار.
+class SidebarShortcut {
+  const SidebarShortcut({required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final void Function(BuildContext context) onTap;
+}
 
 /// السايدبار الجانبي — إضافة فوق الشاشات الموجودة، مش بديل عنها.
 /// فيه أدوات المالك العام (لو الحساب `is_super`) + الانتقال للموقع + الحساب.
@@ -28,6 +39,7 @@ class AppSidebar extends StatelessWidget {
     this.prefs,
     this.onProfileUpdated,
     this.api,
+    this.shortcuts = const [],
   });
 
   final SessionUser user;
@@ -39,6 +51,9 @@ class AppSidebar extends StatelessWidget {
   final dynamic prefs;
   final ValueChanged<AccountProfile>? onProfileUpdated;
   final ApiClient? api;
+
+  /// أقسام البرنامج — بتظهر في سايدبار حسابات الصيدليات عشان مايبقاش فاضي.
+  final List<SidebarShortcut> shortcuts;
 
   void _push(BuildContext context, Widget screen) {
     Navigator.of(context).pop();
@@ -138,14 +153,38 @@ class AppSidebar extends StatelessWidget {
                     ),
                     const Divider(height: 18),
                   ],
-                  _sectionTitle(context, tr('الصيدلية')),
-                  _tile(
-                    context,
-                    icon: Icons.dashboard_outlined,
-                    label: tr('لوحة المؤشرات'),
-                    onTap: () => _push(context, DashboardScreen(repository: DashboardRepository(api: api))),
-                  ),
-                  const Divider(height: 18),
+                  if (!isSuper && shortcuts.isNotEmpty) ...[
+                    _sectionTitle(context, tr('أقسام النظام')),
+                    for (final shortcut in shortcuts)
+                      _tile(
+                        context,
+                        icon: shortcut.icon,
+                        label: shortcut.label,
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          shortcut.onTap(context);
+                        },
+                      ),
+                    const Divider(height: 18),
+                  ],
+                  // محتوى الصيدلية (لوحة المؤشرات والنواقص) لغير المالك بس —
+                  // المالك العام واجهته منصة بحتة ومفيش أي طريق لمحتوى صيدلية.
+                  if (!isSuper) ...[
+                    _sectionTitle(context, tr('الصيدلية')),
+                    _tile(
+                      context,
+                      icon: Icons.dashboard_outlined,
+                      label: tr('لوحة المؤشرات'),
+                      onTap: () => _push(context, DashboardScreen(repository: DashboardRepository(api: api))),
+                    ),
+                    _tile(
+                      context,
+                      icon: Icons.warning_amber_rounded,
+                      label: tr('النواقص'),
+                      onTap: () => _push(context, ShortagesScreen(repository: ShortagesRepository(api: api))),
+                    ),
+                    const Divider(height: 18),
+                  ],
                   _sectionTitle(context, tr('الموقع')),
                   _tile(
                     context,
@@ -202,14 +241,7 @@ class AppSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: Colors.white24,
-            child: Text(
-              user.initials,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 18),
-            ),
-          ),
+          UserAvatar(user: user, size: 48),
           const SizedBox(height: 10),
           Text(
             user.name.isEmpty ? tr('مستخدم') : user.name,

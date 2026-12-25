@@ -7,6 +7,7 @@ import '../data/platform_owner_repository.dart';
 import '../data/storage.dart';
 import '../app/app_prefs.dart';
 import '../screens/home_screen.dart';
+import '../features/platform/platform_owner_home_screen.dart';
 
 /// اختيار شاشة ما بعد الدخول مبني على flag الخادم `user.is_super`، وليس دور `owner`.
 /// RootGate يستخدم نفس الشاشة بعد الدخول الجديد وبعد استعادة الجلسة المحفوظة.
@@ -44,8 +45,20 @@ class AuthenticatedLanding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // كل الشاشات القديمة ترجع زي ما كانت: لوحة المالك بقت عناصر في السايدبار،
-    // مش شاشة بديلة تحل محل شاشات الصيدلية.
+    // المالك العام: واجهة منصة بس — مفيش أي محتوى صيدلية حتى لو فيه صيدلية
+    // مفعّلة على الجهاز. حساب الصيدلية: HomeScreen بكل أقسامه زي ما هو.
+    if (user.isSuper) {
+      return PlatformOwnerHomeScreen(
+        user: user,
+        settings: settings,
+        api: api,
+        prefs: prefs,
+        onLogout: onLogout,
+        onProfileUpdated: onProfileUpdated,
+        repository: ownerRepository,
+        accountRepository: accountRepository,
+      );
+    }
     return HomeScreen(
       user: user,
       license: license,

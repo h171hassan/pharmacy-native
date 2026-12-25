@@ -31,6 +31,10 @@ import 'package:pharmacy_native/data/storage.dart';
 import 'package:pharmacy_native/features/settings/telegram_link_screen.dart';
 import 'package:pharmacy_native/widgets/telegram_link_prompt.dart';
 import 'package:pharmacy_native/screens/activation_screen.dart';
+import 'package:pharmacy_native/data/models.dart';
+import 'package:pharmacy_native/widgets/app_sidebar.dart';
+import 'package:pharmacy_native/features/platform/platform_owner_home_screen.dart';
+
 
 Future<void> _loadFonts() async {
   // HOME على لينكس/ماك، USERPROFILE على ويندوز.
@@ -65,6 +69,7 @@ Widget _wrap(Widget child, {required bool dark, required PharmPalette palette}) 
 }
 
 void main() {
+  _ownerGoldenTests();
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
     SharedPreferences.setMockInitialValues({});
@@ -607,4 +612,93 @@ class _FakeUpdate extends UpdateService {
   @override
   Future<UpdateInfo?> check({bool respectDismissed = true}) async => info;
 
+}
+
+// ===== واجهة المالك + السايدبار على عرض 360 =====
+void _ownerGoldenTests() {
+  Map<String, dynamic> summary() => {
+        'ok': true,
+        'stats': {
+          'total': 9,
+          'active': 5,
+          'expired': 2,
+          'expiring_soon': 1,
+          'pending_activation': 1,
+          'disabled': 1,
+        },
+        'rows': [
+          {'id': 1, 'name': 'صيدلية أ', 'slug': 'a', 'plan': 'pro', 'users_n': 3, 'devices_n': 2},
+        ],
+      };
+
+  testWidgets('واجهة المالك — 360 فاتح/غامق', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final prefs = await AppPrefs.load();
+    Widget page(bool dark) => _wrap(
+          PlatformOwnerHomeScreen(
+            user: const SessionUser(
+                id: 1, name: 'حسن', email: 'owner@example.com', role: 'owner', isSuper: true),
+            settings: AppSettings(
+                installId: 'golden',
+                serverUrl: 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev',
+                tenantSlug: '',
+                deviceName: 'جهاز المالك'),
+            api: ApiClient(
+              baseUrl: 'https://example.test',
+              deviceId: 'dev',
+              tenantSlug: '',
+              httpClient: MockClient((r) async => http.Response(jsonEncode(summary()), 200,
+                  headers: {'content-type': 'application/json; charset=utf-8'})),
+            ),
+            prefs: prefs,
+            onLogout: () async {},
+          ),
+          dark: dark,
+          palette: PharmPalette.all.first,
+        );
+
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/owner_home_360_light.png'));
+
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/owner_home_360_dark.png'));
+  });
+
+  testWidgets('سايدبار حساب صيدلية — 360 فاتح', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(
+      Scaffold(
+        appBar: AppBar(title: const Text('نظام إدارة الصيدلية')),
+        drawer: AppSidebar(
+          user: const SessionUser(id: 2, name: 'هدى', email: 'huda@example.com', role: 'cashier'),
+          settings: AppSettings(
+              installId: 'golden',
+              serverUrl: 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev',
+              tenantSlug: 'tt03',
+              deviceName: 'كاشير'),
+          isSuper: false,
+          onLogout: () async {},
+          shortcuts: [
+            SidebarShortcut(label: 'الكاشير (POS)', icon: Icons.point_of_sale_outlined, onTap: (_) {}),
+            SidebarShortcut(label: 'الفواتير والمرتجعات', icon: Icons.receipt_long_outlined, onTap: (_) {}),
+            SidebarShortcut(label: 'المخزون والتحويلات', icon: Icons.inventory_2_outlined, onTap: (_) {}),
+            SidebarShortcut(label: 'التقارير والجرد', icon: Icons.insights_outlined, onTap: (_) {}),
+          ],
+        ),
+        body: const SizedBox.shrink(),
+      ),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pumpAndSettle();
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sidebar_pharmacy_360.png'));
+  });
 }

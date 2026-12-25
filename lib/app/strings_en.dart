@@ -1960,4 +1960,13 @@ const Map<String, String> kEnglishStrings = {
   'مفيش مبيعات في آخر ٧ أيام': 'No sales in the last 7 days',
   'ورديات كل الأجهزة (من السيرفر)': 'All devices shifts (from server)',
   'مفيش ورديات على السيرفر': 'No shifts on the server',
+  'إجمالي المسجل': 'Total registered',
+  'على كل الصيدليات': 'across all pharmacies',
+  'الترخيص والمنصة': 'License and platform',
+  'نوع الحساب': 'Account type',
+  'السيرفر': 'Server',
+  'مفيش نواقص دلوقتي': 'No shortages right now',
+  '{count} صنف عند حد الطلب': '{count} items at reorder level',
+  'مبيعات ٣٠ يوم': 'Sales (30 days)',
+  'مقترح شراء (علبة)': 'Suggested purchase (box)',
 };
