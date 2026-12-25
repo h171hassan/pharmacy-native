@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'cash_math.dart';
 import 'local_db.dart';
 
+import 'api_client.dart';
 import 'auto_sync.dart';
 import '../app/i18n.dart';
 
@@ -126,9 +127,34 @@ class Expense {
 
 /// مستودع الورديات والخزنة والمصروفات — أوفلاين-فرست.
 class ShiftRepository {
-  ShiftRepository({Database? db}) : _injected = db;
+  ShiftRepository({Database? db, this.api}) : _injected = db;
 
   final Database? _injected;
+
+  /// عميل الـAPI — بيستخدم لقراءة سجل الورديات من السيرفر (`GET /api/shifts`).
+  ApiClient? api;
+
+  /// ورديات كل الأجهزة/الكاشيرين من السيرفر. أي فشل بيرجع exception —
+  /// الشاشة بتعرضه كخطأ مع زر إعادة محاولة، مش بتسيبه صامت.
+  Future<List<Shift>> remoteHistory({int limit = 50}) async {
+    final client = api ?? await ApiClient.fromSettings();
+    final res = await client.raw('GET', '/api/shifts');
+    final rows = (res['rows'] as List?) ?? const [];
+    return rows.whereType<Map>().map((e) {
+      final m = e.cast<String, dynamic>();
+      double? num_(Object? v) => v == null ? null : (v is num ? v.toDouble() : double.tryParse(v.toString()));
+      return Shift(
+        userName: (m['user_name'] ?? '').toString(),
+        openedAt: (m['opened_at'] ?? '').toString(),
+        closedAt: (m['closed_at'] ?? '').toString(),
+        expectedCash: num_(m['expected_cash']),
+        countedCash: num_(m['counted_cash']),
+        difference: num_(m['difference']),
+        status: (m['closed_at'] ?? '').toString().isEmpty ? 'open' : 'closed',
+        openingCash: num_(m['opening_cash']) ?? 0,
+      );
+    }).take(limit).toList(growable: false);
+  }
 
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
