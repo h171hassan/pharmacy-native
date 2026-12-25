@@ -113,6 +113,9 @@ void main() {
       final repo = _FakeRepo();
       await _pumpScreen(tester, repo);
       expect(repo.statusCalls, 1);
+      await tester.tap(find.text('أنشئ كود ربط مؤقت'));
+      await tester.pumpAndSettle();
+      expect(repo.createCalls, 1);
       repo.status = const TelegramLinkStatus(linked: true, botUsername: 'pharmacy_test_bot', botConfigured: true);
       await tester.tap(find.text('بدأت البوت؟ تحقق من الربط'));
       await tester.pumpAndSettle();
@@ -156,6 +159,8 @@ void main() {
       await _pumpPrompt(tester, repo, _settings());
       expect(find.textContaining('اربط تليجرام عشان توصلك التنبيهات'), findsNothing);
 
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
       repo.status = const TelegramLinkStatus(linked: false, botConfigured: true);
       final settings = _settings();
       await _pumpPrompt(tester, repo, settings);
