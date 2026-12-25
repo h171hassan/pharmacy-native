@@ -47,6 +47,8 @@ class RootGate extends StatefulWidget {
 }
 
 class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
+  /// آخر دخول كان دخول مالك عام — بيتصفّر مع الخروج عشان الصفحة ترجع لدخول صيدلية.
+  bool _ownerMode = false;
   late AppSettings _settings;
   late ApiClient _api;
   _Stage _stage = _Stage.boot;
@@ -505,8 +507,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     final current = _user;
     if (current == null ||
         current.id != profile.id ||
-        current.isSuper != profile.isSuper)
+        current.isSuper != profile.isSuper) {
       return;
+    }
     final updated = current.copyWithProfile(
       name: profile.name,
       email: profile.email,
@@ -517,7 +520,50 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  /// دخول المالك العام من صفحة الدخول: عنوان السيرفر + بريد + كلمة مرور.
+  /// من غير مفتاح ترخيص ومن غير جهاز مفعّل، ومن غير ربط بصيدلية.
+  Future<void> _ownerLogin({
+    required String serverUrl,
+    required String email,
+    required String password,
+  }) async {
+    final url = serverUrl.trim();
+    if (url.isEmpty) {
+      throw ApiException(tr('أدخل عنوان السيرفر'), code: 'server_url_required');
+    }
+    await _settings.saveServer(url: url, tenant: '', device: _settings.deviceName);
+    _rebuildApi();
+    try {
+      await _api.loginPassword(email: email, password: password);
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        throw ApiException(tr('البريد أو كلمة المرور غير صحيحة'), code: e.code, status: e.status, data: e.data);
+      }
+      rethrow;
+    }
+    final boot = await _api.bootstrap();
+    final user = SessionUser.fromBootstrap(boot);
+    if (!user.isSuper) {
+      await _api.logout();
+      await _settings.clearSession();
+      throw ApiException(tr('الحساب ده مش حساب مالك عام.'), code: 'not_super');
+    }
+    _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
+    await _settings.saveSession(_api.sessionCookie, user);
+    _lastPull = null;
+    AutoSync.instance.stop();
+    await PushService.instance.stop();
+    _ownerMode = true;
+    _user = user;
+    if (!mounted) return;
+    setState(() {
+      _offlineNote = null;
+      _stage = _Stage.home;
+    });
+  }
+
   Future<void> _logout() async {
+    _ownerMode = false;
     AutoSync.instance.stop();
     await PushService.instance.stop();
     await _api.logout();
@@ -556,7 +602,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         );
       case _Stage.login:
         return LoginScreen(
+          key: ValueKey('login-$_ownerMode'),
           license: _license,
+          initialOwnerMode: _ownerMode,
+          onOwnerLogin: _ownerLogin,
           offlineNote: _sessionExpired
               ? tr('انتهت الجلسة — سجّل الدخول تاني')
               : _offlineNote,
