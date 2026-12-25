@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 
 import 'api_client.dart';
 import 'models.dart';
+import '../app/i18n.dart';
 
 String _profileString(Object? value) => value == null ? '' : value.toString();
 bool _profileBool(Object? value) =>
@@ -67,7 +68,7 @@ class AccountProfile {
         .where((part) => part.isNotEmpty)
         .take(2)
         .toList();
-    if (pieces.isEmpty) return '؟';
+    if (pieces.isEmpty) return '?';
     return pieces.map((part) => String.fromCharCode(part.runes.first)).join();
   }
 
@@ -93,7 +94,7 @@ class AccountRepository {
     final user = response['user'];
     if (response['ok'] != true || user is! Map) {
       throw ApiException(
-        'استجابة الحساب الشخصي غير جاهزة من السيرفر.',
+        tr('استجابة الحساب الشخصي غير جاهزة من السيرفر.'),
         code: 'profile_not_ready',
         status: 501,
         data: response,
@@ -126,7 +127,7 @@ class AccountRepository {
     final user = response['user'];
     if (response['ok'] != true || user is! Map) {
       throw ApiException(
-        'استجابة تحديث الحساب غير جاهزة من السيرفر.',
+        tr('استجابة تحديث الحساب غير جاهزة من السيرفر.'),
         code: 'profile_not_ready',
         status: 501,
         data: response,
@@ -157,10 +158,10 @@ class ProfileAvatarProcessor {
   /// Crops to a centered square and produces a small JPEG data-URI for PATCH /api/me.
   static String toDataUri(Uint8List sourceBytes) {
     if (sourceBytes.isEmpty || sourceBytes.length > maxSourceBytes) {
-      throw const FormatException('الصورة كبيرة جدًا أو غير صالحة.');
+      throw FormatException(tr('الصورة كبيرة جدًا أو غير صالحة.'));
     }
     final decoded = img.decodeImage(sourceBytes);
-    if (decoded == null) throw const FormatException('الصورة غير مدعومة.');
+    if (decoded == null) throw FormatException(tr('الصورة غير مدعومة.'));
 
     for (final size in const [256, 224, 192]) {
       final square = img.copyResizeCropSquare(
@@ -174,6 +175,6 @@ class ProfileAvatarProcessor {
         if (uri.length <= maxDataUriCharacters) return uri;
       }
     }
-    throw const FormatException('تعذر ضغط الصورة للحجم المسموح.');
+    throw FormatException(tr('تعذر ضغط الصورة للحجم المسموح.'));
   }
 }

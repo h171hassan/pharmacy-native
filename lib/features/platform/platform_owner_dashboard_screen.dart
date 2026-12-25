@@ -8,6 +8,7 @@ import '../../data/account_repository.dart';
 import '../../data/api_client.dart';
 import '../../data/models.dart';
 import '../../data/platform_owner_repository.dart';
+import 'platform_owner_management_screens.dart';
 import '../../features/settings/my_account_screen.dart';
 import '../../widgets/common.dart';
 
@@ -69,6 +70,49 @@ class _PlatformOwnerDashboardScreenState
     } catch (_) {
       // The tenant summary remains usable if the optional plan catalogue is offline.
     }
+  }
+
+  Future<void> _createTenant() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            CreatePlatformTenantScreen(repository: _repo, serverPlans: _plans),
+      ),
+    );
+    if (created == true && mounted) await _load();
+  }
+
+  Future<void> _openLicenses() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PlatformLicensesScreen(repository: _repo),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _openAudit() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PlatformAuditScreen(repository: _repo),
+      ),
+    );
+  }
+
+  Future<void> _openSupport() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PlatformSupportScreen(repository: _repo),
+      ),
+    );
+  }
+
+  Future<void> _openPlatformSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PlatformSettingsScreen(repository: _repo),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -199,6 +243,46 @@ class _PlatformOwnerDashboardScreenState
                     color: PharmColors.mutedOf(context),
                     fontSize: 12,
                   ),
+                ),
+                const SizedBox(width: 8),
+                if (wide)
+                  FilledButton.icon(
+                    onPressed: _createTenant,
+                    icon: const Icon(Icons.add_business_outlined),
+                    label: Text(tr('إنشاء صيدلية')),
+                  )
+                else
+                  IconButton.filledTonal(
+                    tooltip: tr('إنشاء صيدلية'),
+                    onPressed: _createTenant,
+                    icon: const Icon(Icons.add_business_outlined),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _openLicenses,
+                  icon: const Icon(Icons.vpn_key_outlined),
+                  label: Text(tr('التراخيص')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openPlatformSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                  label: Text(tr('إعدادات المنصة')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openAudit,
+                  icon: const Icon(Icons.history_rounded),
+                  label: Text(tr('سجل التدقيق')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openSupport,
+                  icon: const Icon(Icons.support_agent_outlined),
+                  label: Text(tr('الدعم')),
                 ),
               ],
             ),
@@ -514,6 +598,7 @@ class _PlatformOwnerDashboardScreenState
     final status = _statusText(tenant);
     final disabled = tenant.isDisabled;
     final danger =
+        tenant.pendingDelete ||
         tenant.effectiveStatus.toLowerCase() == 'expired' ||
         (tenant.daysLeft != null && tenant.daysLeft! < 0);
     final color = disabled || danger
@@ -542,6 +627,7 @@ class _PlatformOwnerDashboardScreenState
 
   String _statusText(PlatformTenantSummary tenant) {
     final status = tenant.effectiveStatus.toLowerCase();
+    if (tenant.pendingDelete) return tr('حذف مجدول');
     if (tenant.isDisabled) return tr('موقوفة');
     if (status == 'expired' || tenant.daysLeft != null && tenant.daysLeft! < 0)
       return tr('منتهية');
@@ -668,8 +754,8 @@ class _PlatformOwnerDashboardScreenState
   }
 
   Future<void> _openTenant(PlatformTenantSummary tenant) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => _TenantDetailScreen(
           tenant: tenant,
           repository: _repo,
@@ -677,7 +763,13 @@ class _PlatformOwnerDashboardScreenState
         ),
       ),
     );
-    if (mounted) _load();
+    if (!mounted) return;
+    await _load();
+    if (deleted == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr('تم حذف الصيدلية نهائيًا.'))));
+    }
   }
 }
 
@@ -698,8 +790,53 @@ class _TenantDetailScreen extends StatefulWidget {
 
 class _TenantDetailScreenState extends State<_TenantDetailScreen> {
   bool _busy = false;
+  bool _pendingDelete = false;
+  bool _loadingDetail = true;
+  bool _waitingForDetailApi = false;
+  String _deleteScheduledAt = '';
+  Map<String, dynamic>? _fullTenant;
+  String? _detailError;
   String? _error;
   String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingDelete = widget.tenant.pendingDelete;
+    _deleteScheduledAt = widget.tenant.deleteScheduledAt;
+    _loadTenantDetails();
+  }
+
+  Future<void> _loadTenantDetails() async {
+    setState(() {
+      _loadingDetail = true;
+      _detailError = null;
+      _waitingForDetailApi = false;
+    });
+    try {
+      final details = await widget.repository.fetchTenantDetails(
+        widget.tenant.id,
+      );
+      if (mounted)
+        setState(() {
+          _fullTenant = details;
+          _loadingDetail = false;
+        });
+    } on ApiException catch (error) {
+      if (mounted)
+        setState(() {
+          _loadingDetail = false;
+          _waitingForDetailApi = error.status == 404 || error.status == 501;
+          _detailError = _waitingForDetailApi ? null : error.message;
+        });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _loadingDetail = false;
+          _detailError = tr('تعذر تحميل بيانات الصيدلية.');
+        });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -759,11 +896,22 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
                       ),
                       if (tenant.ownerEmail.isNotEmpty)
                         _detailItem(tr('بريد المالك'), tenant.ownerEmail),
+                      if (tenant.disableReason.isNotEmpty)
+                        _detailItem(tr('سبب الإيقاف'), tenant.disableReason),
+                      if (_pendingDelete)
+                        _detailItem(
+                          tr('الحذف المجدول'),
+                          _deleteScheduledAt.isEmpty
+                              ? tr('مجدول')
+                              : _date(_deleteScheduledAt),
+                        ),
                     ],
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            _tenantDataCard(context),
             if (tenant.devices.isNotEmpty) ...[
               const SizedBox(height: 12),
               PharmCard(
@@ -819,7 +967,7 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: _busy ? null : _choosePlan,
+              onPressed: _busy || tenant.id == 1 ? null : _choosePlan,
               icon: const Icon(Icons.swap_horiz_rounded),
               label: Text(tr('تغيير الباقة')),
             ),
@@ -836,6 +984,52 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
                 icon: const Icon(Icons.pause_circle_outline_rounded),
                 label: Text(tr('إيقاف الصيدلية')),
               ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _openTenantUsers,
+              icon: const Icon(Icons.people_alt_outlined),
+              label: Text(tr('حسابات الصيدلية')),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _openTenantDevices,
+              icon: const Icon(Icons.devices_outlined),
+              label: Text(tr('أجهزة الصيدلية')),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              tr('حذف الصيدلية'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            if (tenant.id == 1)
+              Text(
+                tr('لا يمكن جدولة أو تنفيذ حذف الصيدلية الرئيسية.'),
+                style: TextStyle(color: PharmColors.mutedOf(context)),
+              )
+            else if (_pendingDelete)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _cancelDelete,
+                icon: const Icon(Icons.undo_rounded),
+                label: Text(tr('إلغاء الحذف المجدول')),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _scheduleDelete,
+                icon: const Icon(Icons.event_busy_outlined),
+                label: Text(tr('جدولة الحذف')),
+              ),
+            if (tenant.id != 1) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _purge,
+                icon: const Icon(Icons.delete_forever_outlined),
+                label: Text(tr('حذف نهائي')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: PharmColors.danger,
+                ),
+              ),
+            ],
             if (_busy) ...[
               const SizedBox(height: 14),
               const Center(child: CircularProgressIndicator()),
@@ -845,6 +1039,120 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
       ),
     );
   }
+
+  Widget _tenantDataCard(BuildContext context) {
+    if (_loadingDetail) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_waitingForDetailApi) {
+      return PharmCard(
+        child: Text(
+          tr(
+            'تفاصيل المفتاح وروابط الدخول والتنزيل ستظهر بعد نشر واجهة بيانات الصيدلية.',
+          ),
+          style: TextStyle(color: PharmColors.mutedOf(context)),
+        ),
+      );
+    }
+    if (_detailError != null) return ErrorBanner(_detailError!);
+    final data = _fullTenant;
+    if (data == null) return const SizedBox.shrink();
+    final rawPrice = data['license_price'] ?? data['price'];
+    final price = rawPrice is num
+        ? formatNumber(rawPrice)
+        : _detailString(rawPrice);
+    final days = data['days_left'];
+    final daysLabel = days == null
+        ? (widget.tenant.neverExpires ? tr('بلا انتهاء') : '')
+        : formatNumber(days is num ? days : int.tryParse('$days') ?? 0);
+    final key = _detailString(data['license_key']);
+    final entries = <({String label, String value})>[
+      (label: tr('كود الصيدلية'), value: _detailString(data['code'])),
+      (
+        label: tr('بادئة الباركود'),
+        value: _detailString(data['barcode_prefix']),
+      ),
+      (label: tr('السعر'), value: price),
+      (label: tr('الأيام المتبقية'), value: daysLabel),
+      (label: tr('رابط الدخول'), value: _detailString(data['login_url'])),
+      (label: tr('تنزيل أندرويد'), value: _detailString(data['app_android'])),
+      (label: tr('تنزيل ويندوز'), value: _detailString(data['app_windows'])),
+    ].where((entry) => entry.value.trim().isNotEmpty).toList();
+    return PharmCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('بيانات الصيدلية'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          for (final entry in entries)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                entry.label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: PharmColors.mutedOf(context),
+                ),
+              ),
+              subtitle: SelectableText(
+                entry.value,
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+          if (key.isNotEmpty) ...[
+            const Divider(),
+            Text(
+              tr('مفتاح التفعيل'),
+              style: TextStyle(
+                fontSize: 11,
+                color: PharmColors.mutedOf(context),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    key,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: tr('نسخ المفتاح'),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: key));
+                    if (context.mounted)
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(tr('تم نسخ مفتاح التفعيل.'))),
+                      );
+                  },
+                  icon: const Icon(Icons.copy_rounded),
+                ),
+              ],
+            ),
+          ],
+          if (key.isEmpty)
+            Text(
+              tr('مفتاح التفعيل غير متاح في رد الخادم.'),
+              style: TextStyle(
+                color: PharmColors.mutedOf(context),
+                fontSize: 12,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _detailString(Object? value) => value == null ? '' : value.toString();
 
   Widget _detailItem(String label, String value) => SizedBox(
     width: 210,
@@ -905,10 +1213,90 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
       ) ??
       false;
 
-  Future<void> _renew() async {
+  Future<void> _openTenantUsers() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => TenantUsersScreen(
+          repository: widget.repository,
+          tenant: widget.tenant,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openTenantDevices() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => TenantDevicesScreen(
+          repository: widget.repository,
+          tenant: widget.tenant,
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _confirmDeleteName(String expectedName) async {
+    final controller = TextEditingController();
+    final result =
+        await showDialog<bool>(
+          context: context,
+          builder: (context) => StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              title: Text(tr('التأكيد الأخير للحذف النهائي')),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(
+                      'الحذف نهائي ولا يمكن التراجع عنه. اكتب اسم الصيدلية كما هو للتأكيد.',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    expectedName,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: controller,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(
+                      labelText: tr('اسم الصيدلية للتأكيد'),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(tr('إلغاء')),
+                ),
+                FilledButton(
+                  onPressed: controller.text.trim() == expectedName
+                      ? () => Navigator.pop(context, true)
+                      : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PharmColors.danger,
+                  ),
+                  child: Text(tr('حذف نهائي')),
+                ),
+              ],
+            ),
+          ),
+        ) ??
+        false;
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _scheduleDelete() async {
     if (!await _confirm(
-      tr('إصدار مفتاح جديد؟'),
-      tr('هيتجدد اشتراك الصيدلية ويتصدر مفتاح جديد. تابع بعد التأكيد.'),
+      tr('جدولة حذف الصيدلية؟'),
+      trf(
+        'سيتم تعطيل {name} وإلغاء تفعيل أجهزتها وتراخيصها فورًا، ثم حذفها نهائيًا بعد ٢٤ ساعة. تقدر تلغي الجدولة خلال المهلة.',
+        {'name': widget.tenant.name},
+      ),
     ))
       return;
     setState(() {
@@ -917,21 +1305,153 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
       _notice = null;
     });
     try {
-      final response = await widget.repository.renewTenant(widget.tenant.id);
+      final response = await widget.repository.scheduleTenantDelete(
+        widget.tenant.id,
+        widget.tenant.slug,
+      );
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _pendingDelete = true;
+          _deleteScheduledAt = '${response['delete_scheduled_at'] ?? ''}';
+          _notice = tr('تمت جدولة الحذف.');
+        });
+    } on ApiException catch (error) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _waitingForActionApi(error);
+        });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _error = tr('تعذر جدولة الحذف.');
+        });
+    }
+  }
+
+  Future<void> _cancelDelete() async {
+    if (!await _confirm(
+      tr('إلغاء الحذف المجدول؟'),
+      tr('ستبقى الصيدلية متاحة حسب حالة اشتراكها.'),
+    ))
+      return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.repository.cancelTenantDelete(widget.tenant.id);
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _pendingDelete = false;
+          _deleteScheduledAt = '';
+          _notice = tr('تم إلغاء الحذف المجدول.');
+        });
+    } on ApiException catch (error) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _waitingForActionApi(error);
+        });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _error = tr('تعذر إلغاء الحذف.');
+        });
+    }
+  }
+
+  Future<void> _purge() async {
+    final tenant = widget.tenant;
+    if (tenant.id == 1) return;
+    if (!await _confirm(
+      tr('حذف نهائي غير قابل للتراجع'),
+      trf('سيتم حذف بيانات {name} نهائيًا. تابع للتأكيد الثاني.', {
+        'name': tenant.name,
+      }),
+    ))
+      return;
+    if (!await _confirmDeleteName(tenant.name)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.repository.purgeTenant(tenant.id, tenant.name);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr('تم حذف الصيدلية نهائيًا.');
+      });
+      Navigator.of(context).pop(true);
+    } on ApiException catch (error) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _waitingForActionApi(error);
+        });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _error = tr('تعذر حذف الصيدلية نهائيًا.');
+        });
+    }
+  }
+
+  Future<void> _renew() async {
+    final selection = await showOwnerPlanSelectionDialog(
+      context: context,
+      serverPlans: widget.plans,
+      initialPlan: widget.tenant.plan,
+    );
+    if (selection == null || !mounted) return;
+    final planLabel = tr(ownerPlanLabels[selection.plan] ?? selection.plan);
+    final confirmed = await _confirm(
+      tr('تأكيد التجديد وإصدار المفتاح'),
+      trf(
+        'هيتجدد اشتراك {name} بباقة {plan}. إضافات الفروع: {branches}، إضافات الأجهزة: {devices}.',
+        {
+          'name': widget.tenant.name,
+          'plan': planLabel,
+          'branches': formatNumber(selection.addonBranches),
+          'devices': formatNumber(selection.addonDevices),
+        },
+      ),
+    );
+    if (!confirmed || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final response = await widget.repository.renewTenant(
+        widget.tenant.id,
+        plan: selection.plan,
+        addonBranches: selection.addonBranches,
+        addonDevices: selection.addonDevices,
+      );
       final key = '${response['license_key'] ?? ''}'.trim();
       if (!mounted) return;
       setState(() {
         _busy = false;
         _notice = key.isEmpty
             ? tr('تم التجديد، لكن الخادم لم يرجّع المفتاح.')
-            : null;
+            : tr('تم التجديد وإصدار المفتاح.');
       });
       if (key.isNotEmpty) await _showLicenseKey(key);
-    } on ApiException catch (e) {
+    } on ApiException catch (error) {
       if (mounted)
         setState(() {
           _busy = false;
-          _waitingForActionApi(e);
+          _waitingForActionApi(error);
         });
     } catch (_) {
       if (mounted)
@@ -967,90 +1487,41 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
   }
 
   Future<void> _choosePlan() async {
-    List<PlatformPlanOption> options = widget.plans;
-    if (options.isEmpty) {
-      setState(() {
-        _busy = true;
-        _error = null;
-      });
-      try {
-        options = await widget.repository.fetchPlans();
-      } on ApiException catch (e) {
-        if (mounted)
-          setState(() {
-            _busy = false;
-            _waitingForActionApi(e);
-          });
-        return;
-      } catch (_) {
-        if (mounted)
-          setState(() {
-            _busy = false;
-            _error = tr('قائمة الباقات غير متاحة الآن.');
-          });
-        return;
-      }
-      if (mounted) setState(() => _busy = false);
-    }
-    if (options.isEmpty || !mounted) return;
-    String? selected = options.any((p) => p.id == widget.tenant.plan)
-        ? widget.tenant.plan
-        : options.first.id;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(tr('اختيار الباقة')),
-          content: DropdownButtonFormField<String>(
-            initialValue: selected,
-            isExpanded: true,
-            items: [
-              for (final plan in options)
-                DropdownMenuItem(
-                  value: plan.id,
-                  child: Text(
-                    '${plan.name} · ${formatNumber(plan.price)} ${plan.currency}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (value) => setDialogState(() => selected = value),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(tr('إلغاء')),
-            ),
-            FilledButton(
-              onPressed: selected == null
-                  ? null
-                  : () => Navigator.pop(context, selected),
-              child: Text(tr('متابعة')),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result == null || !mounted) return;
-    final option = options.where((p) => p.id == result).firstOrNull;
-    if (!await _confirm(
-      tr('تأكيد تغيير الباقة'),
-      trf('هيتغير الاشتراك إلى {plan}. السعر: {price} {currency}.', {
-        'plan': option?.name ?? result,
-        'price': formatNumber(option?.price ?? 0),
-        'currency': option?.currency ?? 'EGP',
-      }),
-    )) {
+    if (widget.tenant.id == 1) {
+      setState(() => _error = tr('لا يمكن تغيير باقة الصيدلية الرئيسية.'));
       return;
     }
+    final selection = await showOwnerPlanSelectionDialog(
+      context: context,
+      serverPlans: widget.plans,
+      initialPlan: widget.tenant.plan,
+    );
+    if (selection == null || !mounted) return;
+    final planLabel = tr(ownerPlanLabels[selection.plan] ?? selection.plan);
+    if (!await _confirm(
+      tr('تأكيد تغيير الباقة'),
+      trf(
+        'هيتغير الاشتراك إلى {plan}. هيتفعل الحساب. إضافات الفروع: {branches}، إضافات الأجهزة: {devices}.',
+        {
+          'plan': planLabel,
+          'branches': formatNumber(selection.addonBranches),
+          'devices': formatNumber(selection.addonDevices),
+        },
+      ),
+    ))
+      return;
     setState(() {
       _busy = true;
       _error = null;
       _notice = null;
     });
     try {
-      await widget.repository.changePlan(widget.tenant.id, result);
+      await widget.repository.changePlan(
+        widget.tenant.id,
+        selection.plan,
+        addonBranches: selection.addonBranches,
+        addonDevices: selection.addonDevices,
+      );
       if (mounted)
         setState(() {
           _busy = false;
@@ -1058,11 +1529,11 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
             'تم تغيير الباقة. حدّث لوحة المالك لمراجعة الحالة الجديدة.',
           );
         });
-    } on ApiException catch (e) {
+    } on ApiException catch (error) {
       if (mounted)
         setState(() {
           _busy = false;
-          _waitingForActionApi(e);
+          _waitingForActionApi(error);
         });
     } catch (_) {
       if (mounted)
@@ -1074,47 +1545,45 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
   }
 
   Future<void> _suspend() async {
-    String reason = '';
-    final confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) {
-            final controller = TextEditingController();
-            return AlertDialog(
-              title: Text(tr('إيقاف الصيدلية؟')),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    tr(
-                      'المستخدمون في الصيدلية مش هيقدروا يستخدموا النظام لحد ما تشغّله تاني.',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: controller,
-                    decoration: InputDecoration(
-                      labelText: tr('سبب الإيقاف (اختياري)'),
-                    ),
-                    onChanged: (value) => reason = value,
-                  ),
-                ],
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tr('إيقاف الصيدلية؟')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr(
+                  'المستخدمون في الصيدلية مش هيقدروا يستخدموا النظام لحد ما تشغّله تاني.',
+                ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text(tr('إلغاء')),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(tr('إيقاف')),
-                ),
-              ],
-            );
-          },
-        ) ??
-        false;
-    if (!confirmed) return;
+              const SizedBox(height: 10),
+              TextField(
+                controller: controller,
+                onChanged: (_) => setDialogState(() {}),
+                decoration: InputDecoration(labelText: tr('سبب الإيقاف')),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('إلغاء')),
+            ),
+            FilledButton(
+              onPressed: controller.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, controller.text.trim()),
+              child: Text(tr('إيقاف')),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -1129,11 +1598,11 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
             'تم إيقاف الصيدلية. حدّث لوحة المالك لمراجعة الحالة الجديدة.',
           );
         });
-    } on ApiException catch (e) {
+    } on ApiException catch (error) {
       if (mounted)
         setState(() {
           _busy = false;
-          _waitingForActionApi(e);
+          _waitingForActionApi(error);
         });
     } catch (_) {
       if (mounted)

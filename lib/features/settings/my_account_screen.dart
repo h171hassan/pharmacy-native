@@ -433,7 +433,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                             : MemoryImage(bytes),
                         child: bytes == null
                             ? Text(
-                                profile?.initials ?? '؟',
+                                profile?.initials ?? '?',
                                 style: const TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
