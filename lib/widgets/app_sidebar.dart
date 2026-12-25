@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app/app_prefs.dart';
 import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../data/account_repository.dart';
@@ -16,6 +17,7 @@ import '../features/platform/platform_owner_dashboard_screen.dart';
 import '../features/platform/platform_owner_management_screens.dart';
 import '../features/settings/my_account_screen.dart';
 import '../features/settings/telegram_link_screen.dart';
+import '../features/settings/general_settings_screen.dart';
 import '../data/settings_repository.dart';
 import 'user_avatar.dart';
 
@@ -60,6 +62,23 @@ class AppSidebar extends StatelessWidget {
   void _push(BuildContext context, Widget screen) {
     Navigator.of(context).pop();
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  /// «الإعدادات العامة» — بتفتح لكل حساب (صيدلية أو مالك).
+  Future<void> _openGeneralSettings(BuildContext context) async {
+    final appPrefs = prefs is AppPrefs ? prefs as AppPrefs : await AppPrefs.load();
+    if (!context.mounted) return;
+    _push(
+      context,
+      GeneralSettingsScreen(
+        prefs: appPrefs,
+        settings: settings,
+        role: user.role,
+        userName: user.name,
+        repository: SettingsRepository(api: api),
+        accountRepository: accountRepository,
+      ),
+    );
   }
 
   Future<void> _openSite(BuildContext context) async {
@@ -197,6 +216,12 @@ class AppSidebar extends StatelessWidget {
                   ),
                   const Divider(height: 18),
                   _sectionTitle(context, tr('الحساب')),
+                  _tile(
+                    context,
+                    icon: Icons.settings_outlined,
+                    label: tr('الإعدادات العامة'),
+                    onTap: () => _openGeneralSettings(context),
+                  ),
                   _tile(
                     context,
                     icon: Icons.send_rounded,

@@ -30,15 +30,39 @@ class ReportRepository {
 
   /// صافي الربح من دفتر الأستاذ (`/api/accounting/pnl`) — مصدر واحد للربح.
   /// التطبيق مابيحسبش صافي ربح تاني بنفسه.
-  Future<({double? net, String? error})> ledgerNet({required String from, required String to}) async {
+  ///
+  /// الرد فيه `branch_id` صريح (null = كل الفروع، والـID = فرع)، فبنقارنه
+  /// بالفرع المطلوب بدل ما نستنتج الفلتر من تساوي المبالغ — فرع ممكن رقمه
+  /// يساوي الإجمالي طبيعي.
+  Future<({double? net, String? error, bool? branchFiltered})> ledgerNet({
+    required String from,
+    required String to,
+    int? branchId,
+  }) async {
+    final query = branchId == null ? '' : '&branch_id=$branchId';
+    final res = await _pnl('/api/accounting/pnl?from=$from&to=$to$query');
+    bool? filtered;
+    if (branchId != null) {
+      // الحقل راجع في الرد؟ بنقارن. مش راجع خالص؟ null = مش قادر أحدد.
+      if (res.branchSeen) filtered = res.branchId == branchId;
+    }
+    return (net: res.net, error: res.error, branchFiltered: filtered);
+  }
+
+  Future<({double? net, String? error, int? branchId, bool branchSeen})> _pnl(String path) async {
     try {
       final client = await _client();
-      final res = await client.raw('GET', '/api/accounting/pnl?from=$from&to=$to');
+      final res = await client.raw('GET', path);
       final raw = res['net_profit'] ?? res['net'];
       final value = raw is num ? raw.toDouble() : double.tryParse('${raw ?? ''}'.trim());
-      return (net: value, error: null);
+      final branchSeen = res.containsKey('branch_id');
+      final branchRaw = res['branch_id'];
+      final branchId = branchRaw is num
+          ? branchRaw.toInt()
+          : int.tryParse('${branchRaw ?? ''}'.trim());
+      return (net: value, error: null, branchId: branchId, branchSeen: branchSeen);
     } catch (e) {
-      return (net: null, error: '$e');
+      return (net: null, error: '$e', branchId: null, branchSeen: false);
     }
   }
 

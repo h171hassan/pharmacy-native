@@ -199,6 +199,19 @@ class PushService {
     } catch (_) {}
   }
 
+  /// إذن إشعارات النظام (أندرويد 13+ — POST_NOTIFICATIONS) على نفس
+  /// instance اللي بنعرض بيه الإشعارات، عشان الطلب يروح لنفس القناة.
+  Future<bool> requestPermission() async {
+    try {
+      final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return true; // مش أندرويد — مفيش إذن مطلوب
+      final granted = await android.requestNotificationsPermission();
+      return granted ?? true;
+    } catch (_) {
+      return true; // مفيش قناة إشعارات (اختبارات/سطح مكتب) — مش رفض
+    }
+  }
+
   Future<void> _initLocalNotifications() async {
     if (_localReady) return;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');

@@ -47,6 +47,11 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   /// صافي الربح من دفتر الأستاذ (مصدر واحد) — التطبيق مابيحسبهوش بنفسه.
   double? _ledgerNet;
   String? _ledgerNetError;
+  /// هل السيرفر فلتر دفتر الأستاذ بالفرع؟ null = مش قادر أحدد.
+  bool? _ledgerNetByBranch;
+
+  /// فلتر فرع شغال ورقم الأستاذ زي رقم كل الفروع → الرقم مش مفلتر.
+  bool get _ledgerNotBranchFiltered => !_allBranches && _ledgerNetByBranch == false;
   late bool _allBranches = widget.branchId == null;
   bool _loading = true;
   bool _stale = false;
@@ -68,15 +73,22 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     setState(() {
       _loading = true;
       _error = null;
+      // صفر/صافي فترة قديمة ممنوع يفضل معروض مع نطاق جديد أو مع تقرير
+      // مخزّن — بنمسح أرقام دفتر الأستاذ مع كل تحميل.
+      _ledgerNet = null;
+      _ledgerNetError = null;
+      _ledgerNetByBranch = null;
     });
     try {
       final data = await _repo.fetch(from: _from, to: _to, branchId: _allBranches ? null : widget.branchId);
-      final net = await _repo.ledgerNet(from: _from, to: _to);
+      final net = await _repo.ledgerNet(
+          from: _from, to: _to, branchId: _allBranches ? null : widget.branchId);
       if (!mounted) return;
       setState(() {
         _data = data;
         _ledgerNet = net.net;
         _ledgerNetError = net.error;
+        _ledgerNetByBranch = net.branchFiltered;
         _stale = false;
         _loading = false;
       });
@@ -269,17 +281,28 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               trf('{count} فاتورة', {'count': d.summary.invoices})),
           _stat(tr('مجمل الربح'), d.profitLedger ?? d.grossProfit,
               trf('تكلفة {amount}', {'amount': _money(d.cogs)})),
-          _stat(tr('المصروفات'), d.expensesLedger ?? d.expenses,
+          // إجمالي الأستاذ **شامل** تكلفة البضاعة (5010)، فبيتسمى باسمه.
+          _stat(
+              d.expensesLedger == null
+                  ? tr('المصروفات')
+                  : tr('إجمالي المصروفات (شامل تكلفة البضاعة)'),
+              d.expensesLedger ?? d.expenses,
               _allBranches ? '' : tr('المصروفات غير المسندة لفرع مش داخلة في فلتر الفرع')),
           // الربح من دفتر الأستاذ بس — مفيش رقم تاني محسوب في التطبيق.
+          // لو فلتر فرع شغال ودفتر الأستاذ رجّع نفس رقم كل الفروع، الرقم
+          // بيتعرض بتحذير صريح إنه لكل الفروع — مش كأنه صافي الفرع.
           _stat(
-              tr('صافي الربح (من الأستاذ)'),
+              _ledgerNotBranchFiltered
+                  ? tr('صافي الربح (كل الفروع)')
+                  : tr('صافي الربح (من الأستاذ)'),
               _ledgerNet ?? d.net ?? double.nan,
-              (_ledgerNet ?? d.net) == null
-                  ? (_ledgerNetError == null
-                      ? tr('بيتجيب من دفتر الأستاذ')
-                      : tr('مش متاح — دفتر الأستاذ مش راجع صافي الربح'))
-                  : '',
+              _ledgerNotBranchFiltered
+                  ? tr('الرقم لكل الفروع — دفتر الأستاذ مش بيرجّع فلتر الفرع')
+                  : ((_ledgerNet ?? d.net) == null
+                      ? (_ledgerNetError == null
+                          ? tr('بيتجيب من دفتر الأستاذ')
+                          : tr('مش متاح — دفتر الأستاذ مش راجع صافي الربح'))
+                      : ''),
               accent: true),
   ];
 

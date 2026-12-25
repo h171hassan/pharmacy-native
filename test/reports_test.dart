@@ -64,7 +64,9 @@ void main() {
       });
       expect(data.profitLedger, 42.5);
       expect(data.expensesLedger, 12.25);
-      expect(data.net, closeTo(30.25, 0.001));
+      // أرقام مباشرة من غير net_profit ولا profit → مفيش صافي محسوب في
+      // التطبيق. (طرح 42.5 − 12.25 ممنوع: بيخصم تكلفة البضاعة مرتين.)
+      expect(data.net, isNull);
     });
 
     test('تواريخ الفترات', () {
@@ -94,8 +96,8 @@ void main() {
             'summary': {'n': 2, 'total': 100},
             'profit': {'p': 30, 'cogs': 70},
             'expenses': {'t': 5},
-            'profit_ledger': 30,
-            'expenses_ledger': 5,
+            'profit_ledger': {'gross_profit': 30, 'profit': 25},
+            'expenses_ledger': {'total': 5},
           }),
           200,
           headers: {'content-type': 'application/json'},

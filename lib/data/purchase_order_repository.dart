@@ -181,7 +181,8 @@ class PurchaseOrderRepository {
           }
       ],
     };
-    final total = items.fold<double>(0, (sum, i) => sum + i.total);
+    // تقريب كل سطر لقرشين قبل الجمع — جمع double خام بيطلّع فروق قرش.
+    final total = items.fold<double>(0, (sum, i) => sum + ((i.total * 100).roundToDouble() / 100));
     if (database == null) {
       final client = await _client();
       await client.raw('POST', '/api/purchase-orders', body: payload);

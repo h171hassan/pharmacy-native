@@ -134,6 +134,29 @@ class ReturnRepository {
     return rows.map((r) => InvoiceRow(row: r)).toList();
   }
 
+  /// إجمالي الفواتير المكتملة **كلها** اللي مطابقة لنفس فلتر القائمة
+  /// (مش أول 200 صف) — عشان الرقم اللي بيتعرض كإجمالي يبقى إجمالي فعلاً.
+  Future<double> invoicesTotal({String query = '', bool todayOnly = false}) async {
+    final db = await _db;
+    if (db == null) return 0;
+    final where = <String>["s.status = 'completed'"];
+    final args = <Object?>[];
+    if (todayOnly) {
+      final now = DateTime.now();
+      where.add('s.created_at >= ?');
+      args.add(DateTime(now.year, now.month, now.day).toIso8601String());
+    }
+    if (query.trim().isNotEmpty) {
+      where.add('s.invoice_no LIKE ?');
+      args.add('%${query.trim()}%');
+    }
+    final rows = await db.rawQuery(
+      'SELECT COALESCE(ROUND(SUM(s.total), 2), 0) AS t FROM sales s WHERE ${where.join(' AND ')}',
+      args.isEmpty ? null : args,
+    );
+    return (rows.first['t'] as num?)?.toDouble() ?? 0;
+  }
+
   Future<List<Map<String, Object?>>> itemsOf(int saleId) async {
     final db = await _db;
     if (db == null) return const [];

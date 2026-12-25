@@ -8,6 +8,16 @@ double _num(dynamic v) {
   return double.tryParse(v.toString().trim()) ?? 0;
 }
 
+/// زي [_num] بس بترجع null بدل صفر لما الرقم مش مفهوم — عشان مايظهرش
+/// صفر مخترع بدل رقم السيرفر.
+double? _numOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  final text = v.toString().trim();
+  if (text.isEmpty) return null;
+  return double.tryParse(text);
+}
+
 String _str(dynamic v) => v == null ? '' : v.toString();
 
 Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
@@ -147,6 +157,9 @@ class ReportData {
     this.fetchedAt,
     this.profitLedger,
     this.expensesLedger,
+    this.netLedger,
+    this.ledgerNetProfit,
+    this.expensesLedgerRows = 0,
   });
 
   final String from;
@@ -163,13 +176,28 @@ class ReportData {
   final DateTime? fetchedAt;
 
   /// الربح والمصروفات من دفتر الأستاذ (لو السيرفر بيرجّعهم) — هي المصدر.
+  /// السيرفر بيرجّع `profit_ledger` كـ**object** فيه `gross_profit`/`profit`،
+  /// و`expenses_ledger` كـ**object** فيه `total` و`rows` — مش أرقام.
   final double? profitLedger;
   final double? expensesLedger;
 
-  /// صافي من أرقام الأستاذ لو موجودة، وإلا الفرق المحلي القديم.
-  double? get net => (profitLedger != null && expensesLedger != null)
-      ? profitLedger! - expensesLedger!
-      : null;
+  /// صافي الربح من دفتر الأستاذ لو السيرفر رجّعه جوه الـobject (`net_profit`).
+  final double? netLedger;
+
+  /// `profit_ledger.profit` — صافي الربح من دفتر الأستاذ مباشرة.
+  /// السيرفر: gross_profit = إيراد − تكلفة، profit = إيراد − إجمالي المصروفات
+  /// (وإجمالي المصروفات في الأستاذ **شامل** تكلفة البضاعة 5010) — فالطرح
+  /// gross − expenses بيكرّر خصم التكلفة، وممنوع هنا.
+  final double? ledgerNetProfit;
+
+  /// عدد سطور المصروفات اللي رجعت في `expenses_ledger.rows`.
+  final int expensesLedgerRows;
+
+  /// الصافي: `net_profit` من الأستاذ، وإلا `profit_ledger.profit`.
+  /// لو الاتنين مش موجودين بيرجع null (الشاشة بتعرض «—») — **ممنوع** أي
+  /// حساب محلي زي gross_profit − expenses_ledger.total، لأنه بيخصم تكلفة
+  /// البضاعة مرتين (إجمالي المصروفات في الأستاذ شامل 5010).
+  double? get net => netLedger ?? ledgerNetProfit;
 
   factory ReportData.fromJson(Map<String, dynamic> j, {String from = '', String to = '', DateTime? fetchedAt}) {
     final summary = ReportSummary.fromJson(_map(j['summary']));
@@ -194,8 +222,15 @@ class ReportData {
       movements: _list(j['movements']).map(MovementRow.fromJson).toList(),
       fetchedAt: fetchedAt,
       // أرقام دفتر الأستاذ — المصدر الرسمي للربح والمصروفات.
-      profitLedger: j['profit_ledger'] == null ? null : _num(j['profit_ledger']),
-      expensesLedger: j['expenses_ledger'] == null ? null : _num(j['expenses_ledger']),
+      // ممكن ترجع object (الشكل الحالي للسيرفر) أو رقم (نسخ أقدم)، وأي شكل
+      // تاني بيتقرا null — ممنوع صفر مخترع.
+      profitLedger: _ledgerProfit(j['profit_ledger']),
+      expensesLedger: _ledgerExpenses(j['expenses_ledger']),
+      netLedger: _ledgerNet(j['profit_ledger']),
+      // الكاش المحلي بيكتب الصافي كرقم في `ledger_net_profit` (الشكل القديم
+      // كان object)، فبنقبل الاتنين.
+      ledgerNetProfit: _ledgerNetProfit(j['profit_ledger']) ?? _numOrNull(j['ledger_net_profit']),
+      expensesLedgerRows: _ledgerExpenseRows(j['expenses_ledger']),
     );
   }
 
@@ -218,6 +253,8 @@ class ReportData {
         'expenses': {'t': expenses},
         if (profitLedger != null) 'profit_ledger': profitLedger,
         if (expensesLedger != null) 'expenses_ledger': expensesLedger,
+        if (netLedger != null) 'net_ledger': netLedger,
+        if (ledgerNetProfit != null) 'ledger_net_profit': ledgerNetProfit,
         'top': top.map((p) => {'name': p.name, 'qty': p.qty, 'revenue': p.revenue, 'profit': p.profit}).toList(),
         'byBatch': byBatch
             .map((p) => {'name': p.name, 'batch_no': p.batchNo, 'expiry_date': p.expiryDate, 'qty': p.qty, 'profit': p.profit})
@@ -264,4 +301,44 @@ List<DateRangePreset> rangePresets(DateTime now) {
     DateRangePreset('آخر ٧ أيام', reportDate(today.subtract(const Duration(days: 6))), reportDate(today)),
     DateRangePreset('هذا الشهر', reportDate(DateTime(today.year, today.month, 1)), reportDate(today)),
   ];
+}
+
+/// ربح دفتر الأستاذ: object ({gross_profit|profit|gross}) أو رقم مباشر.
+double? _ledgerProfit(dynamic raw) {
+  if (raw is num) return raw.toDouble();
+  if (raw is String) return _numOrNull(raw);
+  final m = _map(raw);
+  if (m.isEmpty) return null;
+  return _numOrNull(m['gross_profit']) ?? _numOrNull(m['gross']) ?? _numOrNull(m['p']);
+}
+
+/// `profit_ledger.profit` — الصافي المباشر من الأستاذ.
+double? _ledgerNetProfit(dynamic raw) {
+  if (raw is num || raw is String) return null;
+  final m = _map(raw);
+  if (m.isEmpty) return null;
+  return _numOrNull(m['profit']);
+}
+
+/// صافي الربح لو راجع جوه object دفتر الأستاذ.
+double? _ledgerNet(dynamic raw) {
+  if (raw is num || raw is String) return null;
+  final m = _map(raw);
+  if (m.isEmpty) return null;
+  return _numOrNull(m['net_profit']) ?? _numOrNull(m['net']);
+}
+
+/// مصروفات دفتر الأستاذ: object ({total}) أو رقم مباشر.
+double? _ledgerExpenses(dynamic raw) {
+  if (raw is num) return raw.toDouble();
+  if (raw is String) return _numOrNull(raw);
+  final m = _map(raw);
+  if (m.isEmpty) return null;
+  return _numOrNull(m['total']) ?? _numOrNull(m['t']);
+}
+
+int _ledgerExpenseRows(dynamic raw) {
+  final m = _map(raw);
+  final rows = m['rows'];
+  return rows is List ? rows.length : 0;
 }

@@ -28,6 +28,7 @@ import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/settings_repository.dart';
 import 'package:pharmacy_native/data/storage.dart';
+import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
 import 'package:pharmacy_native/features/settings/telegram_link_screen.dart';
 import 'package:pharmacy_native/widgets/telegram_link_prompt.dart';
 import 'package:pharmacy_native/screens/activation_screen.dart';
@@ -700,5 +701,65 @@ void _ownerGoldenTests() {
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sidebar_pharmacy_360.png'));
+  });
+
+  testWidgets('السايدبار — زرار «الإعدادات العامة» ظاهر — 360 فاتح', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(
+      Scaffold(
+        appBar: AppBar(title: const Text('نظام إدارة الصيدلية')),
+        drawer: AppSidebar(
+          user: const SessionUser(id: 2, name: 'هدى', email: 'huda@example.com', role: 'cashier'),
+          settings: AppSettings(
+              installId: 'golden',
+              serverUrl: 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev',
+              tenantSlug: 'tt03',
+              deviceName: 'كاشير'),
+          isSuper: false,
+          onLogout: () async {},
+          shortcuts: [
+            SidebarShortcut(label: 'الكاشير (POS)', icon: Icons.point_of_sale_outlined, onTap: (_) {}),
+            SidebarShortcut(label: 'الفواتير والمرتجعات', icon: Icons.receipt_long_outlined, onTap: (_) {}),
+            SidebarShortcut(label: 'المخزون والتحويلات', icon: Icons.inventory_2_outlined, onTap: (_) {}),
+            SidebarShortcut(label: 'التقارير والجرد', icon: Icons.insights_outlined, onTap: (_) {}),
+          ],
+        ),
+        body: const SizedBox.shrink(),
+      ),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pumpAndSettle();
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('الإعدادات العامة'), 120,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/sidebar_settings_tile_360.png'));
+  });
+
+  testWidgets('الإعدادات العامة — 360 فاتح', (tester) async {
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(_wrap(
+      GeneralSettingsScreen(
+        prefs: prefs,
+        settings: AppSettings(
+            installId: 'golden',
+            serverUrl: 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev',
+            tenantSlug: 'tt03',
+            deviceName: 'كاشير'),
+      ),
+      dark: false,
+      palette: PharmPalette.all.first,
+    ));
+    await tester.pumpAndSettle();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/general_settings_360.png'));
   });
 }

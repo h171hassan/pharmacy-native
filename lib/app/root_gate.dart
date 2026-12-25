@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../data/account_repository.dart';
 import '../data/active_branch.dart';
 import '../data/api_client.dart';
+import '../data/notification_permissions.dart';
 import '../data/platform_owner_repository.dart';
 import '../data/pharmacy_code.dart';
 
@@ -429,6 +430,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         _offlineNote = null;
         _stage = _Stage.home;
       });
+      // إذن إشعارات النظام: مرة واحدة بس، ولو رفض مانزنّش عليه.
+      unawaited(NotificationPermissions.ensureAskedOnce());
     } on ApiException catch (e) {
       if (e.needsDeviceActivation) {
         _license = e.license ?? _license;

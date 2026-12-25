@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/local_db.dart';
+import '../../data/pricing_math.dart';
 import '../../data/pharmacy_code.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt_from_records.dart';
@@ -48,6 +49,8 @@ class InvoicesScreen extends StatefulWidget {
 class _InvoicesScreenState extends State<InvoicesScreen> {
   final _search = TextEditingController();
   List<InvoiceRow> _rows = const [];
+  /// إجمالي الفواتير المكتملة من قاعدة البيانات (SQL) مش من الصفوف المعروضة.
+  double _total = 0;
   bool _todayOnly = true;
   bool _loading = true;
 
@@ -67,16 +70,18 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final rows = await widget.returns.invoices(query: _search.text, todayOnly: _todayOnly);
+    final total = await widget.returns.invoicesTotal(query: _search.text, todayOnly: _todayOnly);
     if (!mounted) return;
     setState(() {
       _rows = rows;
+      _total = total;
       _loading = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final total = _rows.where((r) => r.status == 'completed').fold<double>(0, (s, r) => s + r.total);
+    final total = _total;
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('الفواتير والمرتجعات')),
@@ -714,9 +719,10 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     var total = 0.0;
     for (final l in widget.lines) {
       final q = double.tryParse(_controllers[l.productId]?.text.trim() ?? '') ?? 0;
-      total += l.pricePerStrip * q * _factorOf(l);
+      // تقريب كل سطر لقرشين قبل الجمع — جمع double خام بيطلّع فروق قرش.
+      total += round2(l.pricePerStrip * q * _factorOf(l));
     }
-    return total;
+    return round2(total);
   }
 
   @override
