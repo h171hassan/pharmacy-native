@@ -463,22 +463,24 @@ class SettingsRepository {
     }
   }
 
-  /// ربط تليجرام: اكتشاف Chat ID و/أو إرسال رسالة اختبار.
-  /// بيرجع اسم البوت و Chat ID ونتيجة الإرسال، من غير ما يخزّن أي سر محليًا.
-  Future<TelegramTestResult> telegramTest({
-    required String action,
-    String token = '',
-    String phone = '',
-    String chatId = '',
-  }) async {
+  /// حالة ربط تليجرام للمستخدم الحالي فقط.
+  Future<TelegramLinkStatus> telegramLinkStatus() async {
     final api = await _client();
-    final res = await api.raw('POST', '/api/settings/telegram/test', body: {
-      'action': action,
-      'notify_telegram_bot_token': token,
-      'notify_telegram_phone': phone,
-      'notify_telegram_chat_id': chatId,
-    });
-    return TelegramTestResult.fromJson(res);
+    final res = await api.raw('GET', '/api/settings/telegram/link');
+    return TelegramLinkStatus.fromJson(res);
+  }
+
+  /// يولّد كودًا مؤقتًا من السيرفر، صالحًا لربط حساب واحد.
+  Future<TelegramLinkCode> createTelegramLinkCode() async {
+    final api = await _client();
+    final res = await api.raw('POST', '/api/settings/telegram/link-code', body: const {});
+    return TelegramLinkCode.fromJson(res);
+  }
+
+  /// يفصل ربط تليجرام عن حساب المستخدم الحالي.
+  Future<void> unlinkTelegramAccount() async {
+    final api = await _client();
+    await api.raw('POST', '/api/settings/telegram/unlink', body: const {});
   }
 
   /// اختبار تنبيهات الفروع/تليجرام: بيرجع هل اتبعت ونص الرسالة نفسه كمعاينة.
@@ -502,38 +504,44 @@ class SettingsRepository {
 }
 
 
-/// نتيجة اختبار تليجرام (اكتشاف / إرسال رسالة).
-class TelegramTestResult {
-  const TelegramTestResult({
-    required this.ok,
+class TelegramLinkStatus {
+  const TelegramLinkStatus({
+    required this.linked,
+    this.linkedAt = '',
     this.botUsername = '',
-    this.chatId = '',
-    this.error = '',
-    this.sent = false,
-    this.note = '',
-    this.settings = const {},
+    this.botConfigured = false,
   });
 
-  final bool ok;
+  final bool linked;
+  final String linkedAt;
   final String botUsername;
-  final String chatId;
-  final String error;
-  final bool sent;
-  final String note;
-  final Map<String, dynamic> settings;
+  final bool botConfigured;
 
-  factory TelegramTestResult.fromJson(Map<String, dynamic> j) {
-    final test = j['test'];
-    final map = test is Map ? Map<String, dynamic>.from(test) : const <String, dynamic>{};
-    final rawSettings = j['settings'];
-    return TelegramTestResult(
-      ok: j['ok'] == true || _num(j['ok']) == 1,
-      botUsername: _str(j['bot_username']),
-      chatId: _str(j['chat_id']),
-      error: _str(j['error']),
-      sent: map['sent'] == true || _num(map['sent']) == 1,
-      note: _str(map['note']),
-      settings: rawSettings is Map ? Map<String, dynamic>.from(rawSettings) : const {},
-    );
-  }
+  factory TelegramLinkStatus.fromJson(Map<String, dynamic> json) => TelegramLinkStatus(
+        linked: json['linked'] == true || _num(json['linked']) == 1,
+        linkedAt: _str(json['linked_at']),
+        botUsername: _str(json['bot_username']),
+        botConfigured: json['bot_configured'] == true || _num(json['bot_configured']) == 1,
+      );
+}
+
+class TelegramLinkCode {
+  const TelegramLinkCode({
+    required this.code,
+    required this.botUsername,
+    required this.startUrl,
+    this.expiresAt = '',
+  });
+
+  final String code;
+  final String botUsername;
+  final String startUrl;
+  final String expiresAt;
+
+  factory TelegramLinkCode.fromJson(Map<String, dynamic> json) => TelegramLinkCode(
+        code: _str(json['code']),
+        botUsername: _str(json['bot_username']),
+        startUrl: _str(json['start_url']),
+        expiresAt: _str(json['expires_at']),
+      );
 }

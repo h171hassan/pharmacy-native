@@ -993,6 +993,50 @@ const Map<String, String> kEnglishStrings = {
   'متاحة': 'is available',
   'تنزيل': 'Download',
 
+  'إعدادات ربط تليجرام': 'Telegram linking settings',
+  'تحديث الحالة': 'Refresh status',
+  'ربط تليجرام لكل مستخدم': 'Telegram linking for each user',
+  'كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.':
+      'Each user links their own account, and alerts arrive in their private chat with the app bot.',
+  'حسابك مربوط': 'Your account is linked',
+  'حسابك مش مربوط': 'Your account is not linked',
+  'بوت تليجرام واحد لكل مستخدمي التطبيق': 'One Telegram bot for all app users',
+  'بوت التطبيق: @{bot}': 'App bot: @{bot}',
+  'تنبيهات حسابك هتوصلك في المحادثة الخاصة مع بوت التطبيق.':
+      'Your alerts will arrive in a private chat with the app bot.',
+  'اعمل كود مؤقت، افتح البوت من الزر، واضغط Start. الربط هيكون لحسابك أنت فقط.':
+      'Create a temporary code, open the bot and tap Start. Only your account will be linked.',
+  'ربط البوت لسه مش مفعّل على السيرفر. جرّب تاني بعد ما يكتمل إعداد البوت.':
+      'Telegram is not configured on the server yet. Try again after the bot is set up.',
+  'أنشئ كود ربط مؤقت': 'Generate a temporary link code',
+  'كودك المؤقت': 'Your temporary code',
+  'الكود صالح لمدة 10 دقائق، ويستخدم مرة واحدة.': 'The code expires in 10 minutes and can be used once.',
+  'الكود صالح لمدة 10 دقائق ويستخدم مرة واحدة.': 'The code expires in 10 minutes and can be used once.',
+  'افتح البوت في تليجرام': 'Open the Telegram bot',
+  'انسخ كود الربط': 'Copy the link code',
+  'بدأت البوت؟ تحقق من الربط': 'Started the bot? Check the link',
+  'أنشئ كودًا جديدًا': 'Generate a new code',
+  'فحص الحالة يدوي فقط. مفيش متابعة دورية في الخلفية.':
+      'Status is checked manually. There is no background polling.',
+  'اتنسخ الكود. افتح البوت واضغط Start.': 'Code copied. Open the bot and tap Start.',
+  'مش قادر أفتح تليجرام. انسخ الكود وافتح البوت يدويًا.':
+      'Could not open Telegram. Copy the code and open the bot manually.',
+  'رابط بوت تليجرام غير صالح.': 'The Telegram bot link is invalid.',
+  'مش قادر أفتح تليجرام ({error}).': 'Could not open Telegram ({error}).',
+  'فصل تليجرام': 'Unlink Telegram',
+  'بعد الفصل، مش هتوصلك تنبيهات على تليجرام لحد ما تربط حسابك تاني.':
+      'After unlinking, Telegram alerts stop until you link your account again.',
+  'افصل الربط': 'Unlink account',
+  'اتشال ربط حساب تليجرام.': 'Telegram account unlinked.',
+  'افصل حساب تليجرام': 'Unlink Telegram account',
+  'تعذر إنشاء كود الربط ({error}).': 'Could not create the link code ({error}).',
+  'تعذر فصل الربط ({error}).': 'Could not unlink the account ({error}).',
+  'مش قادر أجيب حالة الربط ({error}). اتأكد إن النت شغال وحاول تاني.':
+      'Could not get the link status ({error}). Check your connection and try again.',
+  'كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.':
+      'Each user links their own account, and alerts go to their private chat with the app bot.',
+  'كل مستخدم بيربط حسابه بنفسه من إعدادات التطبيق. التنبيهات بتوصل لمحادثته الخاصة مع البوت، من غير قناة مشتركة.':
+      'Each user links their own account in app settings. Alerts go to their private chat with the bot, never a shared channel.',
   // ===== ربط تليجرام =====
   'اربط تليجرام': 'Link Telegram',
   'شاشة الربط': 'Linking screen',

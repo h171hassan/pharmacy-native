@@ -197,11 +197,7 @@ void main() {
     Widget page(bool dark) => _wrap(
           TelegramLinkScreen(
             role: 'owner',
-            repository: _GoldenSettingsRepo(settings: const {
-              'notify_channel': 'internal',
-              'notify_telegram_phone': '',
-              'notify_telegram_chat_id': '',
-            }),
+            repository: _GoldenSettingsRepo(),
           ),
           dark: dark,
           palette: PharmPalette.all.first,
@@ -236,10 +232,7 @@ void main() {
                   tenantSlug: 'test-pharmacy',
                   deviceName: 'test-desk',
                 ),
-                repository: _GoldenSettingsRepo(settings: const {
-                  'notify_channel': 'internal',
-                  'notify_telegram_chat_id': '',
-                }),
+                repository: _GoldenSettingsRepo(),
                 ),
               ),
             ),
@@ -344,10 +337,7 @@ void main() {
     await tester.pumpWidget(_wrap(
       TelegramLinkScreen(
         role: 'owner',
-        repository: _GoldenSettingsRepo(settings: const {
-          'notify_channel': 'internal',
-          'notify_telegram_chat_id': '',
-        }),
+        repository: _GoldenSettingsRepo(),
       ),
       dark: false,
       palette: PharmPalette.all.first,
@@ -567,6 +557,23 @@ class _GoldenSettingsRepo extends SettingsRepository {
         branches: const [],
         warehouses: const [],
       );
+
+  @override
+  Future<TelegramLinkStatus> telegramLinkStatus() async => TelegramLinkStatus(
+        linked: _settings['linked'] == true,
+        botUsername: 'pharmacy_test_bot',
+        botConfigured: true,
+      );
+
+  @override
+  Future<TelegramLinkCode> createTelegramLinkCode() async => const TelegramLinkCode(
+        code: 'LOCALGOLDEN1234567890',
+        botUsername: 'pharmacy_test_bot',
+        startUrl: 'https://t.me/pharmacy_test_bot?start=LOCALGOLDEN1234567890',
+      );
+
+  @override
+  Future<void> unlinkTelegramAccount() async {}
 }
 
 Map<String, dynamic> _accountingPayload(String path) => {

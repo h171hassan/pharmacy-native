@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
+import '../../data/settings_repository.dart';
 import '../../data/backup_service.dart';
 import '../../data/local_db.dart';
 import 'package:path/path.dart' as p;
@@ -11,13 +12,16 @@ import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../app/root_gate.dart';
 import '../../widgets/common.dart';
+import 'telegram_link_screen.dart';
 import '../../app/i18n.dart';
 
 /// إعدادات التطبيق نفسه: الوضع الليلي، اللغة، الثيم اللوني، الإشعارات.
 class AppSettingsScreen extends StatefulWidget {
-  const AppSettingsScreen({super.key, required this.prefs});
+  const AppSettingsScreen({super.key, required this.prefs, this.role = 'cashier', this.repository});
 
   final AppPrefs prefs;
+  final String role;
+  final SettingsRepository? repository;
 
   @override
   State<AppSettingsScreen> createState() => _AppSettingsScreenState();
@@ -276,6 +280,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              _telegramCard(context),
               _card(
                 title: t('الوضع', 'Appearance'),
                 children: [
@@ -364,6 +369,28 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       ),
     );
   }
+
+  Widget _telegramCard(BuildContext context) => _card(
+        title: t('ربط تليجرام', 'Telegram link'),
+        children: [
+          Text(
+            t('كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.',
+                'Each user links their own account. Alerts go to their private chat with the app bot.'),
+            style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context), height: 1.6),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => TelegramLinkScreen(
+                role: widget.role,
+                repository: widget.repository,
+              ),
+            )),
+            icon: const Icon(Icons.send_rounded, size: 18),
+            label: Text(t('إعدادات ربط تليجرام', 'Telegram linking settings')),
+          ),
+        ],
+      );
 
   Widget _backupCard() {
     final latest = _list.isEmpty ? null : _list.first;
