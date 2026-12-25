@@ -244,12 +244,14 @@ class SessionUser {
     required String name,
     required String email,
     required String phone,
+    String? avatar,
   }) {
     final nextRaw = <String, dynamic>{
       ...raw,
       'name': name,
       'email': email,
       'phone': phone,
+      if (avatar != null) 'avatar': avatar,
     };
     return SessionUser(
       id: id,
