@@ -19,7 +19,7 @@ class BrandMark extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.24),
         boxShadow: [
           BoxShadow(
-            color: PharmColors.primary.withValues(alpha: 0.28),
+            color: PharmColors.primaryOf(context).withValues(alpha: 0.28),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -93,10 +93,10 @@ class PharmCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: dark ? const Color(0xFF2C3B37) : PharmColors.line),
+        border: Border.all(color: dark ? const Color(0xFF2C3B37) : PharmColors.lineOf(context)),
         boxShadow: [
           BoxShadow(
-            color: PharmColors.primaryDark.withValues(alpha: 0.06),
+            color: PharmColors.primaryOf(context).withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -159,11 +159,11 @@ class ErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline_rounded, color: PharmColors.danger, size: 20),
+          Icon(Icons.error_outline_rounded, color: PharmColors.dangerOf(context), size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(message,
-                style: const TextStyle(color: PharmColors.danger, height: 1.5, fontSize: 13.5)),
+                style: TextStyle(color: PharmColors.dangerOf(context), height: 1.5, fontSize: 13.5)),
           ),
         ],
       ),
@@ -177,17 +177,19 @@ class InfoPill extends StatelessWidget {
     super.key,
     required this.text,
     this.icon,
-    this.color = PharmColors.primary,
+    this.color,
     this.filled = false,
   });
 
   final String text;
   final IconData? icon;
-  final Color color;
+  final Color? color;
   final bool filled;
 
   @override
   Widget build(BuildContext context) {
+    // من غير لون صريح: بناخد لون الثيم اللي المستخدم اختاره.
+    final color = this.color ?? PharmColors.primaryOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(

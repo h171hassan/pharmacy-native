@@ -101,21 +101,21 @@ class _UpdateBarState extends State<UpdateBar> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
-        color: PharmColors.primary.withValues(alpha: 0.08),
+        color: PharmColors.primaryOf(context).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: PharmColors.primary.withValues(alpha: 0.35)),
+        border: Border.all(color: PharmColors.primaryOf(context).withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.system_update_alt_rounded, size: 18, color: PharmColors.primary),
+              Icon(Icons.system_update_alt_rounded, size: 18, color: PharmColors.primaryOf(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '${tr('تحديث جديد متاح')} ${info.label}',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primary),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context)),
                 ),
               ),
             ],
@@ -128,7 +128,7 @@ class _UpdateBarState extends State<UpdateBar> {
           if (_notice != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(_notice!, style: const TextStyle(fontSize: 11.5, color: PharmColors.warn)),
+              child: Text(_notice!, style: TextStyle(fontSize: 11.5, color: PharmColors.warnOf(context))),
             ),
           Row(
             children: [

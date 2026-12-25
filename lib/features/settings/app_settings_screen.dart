@@ -411,7 +411,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                               border: Border.all(
                                 color: prefs.palette.id == palette.id
                                     ? palette.primary
-                                    : PharmColors.line,
+                                    : PharmColors.lineOf(context),
                                 width: prefs.palette.id == palette.id ? 2.4 : 1,
                               ),
                             ),
@@ -542,9 +542,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 'النسخة بتشمل $_pendingOps عملية لسه ما اتزامنتش',
                 'The backup includes $_pendingOps operation(s) not yet synced',
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
-                color: PharmColors.warn,
+                color: PharmColors.warnOf(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -591,7 +591,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               _notice!,
-              style: const TextStyle(fontSize: 12, color: PharmColors.primary),
+              style: TextStyle(fontSize: 12, color: PharmColors.primaryOf(context)),
             ),
           ),
         if (_error != null)
@@ -599,7 +599,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               _error!,
-              style: const TextStyle(fontSize: 12, color: PharmColors.danger),
+              style: TextStyle(fontSize: 12, color: PharmColors.dangerOf(context)),
             ),
           ),
         if (_list.length > 1) ...[

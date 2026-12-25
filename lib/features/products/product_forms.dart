@@ -71,7 +71,7 @@ class _SheetShell extends StatelessWidget {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: PharmColors.line,
+                    color: PharmColors.lineOf(context),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -372,7 +372,7 @@ class _BatchSheetState extends State<_BatchSheet> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: PharmColors.line),
+                  border: Border.all(color: PharmColors.lineOf(context)),
                 ),
                 child: Row(
                   children: [

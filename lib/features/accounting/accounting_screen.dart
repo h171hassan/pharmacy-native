@@ -6,6 +6,7 @@ import '../../data/amount_reader.dart';
 import '../../data/api_client.dart';
 import '../../data/opening_repository.dart';
 import '../../widgets/common.dart';
+import 'journal_entry_screen.dart';
 import 'opening_balances_screen.dart';
 import 'accounting_reports_view.dart';
 
@@ -88,6 +89,13 @@ class _AccountingScreenState extends State<AccountingScreen> {
           appBar: AppBar(
             title: Text(tr('الحسابات العامة')),
             actions: [
+              IconButton(
+                tooltip: tr('قيد يدوي'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const JournalEntryScreen()),
+                ),
+                icon: const Icon(Icons.post_add_rounded),
+              ),
               IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded), tooltip: tr('تحديث')),
             ],
             bottom: TabBar(
@@ -159,10 +167,10 @@ class _AccountingScreenState extends State<AccountingScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                const Icon(Icons.check_circle_outline_rounded, size: 16, color: PharmColors.primary),
+                Icon(Icons.check_circle_outline_rounded, size: 16, color: PharmColors.primaryOf(context)),
                 const SizedBox(width: 6),
                 Text(tr('المدين = الدائن — الدفاتر متوازنة'),
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.primary)),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.primaryOf(context))),
               ],
             ),
           ),
@@ -221,7 +229,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                     trf('فرق غير متوازن: {amount} ج.م — راجع القيود قبل ما تعتمد أي تقرير.', {
                       'amount': gap.abs().toStringAsFixed(2),
                     }),
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.danger, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context), fontWeight: FontWeight.w600),
                   ),
                 ),
             ],
@@ -237,16 +245,16 @@ class _AccountingScreenState extends State<AccountingScreen> {
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: PharmColors.warn.withValues(alpha: 0.10),
+            color: PharmColors.warnOf(context).withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: PharmColors.warn.withValues(alpha: 0.4)),
+            border: Border.all(color: PharmColors.warnOf(context).withValues(alpha: 0.4)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warn),
+              Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warnOf(context)),
               const SizedBox(width: 6),
-              Expanded(child: Text(text, style: const TextStyle(fontSize: 11.5, color: PharmColors.warn))),
+              Expanded(child: Text(text, style: TextStyle(fontSize: 11.5, color: PharmColors.warnOf(context)))),
             ],
           ),
         ),

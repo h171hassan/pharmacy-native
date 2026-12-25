@@ -99,13 +99,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     stripsPerBox: product.unitsPerBox);
                 if (saved) _load();
               },
-              backgroundColor: PharmColors.primary,
+              backgroundColor: PharmColors.primaryOf(context),
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
               label: Text(tr('تشغيلة جديدة')),
             ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+          ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
           : product == null
               ? Center(child: Text(tr('الصنف مش موجود')))
               : ListView(
@@ -148,7 +148,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(color: PharmColors.mintOf(context), borderRadius: BorderRadius.circular(13)),
-                child: const Icon(Icons.medication_liquid_outlined, color: PharmColors.primary),
+                child: Icon(Icons.medication_liquid_outlined, color: PharmColors.primaryOf(context)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -210,9 +210,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 stripsPerBox: _product?.unitsPerBox.toDouble() ?? 0,
                 unitsPerStrip: _product?.unitsPerStrip.toDouble() ?? 0,
                 unitLabel: _product?.unitKindLabel),
-            PharmColors.primary),
+            PharmColors.primaryOf(context)),
         const SizedBox(width: 10),
-        _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.danger : PharmColors.mutedOf(context)),
+        _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.dangerOf(context) : PharmColors.mutedOf(context)),
         const SizedBox(width: 10),
         _stat(tr('متوسط التكلفة'), avgCost.toStringAsFixed(2), PharmColors.mutedOf(context)),
       ],
@@ -226,7 +226,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Column(
           children: [
@@ -267,7 +267,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: expired ? PharmColors.danger.withValues(alpha: 0.4) : PharmColors.line),
+        border: Border.all(color: expired ? PharmColors.dangerOf(context).withValues(alpha: 0.4) : PharmColors.lineOf(context)),
       ),
       child: Row(
         children: [
@@ -277,8 +277,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: expired
-                  ? PharmColors.danger.withValues(alpha: 0.1)
-                  : (near ? PharmColors.warn.withValues(alpha: 0.12) : PharmColors.mintSoftOf(context)),
+                  ? PharmColors.dangerOf(context).withValues(alpha: 0.1)
+                  : (near ? PharmColors.warnOf(context).withValues(alpha: 0.12) : PharmColors.mintSoftOf(context)),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Text(
@@ -286,7 +286,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12.5,
-                color: expired ? PharmColors.danger : (near ? PharmColors.warn : PharmColors.primary),
+                color: expired ? PharmColors.dangerOf(context) : (near ? PharmColors.warnOf(context) : PharmColors.primaryOf(context)),
               ),
             ),
           ),
@@ -309,9 +309,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
           if (expired)
-            InfoPill(text: tr('منتهي'), color: PharmColors.danger)
+            InfoPill(text: tr('منتهي'), color: PharmColors.dangerOf(context))
           else if (near)
-            InfoPill(text: tr('قرب ينتهي'), color: PharmColors.warn),
+            InfoPill(text: tr('قرب ينتهي'), color: PharmColors.warnOf(context)),
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert_rounded, color: PharmColors.mutedOf(context), size: 20),
             onSelected: (value) async {
@@ -387,11 +387,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: PharmColors.line),
+            border: Border.all(color: PharmColors.lineOf(context)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.swap_horiz_rounded, color: PharmColors.primary, size: 20),
+              Icon(Icons.swap_horiz_rounded, color: PharmColors.primaryOf(context), size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(row.product.name,
@@ -412,7 +412,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 text: row.sellable > 0
                     ? trf('متاح {qty}', {'qty': _qty(row.sellable)})
                     : tr('غير متوفر'),
-                color: row.sellable > 0 ? PharmColors.primary : PharmColors.danger,
+                color: row.sellable > 0 ? PharmColors.primaryOf(context) : PharmColors.dangerOf(context),
               ),
             ],
           ),

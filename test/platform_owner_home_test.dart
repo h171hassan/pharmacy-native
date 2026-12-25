@@ -109,6 +109,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('الانتقال للموقع'), 200,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('الانتقال للموقع'), findsOneWidget);
+    expect(find.text('الربط بتليجرام'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('تسجيل الخروج'), 200,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('تسجيل الخروج'), findsOneWidget);
@@ -139,6 +140,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('أقسام النظام'), findsOneWidget);
     expect(find.text('الكاشير (POS)'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('الربط بتليجرام'), 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('الربط بتليجرام'), findsOneWidget);
     await tester.tap(find.text('الكاشير (POS)'));
     await tester.pumpAndSettle();
     expect(opened, 1);

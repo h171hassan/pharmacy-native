@@ -73,7 +73,7 @@ class ApiClient {
 
   /// العنوان الافتراضي — معرّف في مكان واحد بس (`AppConfig`).
   static String get defaultBaseUrl => AppConfig.baseUrl;
-  static const Duration _timeout = Duration(seconds: 25);
+  static const Duration _timeout = Duration(seconds: 30);
 
   Uri _uri(
     String path, {
@@ -147,12 +147,31 @@ class ApiClient {
               .timeout(limit);
       }
     } catch (_) {
-      // فشل الاتصال نفسه (مفيش نت أو السيرفر مش واصل).
-      NetStatus.instance.markOffline();
-      throw ApiException(
-        tr('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.'),
-        code: 'network',
-      );
+      // فشل الاتصال نفسه (مفيش نت أو السيرفر مش واصل). السيرفر بيرد أحيانًا
+      // في ٤ ثواني (bootstrap)، فبنحاول مرة تانية قبل ما نعرض بانر «تعذر الاتصال».
+      try {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        final uri = _uri(path, query: query, includeTenant: includeTenant);
+        final payload = body == null ? null : jsonEncode(body);
+        switch (method) {
+          case 'GET':
+            res = await _http.get(uri, headers: headers).timeout(limit);
+          case 'PATCH':
+            res = await _http.patch(uri, headers: headers, body: payload).timeout(limit);
+          case 'PUT':
+            res = await _http.put(uri, headers: headers, body: payload).timeout(limit);
+          case 'DELETE':
+            res = await _http.delete(uri, headers: headers, body: payload).timeout(limit);
+          default:
+            res = await _http.post(uri, headers: headers, body: payload ?? '{}').timeout(limit);
+        }
+      } catch (_) {
+        NetStatus.instance.markOffline();
+        throw ApiException(
+          tr('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.'),
+          code: 'network',
+        );
+      }
     }
     // أي رد من السيرفر — حتى لو خطأ منطقي — معناه الاتصال شغال.
     NetStatus.instance.markOnline();

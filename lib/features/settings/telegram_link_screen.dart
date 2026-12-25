@@ -253,7 +253,7 @@ class _TelegramLinkScreenState extends State<TelegramLinkScreen> {
     return PharmCard(
       child: Row(
         children: [
-          Icon(linked ? Icons.check_circle_rounded : Icons.send_rounded, color: linked ? PharmColors.primary : PharmColors.warn),
+          Icon(linked ? Icons.check_circle_rounded : Icons.send_rounded, color: linked ? PharmColors.primaryOf(context) : PharmColors.warnOf(context)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

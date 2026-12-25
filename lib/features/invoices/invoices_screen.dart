@@ -111,7 +111,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     setState(() => _todayOnly = true);
                     _load();
                   },
-                  selectedColor: PharmColors.primary,
+                  selectedColor: PharmColors.primaryOf(context),
                   labelStyle: TextStyle(color: _todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
@@ -122,19 +122,19 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     setState(() => _todayOnly = false);
                     _load();
                   },
-                  selectedColor: PharmColors.primary,
+                  selectedColor: PharmColors.primaryOf(context),
                   labelStyle: TextStyle(color: !_todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
                 Text(trf('إجمالي: {amount} ج.م', {'amount': total.toStringAsFixed(2)}),
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
               ],
             ),
           ),
           const SizedBox(height: 8),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+                ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
                 : _rows.isEmpty
                     ? EmptyState(tr('مفيش فواتير'), icon: Icons.receipt_long_outlined, onRefresh: _load)
                     : ListView.separated(
@@ -158,7 +158,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Row(
           children: [
@@ -167,13 +167,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               height: 40,
               decoration: BoxDecoration(
                 color: row.hasReturns
-                    ? PharmColors.danger.withValues(alpha: 0.10)
+                    ? PharmColors.dangerOf(context).withValues(alpha: 0.10)
                     : PharmColors.mintSoftOf(context),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(
                 row.hasReturns ? Icons.assignment_return_rounded : Icons.receipt_long_outlined,
-                color: row.hasReturns ? PharmColors.danger : PharmColors.primary,
+                color: row.hasReturns ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
                 size: 20,
               ),
             ),
@@ -193,20 +193,20 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: PharmColors.danger.withValues(alpha: 0.12),
+                            color: PharmColors.dangerOf(context).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: PharmColors.danger.withValues(alpha: 0.5)),
+                            border: Border.all(color: PharmColors.dangerOf(context).withValues(alpha: 0.5)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.assignment_return_rounded,
-                                  size: 12, color: PharmColors.danger),
+                              Icon(Icons.assignment_return_rounded,
+                                  size: 12, color: PharmColors.dangerOf(context)),
                               const SizedBox(width: 3),
                               Text(trf('مرتجع {count}', {'count': '${row.returnsCount}'}),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 10.5,
-                                      color: PharmColors.danger,
+                                      color: PharmColors.dangerOf(context),
                                       fontWeight: FontWeight.w700)),
                             ],
                           ),
@@ -225,9 +225,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               ),
             ),
             if (!row.synced)
-              const Padding(
+              Padding(
                 padding: EdgeInsetsDirectional.only(end: 8),
-                child: Icon(Icons.cloud_off_rounded, size: 16, color: PharmColors.warn),
+                child: Icon(Icons.cloud_off_rounded, size: 16, color: PharmColors.warnOf(context)),
               ),
             Text(row.total.toStringAsFixed(2),
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
@@ -296,7 +296,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     child: Text(
                       trf('آجل متبقي {amount} ج.م',
                           {'amount': row.creditRemaining.toStringAsFixed(2)}),
-                      style: const TextStyle(fontSize: 11.5, color: PharmColors.warn),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.warnOf(context)),
                     ),
                   ),
                   FilledButton.icon(
@@ -318,7 +318,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(tr('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.'),
-                  style: TextStyle(color: PharmColors.warn, fontSize: 11.5)),
+                  style: TextStyle(color: PharmColors.warnOf(context), fontSize: 11.5)),
             ),
         ],
       ),
@@ -364,8 +364,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       children: [
         const Divider(),
         Text(tr('المرتجعات على الفاتورة'),
-            style: const TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.danger)),
+            style: TextStyle(
+                fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.dangerOf(context))),
         const SizedBox(height: 2),
         for (final ret in returns)
           InkWell(
@@ -375,7 +375,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.assignment_return_rounded, size: 14, color: PharmColors.danger),
+                  Icon(Icons.assignment_return_rounded, size: 14, color: PharmColors.dangerOf(context)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -437,7 +437,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             ),
             for (final ret in returns)
               ListTile(
-                leading: const Icon(Icons.assignment_return_rounded, color: PharmColors.danger),
+                leading: Icon(Icons.assignment_return_rounded, color: PharmColors.dangerOf(context)),
                 title: Text(returnDocNumber(sale: row.row, ret: ret)),
                 subtitle: Text((ret['created_at'] ?? '').toString().replaceFirst('T', ' ').split('.').first),
                 trailing: Text(((ret['total'] as num?)?.toDouble() ?? 0).toStringAsFixed(2),
@@ -561,7 +561,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       if (!mounted) return;
       if (rejection != null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: PharmColors.danger,
+          backgroundColor: PharmColors.dangerOf(context),
           content: Text(trf('السيرفر رفض التحصيل: {reason} — المبلغ رجع زي ما كان', {
             'reason': rejection,
           })),
@@ -852,7 +852,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                   InfoPill(
                       text: trf('الإجمالي {amount} ج.م',
                           {'amount': _preview.toStringAsFixed(2)}),
-                      color: PharmColors.primary),
+                      color: PharmColors.primaryOf(context)),
                   Spacer(),
                   Text(
                       trf('{qty} شريط', {

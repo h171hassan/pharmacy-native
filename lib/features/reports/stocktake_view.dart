@@ -272,7 +272,7 @@ class _StocktakeViewState extends State<StocktakeView> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+                Icon(Icons.check_circle_outline, color: PharmColors.primaryOf(context), size: 18),
                 const SizedBox(width: 8),
                 Expanded(child: Text(_notice!, style: const TextStyle(fontSize: 12))),
               ],
@@ -328,7 +328,7 @@ class _StocktakeViewState extends State<StocktakeView> {
                       style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: diff > 0 ? PharmColors.primary : PharmColors.danger)),
+                          color: diff > 0 ? PharmColors.primaryOf(context) : PharmColors.dangerOf(context))),
               ],
             ),
           ),

@@ -302,7 +302,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
             const BrandMark(size: 76),
             const SizedBox(height: 16),
             Text(tr('نظام الصيدلية'),
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
             const SizedBox(height: 4),
             Text(tr('تفعيل الجهاز — مرة واحدة بس'),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13.5)),
@@ -319,7 +319,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           color: PharmColors.mintOf(context),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.key_rounded, color: PharmColors.primary, size: 20),
+                        child: Icon(Icons.key_rounded, color: PharmColors.primaryOf(context), size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -367,11 +367,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Row(
                         children: [
-                          const Icon(Icons.check_circle_outline, size: 16, color: PharmColors.primary),
+                          Icon(Icons.check_circle_outline, size: 16, color: PharmColors.primaryOf(context)),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(trf('المفتاح لصيدلية: {name}', {'name': parsed.clientName}),
-                                style: const TextStyle(color: PharmColors.primary, fontSize: 12.5)),
+                                style: TextStyle(color: PharmColors.primaryOf(context), fontSize: 12.5)),
                           ),
                         ],
                       ),
@@ -484,7 +484,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   color: PharmColors.mintOf(context),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(Icons.send_rounded, color: PharmColors.primary, size: 18),
+                child: Icon(Icons.send_rounded, color: PharmColors.primaryOf(context), size: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -518,7 +518,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       decoration: BoxDecoration(
         color: PharmColors.mintSoftOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: Row(
         children: [
@@ -544,17 +544,17 @@ class _ActivationScreenState extends State<ActivationScreen> {
             color: active ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(11),
             boxShadow: active
-                ? [BoxShadow(color: PharmColors.primary.withValues(alpha: 0.12), blurRadius: 8)]
+                ? [BoxShadow(color: PharmColors.primaryOf(context).withValues(alpha: 0.12), blurRadius: 8)]
                 : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: active ? PharmColors.primary : PharmColors.mutedOf(context)),
+              Icon(icon, size: 17, color: active ? PharmColors.primaryOf(context) : PharmColors.mutedOf(context)),
               const SizedBox(width: 6),
               Text(label,
                   style: TextStyle(
-                      color: active ? PharmColors.primaryDark : PharmColors.mutedOf(context),
+                      color: active ? PharmColors.primaryOf(context) : PharmColors.mutedOf(context),
                       fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 13.5)),
             ],
@@ -571,11 +571,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
         decoration: BoxDecoration(
           color: PharmColors.mintOf(context),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.storefront_rounded, color: PharmColors.primary, size: 20),
+            Icon(Icons.storefront_rounded, color: PharmColors.primaryOf(context), size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -633,14 +633,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: PharmColors.line),
+              border: Border.all(color: PharmColors.lineOf(context)),
             ),
             child: Column(
               children: [
                 for (final p in _results)
                   ListTile(
                     dense: true,
-                    leading: const Icon(Icons.local_pharmacy_outlined, color: PharmColors.primary),
+                    leading: Icon(Icons.local_pharmacy_outlined, color: PharmColors.primaryOf(context)),
                     title: Text(p.name.isEmpty ? p.slug : p.name,
                         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                     subtitle: Text(p.slug,

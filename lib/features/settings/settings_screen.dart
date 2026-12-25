@@ -511,7 +511,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 decoration: BoxDecoration(
                   color: PharmColors.mintSoftOf(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: PharmColors.line),
+                  border: Border.all(color: PharmColors.lineOf(context)),
                 ),
                 child: Text(_alertsText!, style: const TextStyle(fontSize: 12, height: 1.5)),
               ),
@@ -531,7 +531,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+          Icon(Icons.check_circle_outline, color: PharmColors.primaryOf(context), size: 18),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
         ],
@@ -650,7 +650,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             if (_showAdvanced) ...[
               const Divider(height: 18),
               Text(tr('مسح كل البيانات المحلية'),
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: PharmColors.danger)),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: PharmColors.dangerOf(context))),
               const SizedBox(height: 3),
               Text(
                   tr('بتمسح الفواتير والمرتجعات والورديات والطابور من الجهاز. الأصناف والعملاء هيتسحبوا من السيرفر من جديد.'),
@@ -658,13 +658,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: _resetting ? null : _resetLocal,
-                style: OutlinedButton.styleFrom(foregroundColor: PharmColors.danger),
+                style: OutlinedButton.styleFrom(foregroundColor: PharmColors.dangerOf(context)),
                 icon: const Icon(Icons.delete_forever_rounded, size: 18),
                 label: Text(tr('امسح كل البيانات'), style: const TextStyle(fontSize: 12)),
               ),
               const SizedBox(height: 14),
               Text(tr('إعادة التفعيل (تغيير الصيدلية)'),
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: PharmColors.danger)),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: PharmColors.dangerOf(context))),
               const SizedBox(height: 3),
               Text(
                   tr('بتمسح ترخيص الجهاز والصيدلية والجلسة من الجهاز، والتطبيق بيرجع لشاشة التفعيل زي أول مرة. الفواتير والأصناف مش بتتمسح.'),
@@ -672,7 +672,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: _resetting ? null : _reActivate,
-                style: OutlinedButton.styleFrom(foregroundColor: PharmColors.danger),
+                style: OutlinedButton.styleFrom(foregroundColor: PharmColors.dangerOf(context)),
                 icon: const Icon(Icons.restart_alt_rounded, size: 18),
                 label: Text(tr('إعادة التفعيل'), style: const TextStyle(fontSize: 12)),
               ),
@@ -951,16 +951,16 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: PharmColors.primary.withValues(alpha: 0.12),
+                          color: PharmColors.primaryOf(context).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(roleLabel(u.role),
-                            style: const TextStyle(fontSize: 11, color: PharmColors.primary, fontWeight: FontWeight.w700)),
+                            style: TextStyle(fontSize: 11, color: PharmColors.primaryOf(context), fontWeight: FontWeight.w700)),
                       ),
                       if (!u.active)
                         Padding(
                           padding: EdgeInsetsDirectional.only(start: 6),
-                          child: Text(tr('موقوف'), style: TextStyle(fontSize: 11, color: PharmColors.danger)),
+                          child: Text(tr('موقوف'), style: TextStyle(fontSize: 11, color: PharmColors.dangerOf(context))),
                         ),
                     ],
                   ),

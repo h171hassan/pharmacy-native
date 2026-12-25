@@ -368,7 +368,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: rows.isEmpty && !_browseLoading
           ? Center(
@@ -446,8 +446,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                             style: TextStyle(
                               fontSize: 11,
                               color: elsewhere
-                                  ? PharmColors.warn
-                                  : (out ? PharmColors.danger : PharmColors.mutedOf(context)),
+                                  ? PharmColors.warnOf(context)
+                                  : (out ? PharmColors.dangerOf(context) : PharmColors.mutedOf(context)),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -493,7 +493,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                                   minimumSize: const Size(0, 30),
                                   padding: const EdgeInsets.symmetric(horizontal: 8),
                                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  foregroundColor: PharmColors.primary,
+                                  foregroundColor: PharmColors.primaryOf(context),
                                 ),
                                 icon: const Icon(Icons.storefront_outlined, size: 15),
                                 label: Text(tr('الفروع الأخرى'), style: const TextStyle(fontSize: 11.5)),
@@ -506,13 +506,13 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                               margin: const EdgeInsets.only(top: 6),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                               decoration: BoxDecoration(
-                                color: PharmColors.warn.withValues(alpha: 0.12),
+                                color: PharmColors.warnOf(context).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: PharmColors.warn.withValues(alpha: 0.5)),
+                                border: Border.all(color: PharmColors.warnOf(context).withValues(alpha: 0.5)),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.sync_problem_rounded, size: 14, color: PharmColors.warn),
+                                  Icon(Icons.sync_problem_rounded, size: 14, color: PharmColors.warnOf(context)),
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
@@ -523,9 +523,9 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                                                 unitsPerStrip: p.unitsPerStrip.toDouble(),
                                                 unitLabel: p.unitKindLabel),
                                           }),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 11,
-                                          color: PharmColors.warn,
+                                          color: PharmColors.warnOf(context),
                                           fontWeight: FontWeight.w600),
                                     ),
                                   ),
@@ -564,19 +564,19 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                               margin: const EdgeInsets.only(top: 6),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                               decoration: BoxDecoration(
-                                color: PharmColors.danger.withValues(alpha: 0.10),
+                                color: PharmColors.dangerOf(context).withValues(alpha: 0.10),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: PharmColors.danger.withValues(alpha: 0.4)),
+                                border: Border.all(color: PharmColors.dangerOf(context).withValues(alpha: 0.4)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.block_rounded, size: 14, color: PharmColors.danger),
+                                  Icon(Icons.block_rounded, size: 14, color: PharmColors.dangerOf(context)),
                                   const SizedBox(width: 5),
                                   Text(tr('غير متوفر في أي فرع'),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 11,
-                                          color: PharmColors.danger,
+                                          color: PharmColors.dangerOf(context),
                                           fontWeight: FontWeight.w600)),
                                 ],
                               ),
@@ -632,7 +632,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.storefront_outlined, color: PharmColors.primary),
+            Icon(Icons.storefront_outlined, color: PharmColors.primaryOf(context)),
             const SizedBox(width: 8),
             Expanded(child: Text(tr('الفروع الأخرى'), style: const TextStyle(fontWeight: FontWeight.w700))),
           ],
@@ -666,7 +666,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
-                          const Icon(Icons.swap_horiz_rounded, size: 15, color: PharmColors.warn),
+                          Icon(Icons.swap_horiz_rounded, size: 15, color: PharmColors.warnOf(context)),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -706,9 +706,9 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: PharmColors.warn.withValues(alpha: 0.12),
+        color: PharmColors.warnOf(context).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: PharmColors.warn.withValues(alpha: 0.5)),
+        border: Border.all(color: PharmColors.warnOf(context).withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -716,7 +716,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.swap_horiz_rounded, size: 14, color: PharmColors.warn),
+              Icon(Icons.swap_horiz_rounded, size: 14, color: PharmColors.warnOf(context)),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
@@ -729,8 +729,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                   }),
                   // الاسم كامل: بيلتف على سطرين بدل ما يتقطع بـ«…».
                   maxLines: 3,
-                  style: const TextStyle(
-                      fontSize: 11.5, color: PharmColors.warn, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                      fontSize: 11.5, color: PharmColors.warnOf(context), fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -823,7 +823,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
     if (state == 'removed') {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(trf('{name}: الصنف مش على السيرفر — اعمل تحديث للأصناف', {'name': p.name})),
-        backgroundColor: PharmColors.danger,
+        backgroundColor: PharmColors.dangerOf(context),
       ));
       return;
     }
@@ -1004,7 +1004,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.error_outline_rounded, color: PharmColors.danger),
+            Icon(Icons.error_outline_rounded, color: PharmColors.dangerOf(context)),
             const SizedBox(width: 8),
             Expanded(child: Text(tr('فاتورة لم تُحفظ'))),
           ],
@@ -1022,7 +1022,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                 const Divider(),
                 Text(
                   reason.isEmpty ? tr('السيرفر رفض الفاتورة.') : reason,
-                  style: const TextStyle(color: PharmColors.danger, fontSize: 12.5),
+                  style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12.5),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -1099,11 +1099,11 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
     if (sync.status == SaleSyncStatus.synced) {
       return Row(
         children: [
-          const Icon(Icons.cloud_done_rounded, size: 14, color: PharmColors.primary),
+          Icon(Icons.cloud_done_rounded, size: 14, color: PharmColors.primaryOf(context)),
           const SizedBox(width: 5),
           Expanded(
             child: Text(tr('اتحفظت على السيرفر واتأكدت.'),
-                style: TextStyle(color: PharmColors.primary, fontSize: 11.5)),
+                style: TextStyle(color: PharmColors.primaryOf(context), fontSize: 11.5)),
           ),
         ],
       );
@@ -1231,7 +1231,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
             const SizedBox(height: 12),
             for (final row in held)
               ListTile(
-                leading: const Icon(Icons.pause_circle_outline, color: PharmColors.warn),
+                leading: Icon(Icons.pause_circle_outline, color: PharmColors.warnOf(context)),
                 title: Text(trf('{no} · {amount} ج.م', {
                   'no': row['invoice_no'] ?? tr('معلّقة'),
                   'amount': (row['total'] as num?)?.toStringAsFixed(2) ?? '0.00',
@@ -1248,7 +1248,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                       child: Text(tr('استكمال')),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: PharmColors.danger),
+                      icon: Icon(Icons.delete_outline, color: PharmColors.dangerOf(context)),
                       onPressed: () async {
                         await widget.sales.cancelHeld((row['id'] as num).toInt());
                         if (ctx.mounted) Navigator.pop(ctx);
@@ -1305,7 +1305,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                   top: 6,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(color: PharmColors.warn, borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: PharmColors.warnOf(context), borderRadius: BorderRadius.circular(10)),
                     child: Text('$_heldCount', style: const TextStyle(color: Colors.white, fontSize: 10)),
                   ),
                 ),
@@ -1328,7 +1328,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
               onChanged: _runSearch,
               decoration: InputDecoration(
                 hintText: tr('امسح الباركود أو ابحث باسم الصنف'),
-                prefixIcon: const Icon(Icons.qr_code_scanner_rounded, color: PharmColors.primary),
+                prefixIcon: Icon(Icons.qr_code_scanner_rounded, color: PharmColors.primaryOf(context)),
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(14),
@@ -1345,7 +1345,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.point_of_sale_outlined, size: 54, color: PharmColors.line),
+                        Icon(Icons.point_of_sale_outlined, size: 54, color: PharmColors.lineOf(context)),
                         const SizedBox(height: 12),
                         Text(tr('السلة فاضية — ابدأ بمسح صنف'),
                             style: TextStyle(color: PharmColors.mutedOf(context))),
@@ -1363,7 +1363,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: PharmColors.line),
+                          border: Border.all(color: PharmColors.lineOf(context)),
                         ),
                         child: Row(
                           children: [
@@ -1380,9 +1380,9 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                                       margin: const EdgeInsets.only(top: 4),
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                       decoration: BoxDecoration(
-                                        color: PharmColors.danger.withValues(alpha: 0.10),
+                                        color: PharmColors.dangerOf(context).withValues(alpha: 0.10),
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: PharmColors.danger.withValues(alpha: 0.4)),
+                                        border: Border.all(color: PharmColors.dangerOf(context).withValues(alpha: 0.4)),
                                       ),
                                       child: Text(
                                         trf('المتاح في فرعك {available} شريط وانت طالب {requested}',
@@ -1390,9 +1390,9 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                                               'available': formatPacks(line.availableStrips.toDouble()),
                                               'requested': formatPacks(line.strips),
                                             }),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontSize: 11,
-                                            color: PharmColors.danger,
+                                            color: PharmColors.dangerOf(context),
                                             fontWeight: FontWeight.w600),
                                       ),
                                     ),
@@ -1411,7 +1411,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                                           }),
                                     style: TextStyle(
                                         color: line.overStock
-                                            ? PharmColors.danger
+                                            ? PharmColors.dangerOf(context)
                                             : PharmColors.mutedOf(context),
                                         fontSize: 11.5),
                                   ),
@@ -1434,7 +1434,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                             IconButton(
                               onPressed: () => setState(() =>
                                   _cart = _cart.updateQty(line.productId, line.unit, line.qty + 1)),
-                              icon: const Icon(Icons.add_circle_outline, color: PharmColors.primary),
+                              icon: Icon(Icons.add_circle_outline, color: PharmColors.primaryOf(context)),
                             ),
                             SizedBox(
                               width: 66,
@@ -1459,8 +1459,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: PharmColors.line)),
-        boxShadow: [BoxShadow(color: PharmColors.primaryDark.withValues(alpha: 0.06), blurRadius: 14)],
+        border: Border(top: BorderSide(color: PharmColors.lineOf(context))),
+        boxShadow: [BoxShadow(color: PharmColors.primaryOf(context).withValues(alpha: 0.06), blurRadius: 14)],
       ),
       child: Row(
         children: [
@@ -1474,8 +1474,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                   }),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               Text(trf('{amount} ج.م', {'amount': _totals.total.toStringAsFixed(2)}),
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
+                  style: TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
             ],
           ),
           const Spacer(),
@@ -1639,21 +1639,21 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: PharmColors.danger.withValues(alpha: 0.08),
+        color: PharmColors.dangerOf(context).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: PharmColors.danger.withValues(alpha: 0.4)),
+        border: Border.all(color: PharmColors.dangerOf(context).withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, size: 16, color: PharmColors.danger),
+              Icon(Icons.warning_amber_rounded, size: 16, color: PharmColors.dangerOf(context)),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(tr('الفاتورة عدّت حد الائتمان للعميل'),
-                    style: const TextStyle(
-                        fontSize: 12, color: PharmColors.danger, fontWeight: FontWeight.w700)),
+                    style: TextStyle(
+                        fontSize: 12, color: PharmColors.dangerOf(context), fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -1672,18 +1672,18 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(trf('التجاوز {amount} ج.م', {'amount': over.toStringAsFixed(2)}),
-                  style: const TextStyle(fontSize: 11, color: PharmColors.danger)),
+                  style: TextStyle(fontSize: 11, color: PharmColors.dangerOf(context))),
             ),
           const SizedBox(height: 6),
           if (_creditOverrideOk)
             Row(
               children: [
-                const Icon(Icons.verified_user_rounded, size: 15, color: PharmColors.primary),
+                Icon(Icons.verified_user_rounded, size: 15, color: PharmColors.primaryOf(context)),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(trf('اتجاوز الحد بموافقة {name}', {'name': _creditOverrideBy}),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: PharmColors.primary, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          fontSize: 11.5, color: PharmColors.primaryOf(context), fontWeight: FontWeight.w600)),
                 ),
                 TextButton(
                   onPressed: () => setState(() {
@@ -1700,7 +1700,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               child: OutlinedButton.icon(
                 onPressed: _askManagerApproval,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: PharmColors.danger,
+                  foregroundColor: PharmColors.dangerOf(context),
                   minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
@@ -1742,7 +1742,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(error!, style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                  child: Text(error!, style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
                 ),
             ],
           ),
@@ -1813,11 +1813,11 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             decoration: BoxDecoration(
               color: PharmColors.mintSoftOf(context),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: PharmColors.line),
+              border: Border.all(color: PharmColors.lineOf(context)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.person_outline, size: 18, color: PharmColors.primary),
+                Icon(Icons.person_outline, size: 18, color: PharmColors.primaryOf(context)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1851,14 +1851,14 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           if (_customerError != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(_customerError!, style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+              child: Text(_customerError!, style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
             ),
           if (_customerMatches.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(top: 6),
               constraints: const BoxConstraints(maxHeight: 150),
               decoration: BoxDecoration(
-                border: Border.all(color: PharmColors.line),
+                border: Border.all(color: PharmColors.lineOf(context)),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: ListView(
@@ -2110,7 +2110,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 width: 42,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(color: PharmColors.line, borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: PharmColors.lineOf(context), borderRadius: BorderRadius.circular(4)),
               ),
             ),
             Text(trf('الإجمالي {amount} ج.م', {'amount': totals.total.toStringAsFixed(2)}),
@@ -2209,13 +2209,13 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                             color: _method == m.$1 ? PharmColors.mintOf(context) : PharmColors.surfaceOf(context),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: _method == m.$1 ? PharmColors.primary : PharmColors.line),
+                                color: _method == m.$1 ? PharmColors.primaryOf(context) : PharmColors.lineOf(context)),
                           ),
                           child: Column(
                             children: [
                               Icon(m.$3,
                                   size: 20,
-                                  color: _method == m.$1 ? PharmColors.primary : PharmColors.mutedOf(context)),
+                                  color: _method == m.$1 ? PharmColors.primaryOf(context) : PharmColors.mutedOf(context)),
                               const SizedBox(height: 4),
                               Text(m.$2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                             ],
@@ -2292,7 +2292,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(_payError!,
-                    style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                    style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
               ),
             const SizedBox(height: 12),
             Row(
@@ -2301,7 +2301,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   text: payment.due > 0
                       ? trf('متبقي {amount}', {'amount': payment.due.toStringAsFixed(2)})
                       : trf('الباقي {amount}', {'amount': payment.change.toStringAsFixed(2)}),
-                  color: payment.due > 0 ? PharmColors.danger : PharmColors.primary,
+                  color: payment.due > 0 ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
                 ),
                 Spacer(),
                 Text(trf('{count} شريط', {'count': widget.cart.stripsCount}),

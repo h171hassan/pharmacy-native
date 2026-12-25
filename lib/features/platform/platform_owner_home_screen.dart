@@ -146,8 +146,8 @@ class _PlatformOwnerHomeScreenState extends State<PlatformOwnerHomeScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [PharmColors.accent, PharmColors.primaryDark],
+        gradient: LinearGradient(
+          colors: [PharmColors.accentOf(context), PharmColors.primaryOf(context)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -257,7 +257,7 @@ class _PlatformOwnerHomeScreenState extends State<PlatformOwnerHomeScreen> {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: accent ? PharmColors.primary : PharmColors.inkOf(context),
+              color: accent ? PharmColors.primaryOf(context) : PharmColors.inkOf(context),
             ),
           ),
           if (note.isNotEmpty)
@@ -296,7 +296,7 @@ class _PlatformOwnerHomeScreenState extends State<PlatformOwnerHomeScreen> {
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: PharmColors.primary),
+      leading: Icon(icon, color: PharmColors.primaryOf(context)),
       title: Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
       trailing: Icon(Icons.chevron_left, color: PharmColors.mutedOf(context)),
       onTap: onTap,

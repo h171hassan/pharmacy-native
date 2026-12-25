@@ -44,7 +44,7 @@ class LicenseStatusScreen extends StatelessWidget {
                 Row(
                   children: [
                     Icon(license?.valid == true ? Icons.verified_rounded : Icons.error_outline_rounded,
-                        color: license?.valid == true ? PharmColors.primary : PharmColors.danger),
+                        color: license?.valid == true ? PharmColors.primaryOf(context) : PharmColors.dangerOf(context)),
                     const SizedBox(width: 8),
                     Text(license?.valid == true ? tr('الجهاز مفعّل والترخيص سليم') : tr('الترخيص محتاج مراجعة'),
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),

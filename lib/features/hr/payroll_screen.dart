@@ -222,14 +222,14 @@ class _PayrollScreenState extends State<PayrollScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: row.paid ? PharmColors.primary : PharmColors.warn.withValues(alpha: 0.15),
+                  color: row.paid ? PharmColors.primaryOf(context) : PharmColors.warnOf(context).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   row.paid ? tr('مدفوع') : tr('مسودة — لم تُصرف'),
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: row.paid ? Colors.white : PharmColors.warn,
+                    color: row.paid ? Colors.white : PharmColors.warnOf(context),
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -307,7 +307,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                     PharmCard(
                       padding: const EdgeInsets.all(12),
                       child: Row(children: [
-                        const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+                        Icon(Icons.check_circle_outline, color: PharmColors.primaryOf(context), size: 18),
                         const SizedBox(width: 8),
                         Expanded(child: Text(_notice!, style: const TextStyle(fontSize: 12))),
                       ]),
@@ -434,7 +434,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: r.paid ? PharmColors.primary : PharmColors.mintSoftOf(context),
+                    color: r.paid ? PharmColors.primaryOf(context) : PharmColors.mintSoftOf(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(r.paid ? tr('مدفوع') : tr('مسودة'),

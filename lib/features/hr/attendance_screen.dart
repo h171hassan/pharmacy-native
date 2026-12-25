@@ -173,7 +173,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
           PharmCard(
             padding: const EdgeInsets.all(12),
             child: Row(children: [
-              const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+              Icon(Icons.check_circle_outline, color: PharmColors.primaryOf(context), size: 18),
               const SizedBox(width: 8),
               Expanded(child: Text(_notice!, style: const TextStyle(fontSize: 12.5))),
             ]),
@@ -282,7 +282,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                       style: const TextStyle(fontSize: 12)),
                   const SizedBox(width: 10),
                   Text(trf('انصراف {time}', {'time': r.clockOut.isEmpty ? '—' : r.clockOutTime}),
-                      style: TextStyle(fontSize: 12, color: r.open ? PharmColors.primary : null)),
+                      style: TextStyle(fontSize: 12, color: r.open ? PharmColors.primaryOf(context) : null)),
                 ],
               ),
             ),

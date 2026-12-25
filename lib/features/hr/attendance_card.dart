@@ -90,7 +90,7 @@ class _AttendanceCardState extends State<AttendanceCard> {
       decoration: BoxDecoration(
         color: PharmColors.mintSoftOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,7 +99,7 @@ class _AttendanceCardState extends State<AttendanceCard> {
             children: [
               Container(
                 padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(color: PharmColors.primary, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: PharmColors.primaryOf(context), borderRadius: BorderRadius.circular(12)),
                 child: const Icon(Icons.access_time_filled, color: Colors.white, size: 22),
               ),
               const SizedBox(width: 12),

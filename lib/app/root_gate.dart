@@ -580,9 +580,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
-          child: CircularProgressIndicator(color: PharmColors.primary),
+          child: CircularProgressIndicator(color: PharmColors.primaryOf(context)),
         ),
       );
     }
@@ -654,10 +654,10 @@ class _BootScreen extends StatelessWidget {
             const SizedBox(height: 20),
             Text(
               tr('💊 جاري تحميل الصيدلية...'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: PharmColors.primaryDark,
+                color: PharmColors.primaryOf(context),
               ),
             ),
             const SizedBox(height: 18),
@@ -687,10 +687,10 @@ class _BootErrorScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 size: 46,
-                color: PharmColors.warn,
+                color: PharmColors.warnOf(context),
               ),
               const SizedBox(height: 12),
               Text(

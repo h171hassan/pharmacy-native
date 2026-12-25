@@ -194,23 +194,38 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       _notice = null;
     });
     try {
+      final sentAvatar = _avatarDraft;
       final updated = await repo.updateProfile(
         name: name == profile.name ? null : name,
         phone: phone == profile.phone ? null : phone,
         email: email == profile.email ? null : email,
         currentPassword: _emailChanged ? _currentPasswordForEmail.text : null,
-        avatar: _avatarDraft,
+        avatar: sentAvatar,
       );
       if (!mounted) return;
+      // لو السيرفر رد من غير الصورة (بيحصل لو الحقل اتقص أو اتجاهل)، بنحتفظ
+      // بالصورة اللي المستخدم اختارها محليًا بدل ما تختفي من الواجهة.
+      final saved = sentAvatar != null && updated.avatar.isEmpty
+          ? AccountProfile(
+              id: updated.id,
+              name: updated.name,
+              email: updated.email,
+              phone: updated.phone,
+              role: updated.role,
+              tenantId: updated.tenantId,
+              isSuper: updated.isSuper,
+              avatar: sentAvatar,
+            )
+          : updated;
       setState(() {
-        _setProfile(updated);
+        _setProfile(saved);
         _avatarDraft = null;
         _currentPasswordForEmail.clear();
         _saving = false;
         _waitingForApi = false;
         _notice = tr('تم حفظ بيانات حسابك.');
       });
-      widget.onProfileUpdated?.call(updated);
+      widget.onProfileUpdated?.call(saved);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -356,7 +371,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_sync_outlined, color: PharmColors.primary),
+          Icon(Icons.cloud_sync_outlined, color: PharmColors.primaryOf(context)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -385,9 +400,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.check_circle_outline_rounded,
-            color: PharmColors.primary,
+            color: PharmColors.primaryOf(context),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -434,16 +449,16 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                         child: bytes == null
                             ? Text(
                                 profile?.initials ?? '?',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
-                                  color: PharmColors.primaryDark,
+                                  color: PharmColors.primaryOf(context),
                                 ),
                               )
                             : null,
                       ),
                       Material(
-                        color: PharmColors.primary,
+                        color: PharmColors.primaryOf(context),
                         shape: const CircleBorder(),
                         child: InkWell(
                           customBorder: const CircleBorder(),
@@ -656,7 +671,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
           const SizedBox(height: 8),
           Text(
             _passwordError!,
-            style: const TextStyle(color: PharmColors.danger, fontSize: 12),
+            style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12),
           ),
         ],
         const SizedBox(height: 14),

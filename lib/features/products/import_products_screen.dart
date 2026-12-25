@@ -201,9 +201,9 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Text('${tr('صالح')}: $_valid', style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w700)),
+                  Text('${tr('صالح')}: $_valid', style: TextStyle(color: PharmColors.primaryOf(context), fontWeight: FontWeight.w700)),
                   const SizedBox(width: 12),
-                  Text('${tr('مرفوض')}: $_invalid', style: const TextStyle(color: PharmColors.danger, fontWeight: FontWeight.w700)),
+                  Text('${tr('مرفوض')}: $_invalid', style: TextStyle(color: PharmColors.dangerOf(context), fontWeight: FontWeight.w700)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -247,7 +247,7 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                     if (_result!.errors.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       for (final e in _result!.errors.take(10))
-                        Text('• $e', style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                        Text('• $e', style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
                     ],
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
@@ -271,9 +271,9 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: ok ? PharmColors.primary.withValues(alpha: 0.05) : PharmColors.danger.withValues(alpha: 0.06),
+        color: ok ? PharmColors.primaryOf(context).withValues(alpha: 0.05) : PharmColors.dangerOf(context).withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: ok ? PharmColors.line : PharmColors.danger.withValues(alpha: 0.3)),
+        border: Border.all(color: ok ? PharmColors.lineOf(context) : PharmColors.dangerOf(context).withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -287,13 +287,13 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
                   '${tr('سطر')} ${row.line}'
                   '${row.barcode.isEmpty ? '' : ' · ${row.barcode}'}'
                   '${ok ? '' : ' · ${row.error}'}',
-                  style: TextStyle(fontSize: 11, color: ok ? PharmColors.mutedOf(context) : PharmColors.danger),
+                  style: TextStyle(fontSize: 11, color: ok ? PharmColors.mutedOf(context) : PharmColors.dangerOf(context)),
                 ),
               ],
             ),
           ),
           Icon(ok ? Icons.check_circle_outline : Icons.error_outline,
-              size: 18, color: ok ? PharmColors.primary : PharmColors.danger),
+              size: 18, color: ok ? PharmColors.primaryOf(context) : PharmColors.dangerOf(context)),
         ],
       ),
     );

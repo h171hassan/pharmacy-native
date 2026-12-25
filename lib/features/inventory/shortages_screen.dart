@@ -137,14 +137,14 @@ class _ShortagesScreenState extends State<ShortagesScreen> {
       decoration: BoxDecoration(
         color: accent ? PharmColors.mintSoftOf(context) : PharmColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: Text(
         '$label: $value',
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: accent ? FontWeight.w700 : FontWeight.w500,
-          color: accent ? PharmColors.primary : PharmColors.inkOf(context),
+          color: accent ? PharmColors.primaryOf(context) : PharmColors.inkOf(context),
         ),
       ),
     );

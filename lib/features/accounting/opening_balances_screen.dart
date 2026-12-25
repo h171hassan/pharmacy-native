@@ -195,7 +195,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
                           text: trf('قيد افتتاحي موجود: {code}', {
                             'code': (data?.posted?.code ?? '').isEmpty ? '—' : data!.posted!.code,
                           }),
-                          color: PharmColors.warn,
+                          color: PharmColors.warnOf(context),
                         ),
                     ],
                   ),
@@ -206,7 +206,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(_notice!,
-                          style: const TextStyle(color: PharmColors.primary, fontSize: 12)),
+                          style: TextStyle(color: PharmColors.primaryOf(context), fontSize: 12)),
                     ),
                   if (data != null) ...[
                     const SizedBox(height: 4),
@@ -291,7 +291,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
               ),
               if (data.equity != null)
                 InfoPill(text: trf('رأس المال {amount}', {'amount': _money(data.equity)}),
-                    color: PharmColors.primary),
+                    color: PharmColors.primaryOf(context)),
             ],
           ),
           const SizedBox(height: 8),
@@ -382,7 +382,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, size: 18, color: PharmColors.warn),
+                Icon(Icons.warning_amber_rounded, size: 18, color: PharmColors.warnOf(context)),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(

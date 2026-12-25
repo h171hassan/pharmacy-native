@@ -123,10 +123,10 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                 Row(
                   children: [
                     Text('${tr('إضافات')}: ${_additions.toStringAsFixed(2)}',
-                        style: const TextStyle(fontSize: 12, color: PharmColors.primary)),
+                        style: TextStyle(fontSize: 12, color: PharmColors.primaryOf(context))),
                     const SizedBox(width: 12),
                     Text('${tr('خصومات')}: ${_deductions.toStringAsFixed(2)}',
-                        style: const TextStyle(fontSize: 12, color: PharmColors.danger)),
+                        style: TextStyle(fontSize: 12, color: PharmColors.dangerOf(context))),
                   ],
                 ),
               if (_error != null) ...[
@@ -157,7 +157,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
       );
 
   Widget _itemTile(SalaryItem item) {
-    final color = item.amount < 0 ? PharmColors.danger : PharmColors.primary;
+    final color = item.amount < 0 ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -93,7 +93,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+          ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
           : Column(
               children: [
                 if (_error != null)
@@ -356,18 +356,18 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
           decoration: BoxDecoration(
             color: PharmColors.mintOf(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: PharmColors.line),
+            border: Border.all(color: PharmColors.lineOf(context)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.health_and_safety_outlined, color: PharmColors.primary),
+              Icon(Icons.health_and_safety_outlined, color: PharmColors.primaryOf(context)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(trf('{count} مطالبة معلقة · {amount} ج.م', {
                   'count': _claims.where((c) => c.status == 'pending').length,
                   'amount': _pendingTotal.toStringAsFixed(2),
                 }),
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: PharmColors.primaryDark)),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
               ),
             ],
           ),
@@ -381,7 +381,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             runSpacing: 8,
             children: [
               for (final c in _companies)
-                InfoPill(text: '${c.name} · ${c.coveragePercent.toStringAsFixed(0)}%', color: PharmColors.primaryDark),
+                InfoPill(text: '${c.name} · ${c.coveragePercent.toStringAsFixed(0)}%', color: PharmColors.primaryOf(context)),
             ],
           ),
           const SizedBox(height: 16),
@@ -400,15 +400,15 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
 
   Widget _claimTile(Claim claim) {
     final color = claim.status == 'settled'
-        ? PharmColors.primary
-        : (claim.status == 'rejected' ? PharmColors.danger : PharmColors.warn);
+        ? PharmColors.primaryOf(context)
+        : (claim.status == 'rejected' ? PharmColors.dangerOf(context) : PharmColors.warnOf(context));
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: Row(
         children: [
@@ -432,12 +432,12 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             if (roleAtLeast(widget.role, 'pharmacist')) ...[
               IconButton(
                 tooltip: tr('تسوية'),
-                icon: const Icon(Icons.check_circle_outline, color: PharmColors.primary),
+                icon: Icon(Icons.check_circle_outline, color: PharmColors.primaryOf(context)),
                 onPressed: () => _settle(claim, 'settled'),
               ),
               IconButton(
                 tooltip: tr('رفض'),
-                icon: const Icon(Icons.cancel_outlined, color: PharmColors.danger),
+                icon: Icon(Icons.cancel_outlined, color: PharmColors.dangerOf(context)),
                 onPressed: () => _settle(claim, 'rejected'),
               ),
             ],
@@ -473,7 +473,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: med.isDue() ? PharmColors.warn : PharmColors.line),
+              border: Border.all(color: med.isDue() ? PharmColors.warnOf(context) : PharmColors.lineOf(context)),
             ),
             child: Row(
               children: [
@@ -498,10 +498,10 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                     ],
                   ),
                 ),
-                if (med.isDue()) InfoPill(text: tr('مستحق'), color: PharmColors.warn),
+                if (med.isDue()) InfoPill(text: tr('مستحق'), color: PharmColors.warnOf(context)),
                 IconButton(
                   tooltip: tr('تسجيل صرف'),
-                  icon: const Icon(Icons.medication_outlined, color: PharmColors.primary),
+                  icon: Icon(Icons.medication_outlined, color: PharmColors.primaryOf(context)),
                   onPressed: () async {
                     await widget.repository.dispenseChronic(med);
                     _load();
@@ -533,11 +533,11 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: PharmColors.line),
+              border: Border.all(color: PharmColors.lineOf(context)),
             ),
             child: Row(
               children: [
-                InfoPill(text: entry.typeLabel, color: PharmColors.primaryDark),
+                InfoPill(text: entry.typeLabel, color: PharmColors.primaryOf(context)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(entry.productName,

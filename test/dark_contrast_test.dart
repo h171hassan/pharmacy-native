@@ -55,8 +55,10 @@ void main() {
     final dark = await colors(tester, Brightness.dark);
     final light = await colors(tester, Brightness.light);
 
-    expect(light['mintSoft'], PharmColors.mintSoft);
-    expect(light['mint'], PharmColors.mint);
+    // الأسطح بقت مشتقة من لون الثيم اللي المستخدم اختاره، فبنختبر الخصيصة
+    // (فاتح/غامق) مش قيمة ثابتة قديمة.
+    expect(lum(light['mintSoft']!), greaterThan(0.8));
+    expect(lum(light['mint']!), greaterThan(0.8));
     expect(light['surface'], Colors.white);
 
     expect(dark['mintSoft'], isNot(PharmColors.mintSoft));

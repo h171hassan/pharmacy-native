@@ -93,7 +93,7 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
         decoration: BoxDecoration(
           color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,7 +107,7 @@ class _TelegramLinkPromptState extends State<TelegramLinkPrompt> {
                     color: PharmColors.mintOf(context),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: const Icon(Icons.send_rounded, color: PharmColors.primary, size: 18),
+                  child: Icon(Icons.send_rounded, color: PharmColors.primaryOf(context), size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

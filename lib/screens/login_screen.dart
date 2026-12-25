@@ -121,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 14),
             Text(
               lic?.clientName.isNotEmpty == true ? lic!.clientName : tr('نظام الصيدلية'),
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: PharmColors.primaryDark),
+              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context)),
             ),
             const SizedBox(height: 4),
             Text(_ownerMode ? tr('دخول المالك العام') : tr('دخول فريق الصيدلية'),
@@ -138,13 +138,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     InfoPill(
                       text: trf('خطة: {plan}', {'plan': lic.planLabel}),
                       icon: Icons.workspace_premium_outlined,
-                      color: PharmColors.primaryDark,
+                      color: PharmColors.primaryOf(context),
                     ),
                     if (lic.expiresAt.isNotEmpty)
                       InfoPill(
                         text: lic.expiryLabel,
                         icon: Icons.event_available_outlined,
-                        color: PharmColors.warn,
+                        color: PharmColors.warnOf(context),
                       ),
                   ],
                 ),
@@ -161,11 +161,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.wifi_off_rounded, size: 18, color: PharmColors.warn),
+                      Icon(Icons.wifi_off_rounded, size: 18, color: PharmColors.warnOf(context)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(widget.offlineNote!,
-                            style: const TextStyle(color: PharmColors.warn, fontSize: 12.5)),
+                            style: TextStyle(color: PharmColors.warnOf(context), fontSize: 12.5)),
                       ),
                     ],
                   ),

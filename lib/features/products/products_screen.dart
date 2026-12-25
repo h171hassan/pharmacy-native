@@ -172,7 +172,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAdd,
-        backgroundColor: PharmColors.primary,
+        backgroundColor: PharmColors.primaryOf(context),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: Text(tr('صنف جديد')),
@@ -242,12 +242,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+                ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
                 : _rows.isEmpty
                     ? _empty()
                     : RefreshIndicator(
                         onRefresh: _load,
-                        color: PharmColors.primary,
+                        color: PharmColors.primaryOf(context),
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
                           itemCount: _rows.length,
@@ -277,12 +277,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
           fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           fontSize: 12.5,
         ),
-        selectedColor: PharmColors.primary,
+        selectedColor: PharmColors.primaryOf(context),
         backgroundColor: Colors.white,
         showCheckmark: false,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(30),
-          side: BorderSide(color: active ? PharmColors.primary : PharmColors.line),
+          side: BorderSide(color: active ? PharmColors.primaryOf(context) : PharmColors.lineOf(context)),
         ),
       ),
     );
@@ -295,7 +295,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.medication_outlined, size: 52, color: PharmColors.line),
+            Icon(Icons.medication_outlined, size: 52, color: PharmColors.lineOf(context)),
             SizedBox(height: 12),
             Text(
               _search.text.isEmpty ? tr('مفيش أصناف لسه.') : tr('مفيش نتايج للبحث ده.'),
@@ -308,7 +308,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(trf('آخر محاولة سحب فشلت: {error}', {'error': _pullError}),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: PharmColors.danger, fontSize: 12)),
+                    style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
               ),
             ],
             if (_search.text.isEmpty && widget.onPull != null) ...[
@@ -335,7 +335,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Row(
           children: [
@@ -346,7 +346,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 color: PharmColors.mintSoftOf(context),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.medication_liquid_outlined, color: PharmColors.primary),
+              child: Icon(Icons.medication_liquid_outlined, color: PharmColors.primaryOf(context)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -397,16 +397,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
     switch (state) {
       case StockState.available:
         label = trf('متوفر {count}', {'count': sellable});
-        color = PharmColors.primary;
+        color = PharmColors.primaryOf(context);
       case StockState.low:
         label = trf('قارب {count}', {'count': sellable});
-        color = PharmColors.warn;
+        color = PharmColors.warnOf(context);
       case StockState.out:
         label = tr('ناقص');
-        color = PharmColors.danger;
+        color = PharmColors.dangerOf(context);
       case StockState.expiredOnly:
         label = tr('منتهي الصلاحية');
-        color = PharmColors.danger;
+        color = PharmColors.dangerOf(context);
     }
     return InfoPill(text: label, color: color);
   }

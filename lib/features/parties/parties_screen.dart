@@ -80,7 +80,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+                ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
                 : TabBarView(
                     controller: _tabs,
                     children: [_customersTab(), _suppliersTab()],
@@ -90,7 +90,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _tabs.index == 0 ? _addCustomer() : _addSupplier(),
-        backgroundColor: PharmColors.primary,
+        backgroundColor: PharmColors.primaryOf(context),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: Text(_tabs.index == 0 ? tr('عميل جديد') : tr('مورد جديد')),
@@ -103,8 +103,8 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [PharmColors.accent, PharmColors.primaryDark],
+        gradient: LinearGradient(
+          colors: [PharmColors.accentOf(context), PharmColors.primaryOf(context)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -210,7 +210,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: Row(
         children: [
@@ -218,7 +218,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
             radius: 20,
             backgroundColor: PharmColors.mintSoftOf(context),
             child: Text(name.isEmpty ? tr('؟') : name.characters.first,
-                style: const TextStyle(color: PharmColors.primary, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: PharmColors.primaryOf(context), fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -242,7 +242,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
-                      color: isDebt ? PharmColors.danger : PharmColors.primary)),
+                      color: isDebt ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context))),
               Row(
                 children: [
                   IconButton(
@@ -252,7 +252,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.payments_outlined, size: 18, color: PharmColors.primary),
+                    icon: Icon(Icons.payments_outlined, size: 18, color: PharmColors.primaryOf(context)),
                     onPressed: onPay,
                   ),
                 ],

@@ -69,7 +69,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _openCreate,
-          backgroundColor: PharmColors.primary,
+          backgroundColor: PharmColors.primaryOf(context),
           foregroundColor: Colors.white,
           icon: const Icon(Icons.add_shopping_cart_rounded),
           label: Text(tr('أمر شراء جديد')),
@@ -82,7 +82,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
                   children: [
                     if (_error != null) ...[
-                      _banner(_error!, PharmColors.danger),
+                      _banner(_error!, PharmColors.dangerOf(context)),
                       const SizedBox(height: 10),
                     ],
                     if (_orders.isEmpty)
@@ -143,11 +143,11 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: PharmColors.warn.withValues(alpha: 0.12),
+                        color: PharmColors.warnOf(context).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(tr('مستني المزامنة'),
-                          style: const TextStyle(fontSize: 10.5, color: PharmColors.warn)),
+                          style: TextStyle(fontSize: 10.5, color: PharmColors.warnOf(context))),
                     ),
                 ],
               ),
@@ -157,7 +157,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  _chip(statusLabel, PharmColors.primary),
+                  _chip(statusLabel, PharmColors.primaryOf(context)),
                   const SizedBox(width: 8),
                   _chip('${order.total.toStringAsFixed(2)} ${tr('ج.م')}', PharmColors.mutedOf(context)),
                   Spacer(),
@@ -360,7 +360,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
                     '${tr('سعر العلبة')}: ${p.boxPrice.toStringAsFixed(2)}',
                     style: const TextStyle(fontSize: 11),
                   ),
-                  trailing: const Icon(Icons.add_circle_outline, color: PharmColors.primary),
+                  trailing: Icon(Icons.add_circle_outline, color: PharmColors.primaryOf(context)),
                   onTap: () => _addLine(p),
                 ),
             ],
@@ -391,7 +391,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: PharmColors.danger, fontSize: 12)),
+              Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
             ],
           ],
         ),
@@ -413,7 +413,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
                 Expanded(child: Text(line.productName, style: const TextStyle(fontSize: 13))),
                 IconButton(
                   onPressed: () => setState(() => _lines.removeAt(index)),
-                  icon: const Icon(Icons.delete_outline, size: 18, color: PharmColors.danger),
+                  icon: Icon(Icons.delete_outline, size: 18, color: PharmColors.dangerOf(context)),
                 ),
               ],
             ),

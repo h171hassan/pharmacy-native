@@ -130,7 +130,7 @@ class _ShiftLineState extends State<ShiftLine> {
       child: Row(
         children: [
           Icon(shift == null ? Icons.schedule_outlined : Icons.point_of_sale_outlined,
-              size: 20, color: shift == null ? PharmColors.mutedOf(context) : PharmColors.primary),
+              size: 20, color: shift == null ? PharmColors.mutedOf(context) : PharmColors.primaryOf(context)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(

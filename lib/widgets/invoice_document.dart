@@ -19,7 +19,7 @@ Future<void> showInvoiceDocument(
   Widget? note,
   Widget Function(BuildContext dialogContext)? below,
 }) {
-  final accent = data.isReturn ? PharmColors.danger : PharmColors.primary;
+  final accent = data.isReturn ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context);
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -176,12 +176,12 @@ class InvoiceDocumentBody extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(line.discountLabel.isEmpty ? tr('خصم') : line.discountLabel,
-                            style: const TextStyle(fontSize: 11, color: PharmColors.danger)),
+                            style: TextStyle(fontSize: 11, color: PharmColors.dangerOf(context))),
                       ),
                       Text('−${line.discount.toStringAsFixed(2)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 11,
-                              color: PharmColors.danger,
+                              color: PharmColors.dangerOf(context),
                               fontWeight: FontWeight.w600)),
                     ],
                   ),

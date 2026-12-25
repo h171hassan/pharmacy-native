@@ -331,7 +331,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           _row([
             Expanded(child: Text('${p.name} — ${p.batchNo}', maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text('${p.expiryDate} · ${_qty(p.qty)}',
-                style: const TextStyle(fontSize: 12, color: PharmColors.warn)),
+                style: TextStyle(fontSize: 12, color: PharmColors.warnOf(context))),
           ]),
       ], empty: tr('مفيش صلاحيات قريبة')),
       _section(tr('حركة المخزون'), [
@@ -358,7 +358,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
-                  color: accent ? PharmColors.primary : PharmColors.ink)),
+                  color: accent ? PharmColors.primaryOf(context) : PharmColors.ink)),
           if (note.isNotEmpty)
             Text(note, style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
         ],
@@ -421,10 +421,10 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       margin: const EdgeInsetsDirectional.only(end: 8),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: PharmColors.primary.withValues(alpha: 0.12),
+        color: PharmColors.primaryOf(context).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: PharmColors.primary)),
+      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
     );
   }
 

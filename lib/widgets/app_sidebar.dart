@@ -15,6 +15,8 @@ import '../data/dashboard_repository.dart';
 import '../features/platform/platform_owner_dashboard_screen.dart';
 import '../features/platform/platform_owner_management_screens.dart';
 import '../features/settings/my_account_screen.dart';
+import '../features/settings/telegram_link_screen.dart';
+import '../data/settings_repository.dart';
 import 'user_avatar.dart';
 
 /// اختصار لقسم من أقسام البرنامج جوه السايدبار.
@@ -197,6 +199,19 @@ class AppSidebar extends StatelessWidget {
                   _sectionTitle(context, tr('الحساب')),
                   _tile(
                     context,
+                    icon: Icons.send_rounded,
+                    label: tr('الربط بتليجرام'),
+                    onTap: () => _push(
+                      context,
+                      TelegramLinkScreen(
+                        role: user.role,
+                        repository: SettingsRepository(api: api),
+                        settings: settings,
+                      ),
+                    ),
+                  ),
+                  _tile(
+                    context,
                     icon: Icons.person_outline_rounded,
                     label: tr('حسابي'),
                     onTap: () => _push(
@@ -231,9 +246,9 @@ class AppSidebar extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [PharmColors.accent, PharmColors.primaryDark],
+          colors: [PharmColors.accentOf(context), PharmColors.primaryOf(context)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -297,7 +312,7 @@ class AppSidebar extends StatelessWidget {
   }) {
     final color = danger ? const Color(0xFFB3261E) : PharmColors.inkOf(context);
     return ListTile(
-      leading: Icon(icon, color: danger ? color : PharmColors.primary),
+      leading: Icon(icon, color: danger ? color : PharmColors.primaryOf(context)),
       title: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color)),
       subtitle: subtitle == null
           ? null

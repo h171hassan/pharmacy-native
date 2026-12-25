@@ -249,13 +249,13 @@ class HomeScreen extends StatelessWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {},
-        color: PharmColors.primary,
+        color: PharmColors.primaryOf(context),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             _headerCard(context),
             const SizedBox(height: 14),
-            _licenseCard(),
+            _licenseCard(context),
             const SizedBox(height: 14),
             TelegramLinkPrompt(
               role: user.role,
@@ -381,14 +381,14 @@ class HomeScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: PharmColors.primary,
+                color: PharmColors.primaryOf(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(
@@ -442,14 +442,14 @@ class HomeScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: PharmColors.mintSoftOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: PharmColors.primary,
+                color: PharmColors.primaryOf(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: Colors.white, size: 20),
@@ -488,15 +488,15 @@ class HomeScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [PharmColors.accent, PharmColors.primaryDark],
+        gradient: LinearGradient(
+          colors: [PharmColors.accentOf(context), PharmColors.primaryOf(context)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: PharmColors.primary.withValues(alpha: 0.25),
+            color: PharmColors.primaryOf(context).withValues(alpha: 0.25),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -580,7 +580,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _licenseCard() {
+  Widget _licenseCard(BuildContext context) {
     final lic = license;
     return PharmCard(
       padding: const EdgeInsets.all(18),
@@ -589,9 +589,9 @@ class HomeScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.verified_user_outlined,
-                color: PharmColors.primary,
+                color: PharmColors.primaryOf(context),
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -816,7 +816,7 @@ class HomeScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: PharmColors.line),
+          border: Border.all(color: PharmColors.lineOf(context)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -829,7 +829,7 @@ class HomeScreen extends StatelessWidget {
                     color: PharmColors.mintSoftOf(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(m.icon, color: PharmColors.primary, size: 20),
+                  child: Icon(m.icon, color: PharmColors.primaryOf(context), size: 20),
                 ),
               ],
             ),

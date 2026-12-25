@@ -29,13 +29,25 @@ class PharmColors {
   /// خلفية ناعمة (mint) حسب الوضع: فاتحة على الفاتح، وغامقة على الغامق.
   /// أي سطح بيستخدم mint/mintSoft كخلفية لازم يستخدم دي، وإلا النص الفاتح
   /// في الوضع الغامق يقع على خلفية فاتحة (تباين شبه معدوم).
-  static Color mintSoftOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF16241F)
-          : mintSoft;
+  static Color mintSoftOf(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    // خليها معتمة (مش شفافة): بنركّب لون الثيم على سطح الشاشة، عشان التباين
+    // يتحسب على لون فعلي والوضع الغامق يفضل غامق.
+    return Color.alphaBlend(
+      theme.colorScheme.primary.withValues(alpha: dark ? 0.16 : 0.08),
+      surfaceOf(context),
+    );
+  }
 
-  static Color mintOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1C2F28) : mint;
+  static Color mintOf(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Color.alphaBlend(
+      theme.colorScheme.primary.withValues(alpha: dark ? 0.24 : 0.12),
+      surfaceOf(context),
+    );
+  }
 
   /// سطح الكارت حسب الوضع (أبيض على الفاتح، غامق على الغامق).
   static Color surfaceOf(BuildContext context) =>
@@ -45,6 +57,26 @@ class PharmColors {
       Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFF93A8A0)
           : const Color(0xFF5A6E66);
+  /// ألوان من الثيم الحالي (اللون اللي المستخدم اختاره) — أي عنصر مشترك
+  /// (كارت/زر/شارة/سايدبار) لازم ياخد من هنا، مش من ثابت، وإلا اللون
+  /// مايتغيّرش غير في الهيدر.
+  static Color primaryOf(BuildContext context) => Theme.of(context).colorScheme.primary;
+
+  static Color onPrimaryOf(BuildContext context) => Theme.of(context).colorScheme.onPrimary;
+
+  static Color accentOf(BuildContext context) =>
+      Theme.of(context).colorScheme.secondary;
+
+  static Color lineOf(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF2A3A35)
+      : const Color(0xFFCFE2DB);
+
+  static Color dangerOf(BuildContext context) => Theme.of(context).colorScheme.error;
+
+  static Color warnOf(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFE0B25C)
+      : const Color(0xFF9A6412);
+
   static const line = Color(0xFFCFE2DB);
   static const danger = Color(0xFFC0392B);
   static const warn = Color(0xFF9A6412);
@@ -77,7 +109,7 @@ ThemeData buildPharmacyTheme({PharmPalette? palette, Brightness brightness = Bri
 
   return base.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? const Color(0xFF0E1715) : PharmColors.bg,
+    scaffoldBackgroundColor: dark ? const Color(0xFF0E1715) : Color.lerp(pal.mint, Colors.white, 0.55),
     textTheme: text,
     appBarTheme: AppBarTheme(
       backgroundColor: pal.primary,

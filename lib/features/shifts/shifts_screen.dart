@@ -120,7 +120,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+          ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
           : Column(
               children: [
                 if (_error != null) Padding(padding: const EdgeInsets.all(12), child: ErrorBanner(_error!)),
@@ -140,7 +140,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           PharmCard(
             child: Column(
               children: [
-                const Icon(Icons.lock_open_rounded, size: 40, color: PharmColors.primary),
+                Icon(Icons.lock_open_rounded, size: 40, color: PharmColors.primaryOf(context)),
                 const SizedBox(height: 10),
                 Text(tr('مفيش وردية مفتوحة'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 4),
@@ -159,11 +159,11 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.account_balance_wallet_outlined, color: PharmColors.primary),
+                    Icon(Icons.account_balance_wallet_outlined, color: PharmColors.primaryOf(context)),
                     const SizedBox(width: 8),
                     Text(tr('وردية مفتوحة'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                     const Spacer(),
-                    InfoPill(text: _current!.userName.isEmpty ? '—' : _current!.userName, color: PharmColors.primaryDark),
+                    InfoPill(text: _current!.userName.isEmpty ? '—' : _current!.userName, color: PharmColors.primaryOf(context)),
                   ],
                 ),
                 const Divider(),
@@ -188,7 +188,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: PharmColors.line),
+              border: Border.all(color: PharmColors.lineOf(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,7 +200,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                     const Spacer(),
                     InfoPill(
                       text: shift.isOpen ? tr('مفتوحة') : tr('مقفولة'),
-                      color: shift.isOpen ? PharmColors.warn : PharmColors.primary,
+                      color: shift.isOpen ? PharmColors.warnOf(context) : PharmColors.primaryOf(context),
                     ),
                   ],
                 ),
@@ -255,7 +255,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               decoration: BoxDecoration(
                 color: PharmColors.surfaceOf(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: PharmColors.line),
+                border: Border.all(color: PharmColors.lineOf(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,7 +267,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                       const Spacer(),
                       InfoPill(
                         text: shift.isOpen ? tr('مفتوحة') : tr('مقفولة'),
-                        color: shift.isOpen ? PharmColors.warn : PharmColors.primary,
+                        color: shift.isOpen ? PharmColors.warnOf(context) : PharmColors.primaryOf(context),
                       ),
                     ],
                   ),
@@ -307,7 +307,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
               style: TextStyle(
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
                   fontSize: bold ? 15 : 13,
-                  color: bold ? PharmColors.primaryDark : PharmColors.ink)),
+                  color: bold ? PharmColors.primaryOf(context) : PharmColors.ink)),
         ],
       ),
     );
@@ -347,7 +347,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: PharmColors.line),
+                        border: Border.all(color: PharmColors.lineOf(context)),
                       ),
                       child: Row(
                         children: [
@@ -357,7 +357,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                               color: PharmColors.mintSoftOf(context),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.receipt_outlined, color: PharmColors.primary, size: 18),
+                            child: Icon(Icons.receipt_outlined, color: PharmColors.primaryOf(context), size: 18),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -508,7 +508,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                           label: Text(m.$2),
                           selected: method == m.$1,
                           onSelected: (_) => setSheetState(() => method = m.$1),
-                          selectedColor: PharmColors.primary,
+                          selectedColor: PharmColors.primaryOf(context),
                           labelStyle: TextStyle(
                               color: method == m.$1 ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                           showCheckmark: false,

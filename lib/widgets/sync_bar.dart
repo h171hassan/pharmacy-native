@@ -136,7 +136,7 @@ class _SyncBarState extends State<SyncBar> {
     if (s.online && s.failed == 0) return const SizedBox.shrink();
 
     final offline = !s.online;
-    final color = offline ? PharmColors.danger : PharmColors.warn;
+    final color = offline ? PharmColors.dangerOf(context) : PharmColors.warnOf(context);
     final icon = offline ? Icons.cloud_off_rounded : Icons.sync_problem_rounded;
 
     final lines = <String>[

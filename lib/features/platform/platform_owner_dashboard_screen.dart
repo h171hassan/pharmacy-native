@@ -356,31 +356,31 @@ class _PlatformOwnerDashboardScreenState
         label: tr('الإجمالي'),
         value: stats.total,
         icon: Icons.storefront_outlined,
-        color: PharmColors.primary,
+        color: PharmColors.primaryOf(context),
       ),
       (
         label: tr('نشطة'),
         value: stats.active,
         icon: Icons.check_circle_outline_rounded,
-        color: PharmColors.primary,
+        color: PharmColors.primaryOf(context),
       ),
       (
         label: tr('قربت تنتهي'),
         value: stats.expiringSoon,
         icon: Icons.schedule_rounded,
-        color: PharmColors.warn,
+        color: PharmColors.warnOf(context),
       ),
       (
         label: tr('منتهية'),
         value: stats.expired,
         icon: Icons.event_busy_outlined,
-        color: PharmColors.danger,
+        color: PharmColors.dangerOf(context),
       ),
       (
         label: tr('بانتظار التفعيل'),
         value: stats.pendingActivation,
         icon: Icons.hourglass_top_rounded,
-        color: PharmColors.warn,
+        color: PharmColors.warnOf(context),
       ),
       (
         label: tr('موقوفة'),
@@ -602,10 +602,10 @@ class _PlatformOwnerDashboardScreenState
         tenant.effectiveStatus.toLowerCase() == 'expired' ||
         (tenant.daysLeft != null && tenant.daysLeft! < 0);
     final color = disabled || danger
-        ? PharmColors.danger
+        ? PharmColors.dangerOf(context)
         : (tenant.daysLeft != null && tenant.daysLeft! <= 7
-              ? PharmColors.warn
-              : PharmColors.primary);
+              ? PharmColors.warnOf(context)
+              : PharmColors.primaryOf(context));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
@@ -667,10 +667,10 @@ class _PlatformOwnerDashboardScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.pending_actions_rounded,
                 size: 38,
-                color: PharmColors.warn,
+                color: PharmColors.warnOf(context),
               ),
               const SizedBox(height: 12),
               Text(
@@ -714,10 +714,10 @@ class _PlatformOwnerDashboardScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 size: 38,
-                color: PharmColors.warn,
+                color: PharmColors.warnOf(context),
               ),
               const SizedBox(height: 12),
               Text(
@@ -1026,7 +1026,7 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
                 icon: const Icon(Icons.delete_forever_outlined),
                 label: Text(tr('حذف نهائي')),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: PharmColors.danger,
+                  foregroundColor: PharmColors.dangerOf(context),
                 ),
               ),
             ],
@@ -1277,7 +1277,7 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
                       ? () => Navigator.pop(context, true)
                       : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: PharmColors.danger,
+                    backgroundColor: PharmColors.dangerOf(context),
                   ),
                   child: Text(tr('حذف نهائي')),
                 ),

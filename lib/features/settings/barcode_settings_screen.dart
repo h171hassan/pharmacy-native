@@ -233,7 +233,7 @@ class _BarcodeSettingsScreenState extends State<BarcodeSettingsScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
-                            const Icon(Icons.qr_code_scanner_rounded, size: 16, color: PharmColors.primary),
+                            Icon(Icons.qr_code_scanner_rounded, size: 16, color: PharmColors.primaryOf(context)),
                             const SizedBox(width: 8),
                             Expanded(child: Text(d['name'] ?? '', style: const TextStyle(fontSize: 12.5))),
                             if ((d['address'] ?? '').isNotEmpty)
@@ -251,7 +251,7 @@ class _BarcodeSettingsScreenState extends State<BarcodeSettingsScreen> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(_error!, style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                    child: Text(_error!, style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
                   ),
               ],
             ),
@@ -288,21 +288,21 @@ class _BarcodeSettingsScreenState extends State<BarcodeSettingsScreen> {
                     margin: const EdgeInsets.only(top: 10),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: (_testOk ? PharmColors.primary : PharmColors.warn).withValues(alpha: 0.10),
+                      color: (_testOk ? PharmColors.primaryOf(context) : PharmColors.warnOf(context)).withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: (_testOk ? PharmColors.primary : PharmColors.warn).withValues(alpha: 0.4)),
+                          color: (_testOk ? PharmColors.primaryOf(context) : PharmColors.warnOf(context)).withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       children: [
                         Icon(_testOk ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                            size: 16, color: _testOk ? PharmColors.primary : PharmColors.warn),
+                            size: 16, color: _testOk ? PharmColors.primaryOf(context) : PharmColors.warnOf(context)),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(_testResult!,
                               style: TextStyle(
                                   fontSize: 12,
-                                  color: _testOk ? PharmColors.primary : PharmColors.warn,
+                                  color: _testOk ? PharmColors.primaryOf(context) : PharmColors.warnOf(context),
                                   fontWeight: FontWeight.w600)),
                         ),
                       ],

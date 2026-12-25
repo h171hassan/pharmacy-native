@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/platform_owner_repository.dart';
 import '../../widgets/common.dart';
+import '../settings/settings_screen.dart';
 
 const ownerPlanLabels = <String, String>{
   'trial': 'تجريبي', // i18n-ignore
@@ -569,7 +570,10 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _waitingForApi = error.status == 404 || error.status == 501;
+        // رسالة السيرفر الحقيقية هي اللي تتعرض. «لسه مش منشور» بتظهر بس لو
+        // السيرفر رد 404/501 من غير أي نص من عنده.
+        _waitingForApi =
+            (error.status == 404 || error.status == 501) && error.message.trim().isEmpty;
         _error = _waitingForApi ? null : error.message;
       });
     } catch (_) {
@@ -727,7 +731,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
               tr('إدارة حسابات الصيدليات ستتاح بعد نشر واجهة الخادم.'),
             )
           : _error != null && _users == null
-          ? _errorView(context)
+          ? _errorView(context, onOpenTeam: _teamManaged ? _openTeamScreen : null)
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -803,16 +807,28 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
     ),
   );
 
+  /// السيرفر بيقول إن حسابات الصيدلية الرئيسية تُدار من شاشة الفريق.
+  bool get _teamManaged =>
+      (_error ?? '').contains(tr('الفريق')) || (_error ?? '').toLowerCase().contains('team');
+
+  void _openTeamScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(role: 'owner', userName: ''),
+      ),
+    );
+  }
+
   Widget _apiNotReady(BuildContext context, String message) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.cloud_sync_outlined,
             size: 42,
-            color: PharmColors.warn,
+            color: PharmColors.warnOf(context),
           ),
           const SizedBox(height: 10),
           Text(
@@ -831,13 +847,22 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
     ),
   );
 
-  Widget _errorView(BuildContext context) => Center(
+  Widget _errorView(BuildContext context, {VoidCallback? onOpenTeam}) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ErrorBanner(_error ?? tr('تعذر تحميل الحسابات.')),
+          const SizedBox(height: 8),
+          if (onOpenTeam != null) ...[
+            FilledButton.icon(
+              onPressed: onOpenTeam,
+              icon: const Icon(Icons.groups_outlined),
+              label: Text(tr('افتح شاشة الفريق')),
+            ),
+            const SizedBox(height: 8),
+          ],
           OutlinedButton.icon(
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
@@ -1040,7 +1065,8 @@ class _TenantDevicesScreenState extends State<TenantDevicesScreen> {
       if (mounted)
         setState(() {
           _loading = false;
-          _waitingForApi = error.status == 404 || error.status == 501;
+          _waitingForApi =
+              (error.status == 404 || error.status == 501) && error.message.trim().isEmpty;
           _error = _waitingForApi ? null : error.message;
         });
     } catch (_) {
@@ -1129,10 +1155,10 @@ class _TenantDevicesScreenState extends State<TenantDevicesScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.cloud_sync_outlined,
                       size: 42,
-                      color: PharmColors.warn,
+                      color: PharmColors.warnOf(context),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -1156,7 +1182,7 @@ class _TenantDevicesScreenState extends State<TenantDevicesScreen> {
               children: [
                 if (_error != null) ErrorBanner(_error!),
                 if (_devices == null || _devices!.isEmpty)
-                  PharmCard(child: Text(tr('لا توجد أجهزة لهذا الحساب.')))
+                  PharmCard(child: Text(tr('مفيش أجهزة مسجلة على الصيدلية دي')))
                 else
                   for (final d in _devices!)
                     Padding(

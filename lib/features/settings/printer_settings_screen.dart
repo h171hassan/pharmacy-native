@@ -148,13 +148,13 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           margin: const EdgeInsets.only(bottom: 6),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? PharmColors.primary.withValues(alpha: 0.08) : Colors.transparent,
+            color: selected ? PharmColors.primaryOf(context).withValues(alpha: 0.08) : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? PharmColors.primary : PharmColors.line),
+            border: Border.all(color: selected ? PharmColors.primaryOf(context) : PharmColors.lineOf(context)),
           ),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: selected ? PharmColors.primary : PharmColors.mutedOf(context)),
+              Icon(icon, size: 18, color: selected ? PharmColors.primaryOf(context) : PharmColors.mutedOf(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -167,7 +167,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                   ],
                 ),
               ),
-              if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: PharmColors.primary),
+              if (selected) Icon(Icons.check_circle_rounded, size: 18, color: PharmColors.primaryOf(context)),
             ],
           ),
         ),
@@ -288,7 +288,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                     },
                     title: Row(
                       children: [
-                        Icon(option.$3, size: 18, color: PharmColors.primary),
+                        Icon(option.$3, size: 18, color: PharmColors.primaryOf(context)),
                         const SizedBox(width: 8),
                         // Expanded: أسماء أنواع الطباعة أطول من شاشة 360px
                         // وكانت بتعمل overflow جوه RadioListTile.
@@ -380,11 +380,11 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.bluetooth, color: PharmColors.primary, size: 18),
+                      leading: Icon(Icons.bluetooth, color: PharmColors.primaryOf(context), size: 18),
                       title: Text(d['name'] ?? '', style: const TextStyle(fontSize: 13)),
                       subtitle: Text(d['address'] ?? '', style: const TextStyle(fontSize: 11)),
                       trailing: _address == d['address']
-                          ? const Icon(Icons.check_circle, color: PharmColors.primary)
+                          ? Icon(Icons.check_circle, color: PharmColors.primaryOf(context))
                           : null,
                       onTap: () => setState(() => _address = d['address'] ?? ''),
                     ),
@@ -410,10 +410,10 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.usb, color: PharmColors.primary, size: 18),
+                      leading: Icon(Icons.usb, color: PharmColors.primaryOf(context), size: 18),
                       title: Text(d['name'] ?? '', style: const TextStyle(fontSize: 13)),
                       trailing: _usbId.toString() == d['deviceId']
-                          ? const Icon(Icons.check_circle, color: PharmColors.primary)
+                          ? Icon(Icons.check_circle, color: PharmColors.primaryOf(context))
                           : null,
                       onTap: () => setState(() => _usbId = int.tryParse(d['deviceId'] ?? '') ?? 0),
                     ),

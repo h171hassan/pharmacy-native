@@ -114,7 +114,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: PharmColors.primary))
+          ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
           : TabBarView(
               controller: _tabs,
               children: [_stockTab(), _transfersTab(), _shortagesTab()],
@@ -173,7 +173,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         onSelected: (_) {
           setState(() => _filter = value);
         },
-        selectedColor: PharmColors.primary,
+        selectedColor: PharmColors.primaryOf(context),
         labelStyle: TextStyle(color: active ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
         showCheckmark: false,
       ),
@@ -187,7 +187,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: line.isShortage ? PharmColors.danger.withValues(alpha: 0.35) : PharmColors.line),
+        border: Border.all(color: line.isShortage ? PharmColors.dangerOf(context).withValues(alpha: 0.35) : PharmColors.lineOf(context)),
       ),
       child: Row(
         children: [
@@ -211,7 +211,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
           if (line.nearExpiry)
             Padding(
               padding: EdgeInsetsDirectional.only(end: 6),
-              child: InfoPill(text: tr('قرب انتهاء'), color: PharmColors.warn),
+              child: InfoPill(text: tr('قرب انتهاء'), color: PharmColors.warnOf(context)),
             ),
           InfoPill(
             text: formatPacks(
@@ -220,7 +220,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
               unitsPerStrip: p.unitsPerStrip.toDouble(),
               unitLabel: p.unitKindLabel,
             ),
-            color: line.isShortage ? PharmColors.danger : PharmColors.primary,
+            color: line.isShortage ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
             filled: line.isShortage,
           ),
         ],
@@ -242,18 +242,18 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: PharmColors.warn.withValues(alpha: 0.1),
+              color: PharmColors.warnOf(context).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: PharmColors.warn.withValues(alpha: 0.35)),
+              border: Border.all(color: PharmColors.warnOf(context).withValues(alpha: 0.35)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.notifications_active_outlined, size: 18, color: PharmColors.warn),
+                Icon(Icons.notifications_active_outlined, size: 18, color: PharmColors.warnOf(context)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     '$_incomingPending ${tr('طلب تحويل وارد مستني موافقتك')}',
-                    style: const TextStyle(fontSize: 12, color: PharmColors.warn, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 12, color: PharmColors.warnOf(context), fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -305,14 +305,14 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PharmColors.line),
+        border: Border.all(color: PharmColors.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.swap_horiz_rounded, color: PharmColors.primary, size: 18),
+              Icon(Icons.swap_horiz_rounded, color: PharmColors.primaryOf(context), size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('${_branchName(t.fromBranchId)} ← ${_branchName(t.toBranchId)}',
@@ -323,8 +323,8 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                     ? tr('تمت الموافقة بواسطة المالك')
                     : t.statusLabel,
                 color: t.status == 'approved'
-                    ? PharmColors.primary
-                    : (t.status == 'rejected' ? PharmColors.danger : PharmColors.warn),
+                    ? PharmColors.primaryOf(context)
+                    : (t.status == 'rejected' ? PharmColors.dangerOf(context) : PharmColors.warnOf(context)),
               ),
             ],
           ),
@@ -335,7 +335,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('${tr('سبب الرفض')}: ${t.rejectReason.isNotEmpty ? t.rejectReason : t.note}',
-                  style: const TextStyle(fontSize: 11.5, color: PharmColors.danger)),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
             ),
           if (t.approvedAt.isNotEmpty && t.status != 'pending' && t.status != 'rejected')
             Padding(
@@ -382,7 +382,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                 if (t.status == 'pending' && _isTargetBranch(t))
                   TextButton(
                     onPressed: () => _rejectTransfer(t),
-                    child: Text(tr('رفض'), style: TextStyle(color: PharmColors.danger)),
+                    child: Text(tr('رفض'), style: TextStyle(color: PharmColors.dangerOf(context))),
                   ),
               ],
             ),
@@ -465,7 +465,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: PharmColors.line),
+                        border: Border.all(color: PharmColors.lineOf(context)),
                       ),
                       child: Row(
                         children: [
@@ -490,7 +490,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                           ),
                           InfoPill(
                               text: trf('اطلب {count} علبة', {'count': s.suggestedBoxes}),
-                              color: PharmColors.warn),
+                              color: PharmColors.warnOf(context)),
                         ],
                       ),
                     );
@@ -544,7 +544,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
               ListTile(
                 dense: true,
                 title: Text(b.name),
-                trailing: b.id == initial ? const Icon(Icons.check, color: PharmColors.primary) : null,
+                trailing: b.id == initial ? Icon(Icons.check, color: PharmColors.primaryOf(context)) : null,
                 onTap: () => Navigator.pop(ctx, b.id),
               ),
           ],

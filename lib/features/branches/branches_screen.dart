@@ -312,7 +312,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
                     PharmCard(
                       padding: const EdgeInsets.all(12),
                       child: Row(children: [
-                        const Icon(Icons.check_circle_outline, color: PharmColors.primary, size: 18),
+                        Icon(Icons.check_circle_outline, color: PharmColors.primaryOf(context), size: 18),
                         const SizedBox(width: 8),
                         Expanded(child: Text(_notice!, style: const TextStyle(fontSize: 12))),
                       ]),
@@ -344,7 +344,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: b.active ? PharmColors.primary : PharmColors.line,
+                    color: b.active ? PharmColors.primaryOf(context) : PharmColors.lineOf(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(b.active ? tr('نشط') : tr('معطّل'),

@@ -151,7 +151,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: accent ? PharmColors.primary : PharmColors.inkOf(context),
+              color: accent ? PharmColors.primaryOf(context) : PharmColors.inkOf(context),
             ),
           ),
           if (note.isNotEmpty)

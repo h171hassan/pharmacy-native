@@ -307,17 +307,17 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: PharmColors.warn.withValues(alpha: 0.10),
+            color: PharmColors.warnOf(context).withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: PharmColors.warn.withValues(alpha: 0.4)),
+            border: Border.all(color: PharmColors.warnOf(context).withValues(alpha: 0.4)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warn),
+              Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warnOf(context)),
               const SizedBox(width: 6),
               Expanded(
-                  child: Text(text, style: const TextStyle(fontSize: 11.5, color: PharmColors.warn))),
+                  child: Text(text, style: TextStyle(fontSize: 11.5, color: PharmColors.warnOf(context)))),
             ],
           ),
         ),
@@ -392,8 +392,8 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                           : Icons.error_outline_rounded,
                       size: 16,
                       color: (totalAssets - rightSide).abs() < 0.005
-                          ? PharmColors.primary
-                          : PharmColors.danger),
+                          ? PharmColors.primaryOf(context)
+                          : PharmColors.dangerOf(context)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -536,7 +536,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(tr('الدفاتر سليمة — مفيش فروقات'),
-                  style: const TextStyle(color: PharmColors.primary)),
+                  style: TextStyle(color: PharmColors.primaryOf(context))),
             )
           else ...[
             for (final issue in issues) issue,
@@ -622,7 +622,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warn),
+              Icon(Icons.report_problem_outlined, size: 16, color: PharmColors.warnOf(context)),
               const SizedBox(width: 6),
               Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
             ],
@@ -645,7 +645,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
     final isReceipt = (debit ?? 0) != 0;
     final isPayment = (credit ?? 0) != 0;
     final value = isReceipt ? debit : (isPayment ? credit : null);
-    final color = isPayment ? PharmColors.danger : PharmColors.primary;
+    final color = isPayment ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context);
     final label = isReceipt
         ? tr('قبض')
         : isPayment
