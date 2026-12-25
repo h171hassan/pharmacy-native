@@ -1033,8 +1033,6 @@ const Map<String, String> kEnglishStrings = {
   'تعذر فصل الربط ({error}).': 'Could not unlink the account ({error}).',
   'مش قادر أجيب حالة الربط ({error}). اتأكد إن النت شغال وحاول تاني.':
       'Could not get the link status ({error}). Check your connection and try again.',
-  'كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.':
-      'Each user links their own account, and alerts go to their private chat with the app bot.',
   'كل مستخدم بيربط حسابه بنفسه من إعدادات التطبيق. التنبيهات بتوصل لمحادثته الخاصة مع البوت، من غير قناة مشتركة.':
       'Each user links their own account in app settings. Alerts go to their private chat with the bot, never a shared channel.',
   // ===== ربط تليجرام =====
