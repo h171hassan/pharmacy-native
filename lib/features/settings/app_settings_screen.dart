@@ -5,23 +5,39 @@ import 'package:flutter/material.dart';
 import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
 import '../../data/settings_repository.dart';
+import '../../data/account_repository.dart';
+import '../../data/models.dart';
 import '../../data/backup_service.dart';
 import '../../data/local_db.dart';
+
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
+
 import '../../app/root_gate.dart';
 import '../../widgets/common.dart';
 import 'telegram_link_screen.dart';
+import 'my_account_screen.dart';
 import '../../app/i18n.dart';
 
 /// إعدادات التطبيق نفسه: الوضع الليلي، اللغة، الثيم اللوني، الإشعارات.
 class AppSettingsScreen extends StatefulWidget {
-  const AppSettingsScreen({super.key, required this.prefs, this.role = 'cashier', this.repository});
+  const AppSettingsScreen({
+    super.key,
+    required this.prefs,
+    this.role = 'cashier',
+    this.repository,
+    this.accountRepository,
+    this.user,
+    this.onProfileUpdated,
+  });
 
   final AppPrefs prefs;
   final String role;
   final SettingsRepository? repository;
+  final AccountRepository? accountRepository;
+  final SessionUser? user;
+  final ValueChanged<AccountProfile>? onProfileUpdated;
 
   @override
   State<AppSettingsScreen> createState() => _AppSettingsScreenState();
@@ -48,7 +64,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     if (_backups != null) return _backups!;
     final dbPath = await LocalDb.databasePathForPlatform();
     final dir = Directory(p.dirname(dbPath));
-    return _backups = BackupService(databasePath: dbPath, backupDir: p.join(dir.path, 'backups'));
+    return _backups = BackupService(
+      databasePath: dbPath,
+      backupDir: p.join(dir.path, 'backups'),
+    );
   }
 
   Future<void> _loadBackups() async {
@@ -104,7 +123,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       final service = await _service();
       found = await service.search();
     } catch (e) {
-      if (mounted) setState(() => _error = '${t('تعذر البحث', 'Search failed')}: $e');
+      if (mounted)
+        setState(() => _error = '${t('تعذر البحث', 'Search failed')}: $e');
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -117,7 +137,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       builder: (ctx) => Directionality(
         textDirection: prefs.direction,
         child: AlertDialog(
-          title: Text(t('نسخ محفوظة على الجهاز', 'Saved backups on this device')),
+          title: Text(
+            t('نسخ محفوظة على الجهاز', 'Saved backups on this device'),
+          ),
           content: SizedBox(
             width: 420,
             child: found.isEmpty
@@ -137,9 +159,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.inventory_2_outlined, size: 20),
-                        title: Text(item.pharmacyLabel,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        leading: const Icon(
+                          Icons.inventory_2_outlined,
+                          size: 20,
+                        ),
+                        title: Text(
+                          item.pharmacyLabel,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         subtitle: Text(
                           '${_dateLabel(item.createdAt)} · ${item.sizeLabel}\n${item.location}',
                           style: const TextStyle(fontSize: 11),
@@ -158,13 +188,20 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               },
               child: Text(t('اختار ملف نسخة', 'Pick a backup file')),
             ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إغلاق', 'Close'))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t('إغلاق', 'Close')),
+            ),
           ],
         ),
       ),
     );
     if (picked == null) return;
-    await _restore(picked.info, pharmacy: picked.pharmacyLabel, takenAt: picked.createdAt);
+    await _restore(
+      picked.info,
+      pharmacy: picked.pharmacyLabel,
+      takenAt: picked.createdAt,
+    );
   }
 
   /// اختيار ملف نسخة من أي مكان (Google Drive / واتساب / فلاشة) لما البحث
@@ -178,15 +215,26 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         return;
       }
       final path = picked.first.xFile.path;
-      final described = await BackupService.describe(path, location: t('ملف مختار', 'Picked file'));
+      final described = await BackupService.describe(
+        path,
+        location: t('ملف مختار', 'Picked file'),
+      );
       if (!mounted) return;
       setState(() => _busy = false);
       if (described == null) {
-        setState(() => _error = t('الملف ده مش نسخة احتياطية لنظام الصيدلية.',
-            'This file is not a pharmacy system backup.'));
+        setState(
+          () => _error = t(
+            'الملف ده مش نسخة احتياطية لنظام الصيدلية.',
+            'This file is not a pharmacy system backup.',
+          ),
+        );
         return;
       }
-      await _restore(described.info, pharmacy: described.pharmacyLabel, takenAt: described.createdAt);
+      await _restore(
+        described.info,
+        pharmacy: described.pharmacyLabel,
+        takenAt: described.createdAt,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -196,7 +244,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     }
   }
 
-  Future<void> _restore(BackupInfo info, {String pharmacy = '', DateTime? takenAt}) async {
+  Future<void> _restore(
+    BackupInfo info, {
+    String pharmacy = '',
+    DateTime? takenAt,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
@@ -205,18 +257,30 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           title: Text(t('استعادة نسخة', 'Restore backup')),
           content: Text(
             [
-              t('هتستبدل كل البيانات الحالية (أصناف، فواتير، عملاء، طابور المزامنة) بالنسخة دي:',
-                  'This replaces all current data with this backup:'),
+              t(
+                'هتستبدل كل البيانات الحالية (أصناف، فواتير، عملاء، طابور المزامنة) بالنسخة دي:',
+                'This replaces all current data with this backup:',
+              ),
               t('الصيدلية: $pharmacy', 'Pharmacy: $pharmacy'),
-              t('وقت النسخة: ${_dateLabel(takenAt ?? info.createdAt)} · الحجم: ${info.sizeLabel}',
-                  'Taken: ${_dateLabel(takenAt ?? info.createdAt)} · Size: ${info.sizeLabel}'),
-              t('هيتعمل نسخة أمان من الوضع الحالي الأول.',
-                  'A safety backup of the current state is taken first.'),
+              t(
+                'وقت النسخة: ${_dateLabel(takenAt ?? info.createdAt)} · الحجم: ${info.sizeLabel}',
+                'Taken: ${_dateLabel(takenAt ?? info.createdAt)} · Size: ${info.sizeLabel}',
+              ),
+              t(
+                'هيتعمل نسخة أمان من الوضع الحالي الأول.',
+                'A safety backup of the current state is taken first.',
+              ),
             ].join('\n'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('استعادة', 'Restore'))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('إلغاء', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('استعادة', 'Restore')),
+            ),
           ],
         ),
       ),
@@ -235,7 +299,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = t('تمت الاستعادة — البيانات رجعت زي وقت النسخة.', 'Restored successfully.');
+        _notice = t(
+          'تمت الاستعادة — البيانات رجعت زي وقت النسخة.',
+          'Restored successfully.',
+        );
       });
       // البيانات رجعت لصيدلية ممكن تكون غير الحالية — المسار يعيد القراءة
       // من الترخيص والجلسة اللي في النسخة المستعادة.
@@ -252,13 +319,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   /// مشاركة ملف النسخة (واتساب/درايف/أي تطبيق على الجهاز).
   Future<void> _share(BackupInfo info) async {
     try {
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile(info.path)],
-        text: t('نسخة احتياطية لنظام الصيدلية', 'Pharmacy system backup'),
-      ));
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(info.path)],
+          text: t('نسخة احتياطية لنظام الصيدلية', 'Pharmacy system backup'),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = '${t('مش قادر أشارك الملف', 'Cannot share file')}: $e');
+      setState(
+        () => _error = '${t('مش قادر أشارك الملف', 'Cannot share file')}: $e',
+      );
     }
   }
 
@@ -280,6 +351,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              _accountCard(context),
               _telegramCard(context),
               _card(
                 title: t('الوضع', 'Appearance'),
@@ -308,9 +380,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    t('اللغة بتتغير فورًا والاتجاه بيتظبط معاها.',
-                        'Language switches instantly and the layout direction follows it.'),
-                    style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)),
+                    t(
+                      'اللغة بتتغير فورًا والاتجاه بيتظبط معاها.',
+                      'Language switches instantly and the layout direction follows it.',
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: PharmColors.mutedOf(context),
+                    ),
                   ),
                 ],
               ),
@@ -332,7 +409,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                               color: palette.mint,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: prefs.palette.id == palette.id ? palette.primary : PharmColors.line,
+                                color: prefs.palette.id == palette.id
+                                    ? palette.primary
+                                    : PharmColors.line,
                                 width: prefs.palette.id == palette.id ? 2.4 : 1,
                               ),
                             ),
@@ -347,13 +426,20 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                Text(t(palette.nameAr, palette.nameEn),
-                                    style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: palette.primaryDark)),
+                                Text(
+                                  t(palette.nameAr, palette.nameEn),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.primaryDark,
+                                  ),
+                                ),
                                 if (prefs.palette.id == palette.id)
-                                  Icon(Icons.check_circle, size: 16, color: palette.primary),
+                                  Icon(
+                                    Icons.check_circle,
+                                    size: 16,
+                                    color: palette.primary,
+                                  ),
                               ],
                             ),
                           ),
@@ -370,27 +456,69 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     );
   }
 
-  Widget _telegramCard(BuildContext context) => _card(
-        title: t('ربط تليجرام', 'Telegram link'),
-        children: [
-          Text(
-            t('كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.',
-                'Each user links their own account. Alerts go to their private chat with the app bot.'),
-            style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context), height: 1.6),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => TelegramLinkScreen(
-                role: widget.role,
-                repository: widget.repository,
+  Widget _accountCard(BuildContext context) => _card(
+    title: t('حسابي', 'My account'),
+    children: [
+      Text(
+        t(
+          'تعديل الاسم ورقم الموبايل والبريد والصورة، وتغيير كلمة المرور.',
+          'Edit your name, phone, email and photo, or change your password.',
+        ),
+        style: TextStyle(
+          fontSize: 12,
+          color: PharmColors.mutedOf(context),
+          height: 1.5,
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => MyAccountScreen(
+                repository: widget.accountRepository,
+                initialUser: widget.user,
+                onProfileUpdated: widget.onProfileUpdated,
               ),
-            )),
-            icon: const Icon(Icons.send_rounded, size: 18),
-            label: Text(t('إعدادات ربط تليجرام', 'Telegram linking settings')),
+            ),
           ),
-        ],
-      );
+          icon: const Icon(Icons.manage_accounts_outlined),
+          label: Text(t('إعدادات الحساب', 'Account settings')),
+        ),
+      ),
+    ],
+  );
+
+  Widget _telegramCard(BuildContext context) => _card(
+    title: t('ربط تليجرام', 'Telegram link'),
+    children: [
+      Text(
+        t(
+          'كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.',
+          'Each user links their own account. Alerts go to their private chat with the app bot.',
+        ),
+        style: TextStyle(
+          fontSize: 12,
+          color: PharmColors.mutedOf(context),
+          height: 1.6,
+        ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TelegramLinkScreen(
+              role: widget.role,
+              repository: widget.repository,
+            ),
+          ),
+        ),
+        icon: const Icon(Icons.send_rounded, size: 18),
+        label: Text(t('إعدادات ربط تليجرام', 'Telegram linking settings')),
+      ),
+    ],
+  );
 
   Widget _backupCard() {
     final latest = _list.isEmpty ? null : _list.first;
@@ -414,7 +542,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 'النسخة بتشمل $_pendingOps عملية لسه ما اتزامنتش',
                 'The backup includes $_pendingOps operation(s) not yet synced',
               ),
-              style: const TextStyle(fontSize: 11.5, color: PharmColors.warn, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: PharmColors.warn,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         const SizedBox(height: 8),
@@ -449,40 +581,60 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           icon: const Icon(Icons.travel_explore_rounded, size: 18),
           label: Text(t('ابحث عن نسخ محفوظة', 'Search for saved backups')),
         ),
-        if (_busy) const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: LinearProgressIndicator(minHeight: 3),
-        ),
+        if (_busy)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: LinearProgressIndicator(minHeight: 3),
+          ),
         if (_notice != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_notice!, style: const TextStyle(fontSize: 12, color: PharmColors.primary)),
+            child: Text(
+              _notice!,
+              style: const TextStyle(fontSize: 12, color: PharmColors.primary),
+            ),
           ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: const TextStyle(fontSize: 12, color: PharmColors.danger)),
+            child: Text(
+              _error!,
+              style: const TextStyle(fontSize: 12, color: PharmColors.danger),
+            ),
           ),
         if (_list.length > 1) ...[
           const SizedBox(height: 10),
-          Text(t('نسخ محفوظة (آخر ٧)', 'Saved backups (last 7)'),
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          Text(
+            t('نسخ محفوظة (آخر ٧)', 'Saved backups (last 7)'),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
           for (final info in _list.skip(1))
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: Text(_dateLabel(info.createdAt), style: const TextStyle(fontSize: 12.5)),
-              subtitle: Text(info.sizeLabel, style: const TextStyle(fontSize: 11)),
+              title: Text(
+                _dateLabel(info.createdAt),
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              subtitle: Text(
+                info.sizeLabel,
+                style: const TextStyle(fontSize: 11),
+              ),
               trailing: TextButton(
                 onPressed: _busy ? null : () => _restore(info),
-                child: Text(t('استعادة', 'Restore'), style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  t('استعادة', 'Restore'),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ),
         ],
         const SizedBox(height: 6),
         Text(
-          t('نسخة تلقائية يومية بتتعمل عند فتح التطبيق، وبنحتفظ بآخر ٧ نسخ.',
-              'A daily automatic backup runs on app start and the last 7 are kept.'),
+          t(
+            'نسخة تلقائية يومية بتتعمل عند فتح التطبيق، وبنحتفظ بآخر ٧ نسخ.',
+            'A daily automatic backup runs on app start and the last 7 are kept.',
+          ),
           style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),
         ),
       ],
@@ -497,7 +649,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
             const SizedBox(height: 10),
             ...children,
           ],
