@@ -880,11 +880,13 @@ class PlatformOwnerRepository {
     includeTenant: false,
   );
 
-  Future<Map<String, dynamic>> purgeTenant(int tenantId, String tenantName) =>
+  /// الحذف النهائي: بيتطلب **باسورد المالك**، والسيرفر هو اللي بيتحقق منه.
+  /// مابنبعتش اسم الصيدلية خلاص — عشان مايبقاش فيه طريق حذف من غير الباسورد.
+  Future<Map<String, dynamic>> purgeTenant(int tenantId, String ownerPassword) =>
       api.raw(
         'POST',
         '/api/tenants/$tenantId/purge',
-        body: {'confirm_name': tenantName},
+        body: {'owner_password': ownerPassword},
         includeTenant: false,
       );
 

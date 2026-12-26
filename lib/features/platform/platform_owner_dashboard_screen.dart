@@ -1235,59 +1235,59 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
     );
   }
 
-  Future<bool> _confirmDeleteName(String expectedName) async {
+  /// تأكيد الحذف النهائي بباسورد المالك — السيرفر هو اللي بيتحقق منه.
+  Future<String?> _askOwnerPassword() async {
     final controller = TextEditingController();
-    final result =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) => StatefulBuilder(
-            builder: (context, setDialogState) => AlertDialog(
-              title: Text(tr('التأكيد الأخير للحذف النهائي')),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr(
-                      'الحذف نهائي ولا يمكن التراجع عنه. اكتب اسم الصيدلية كما هو للتأكيد.',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SelectableText(
-                    expectedName,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: controller,
-                    onChanged: (_) => setDialogState(() {}),
-                    decoration: InputDecoration(
-                      labelText: tr('اسم الصيدلية للتأكيد'),
-                    ),
-                  ),
-                ],
+    var obscure = true;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tr('التأكيد الأخير للحذف النهائي')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('الحذف نهائي ولا يمكن التراجع عنه. اكتب باسورد حساب المالك للتأكيد.'),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text(tr('إلغاء')),
-                ),
-                FilledButton(
-                  onPressed: controller.text.trim() == expectedName
-                      ? () => Navigator.pop(context, true)
-                      : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PharmColors.dangerOf(context),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                obscureText: obscure,
+                autofocus: true,
+                onChanged: (_) => setDialogState(() {}),
+                decoration: InputDecoration(
+                  labelText: tr('باسورد المالك'),
+                  suffixIcon: IconButton(
+                    tooltip: obscure ? tr('إظهار') : tr('إخفاء'),
+                    icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    onPressed: () => setDialogState(() => obscure = !obscure),
                   ),
-                  child: Text(tr('حذف نهائي')),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ) ??
-        false;
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('إلغاء')),
+            ),
+            FilledButton(
+              onPressed: controller.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, controller.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: PharmColors.dangerOf(context),
+              ),
+              child: Text(tr('حذف نهائي')),
+            ),
+          ],
+        ),
+      ),
+    );
     controller.dispose();
-    return result;
+    return (result ?? '').trim().isEmpty ? null : result!.trim();
   }
 
   Future<void> _scheduleDelete() async {
@@ -1376,14 +1376,15 @@ class _TenantDetailScreenState extends State<_TenantDetailScreen> {
       }),
     ))
       return;
-    if (!await _confirmDeleteName(tenant.name)) return;
+    final password = await _askOwnerPassword();
+    if (password == null) return;
     setState(() {
       _busy = true;
       _error = null;
       _notice = null;
     });
     try {
-      await widget.repository.purgeTenant(tenant.id, tenant.name);
+      await widget.repository.purgeTenant(tenant.id, password);
       if (!mounted) return;
       setState(() {
         _busy = false;
