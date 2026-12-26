@@ -1,6 +1,7 @@
 import '../app/app_config.dart';
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -97,6 +98,52 @@ class ApiClient {
     if (includeTenant && tenantSlug.isNotEmpty) params['t'] = tenantSlug;
     return Uri.parse('$base${parts.first}')
         .replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  /// تنزيل ملف من السيرفر (CSV/JSON) بنفس جلسة التطبيق (كوكي `pharm_session`).
+  /// بيرجّع البايتس واسم الملف من `content-disposition` لو موجود.
+  /// غير 200 → ApiException بنص السيرفر زي باقي الطلبات.
+  Future<({Uint8List bytes, String filename, String contentType})> getFile(
+    String path, {
+    Duration? timeout,
+  }) async {
+    final headers = <String, String>{
+      'accept': '*/*',
+      'x-device-id': deviceId,
+      if (UpdateService.currentCode > 0) 'x-app-code': '${UpdateService.currentCode}',
+      if ((sessionCookie ?? '').isNotEmpty) 'cookie': 'pharm_session=$sessionCookie',
+    };
+    final uri = _uri(path);
+    http.Response res;
+    try {
+      res = await _http.get(uri, headers: headers).timeout(timeout ?? _timeout);
+    } catch (_) {
+      NetStatus.instance.markOffline();
+      throw ApiException(tr('تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.'), code: 'network');
+    }
+    NetStatus.instance.markOnline();
+    _captureCookie(res);
+    UpdateService.captureHeaders(res.headers);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      String message = tr('تعذر تنزيل الملف');
+      try {
+        final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        message = (body['error'] ?? body['message'] ?? message).toString();
+      } catch (_) {
+        if (res.bodyBytes.isNotEmpty && res.bodyBytes.length < 400) {
+          message = utf8.decode(res.bodyBytes, allowMalformed: true).trim();
+        }
+      }
+      throw ApiException(message, status: res.statusCode);
+    }
+    final disposition = res.headers['content-disposition'] ?? '';
+    final match = RegExp(r'filename\*?=(?:UTF-8\x27\x27)?\"?([^\";]+)').firstMatch(disposition);
+    final name = match?.group(1)?.trim() ?? path.split('/').last.split('?').first;
+    return (
+      bytes: res.bodyBytes,
+      filename: name.isEmpty ? 'export' : name,
+      contentType: res.headers['content-type'] ?? 'application/octet-stream',
+    );
   }
 
   Future<Map<String, dynamic>> _send(

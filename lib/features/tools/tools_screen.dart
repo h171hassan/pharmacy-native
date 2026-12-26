@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/api_client.dart';
+import '../../data/export_service.dart';
 import '../../data/tools_repository.dart';
 import '../../widgets/common.dart';
 
@@ -17,6 +19,7 @@ class ToolsScreen extends StatefulWidget {
     this.branches = const [],
     this.branchId,
     this.openUrl,
+    this.exportFile,
   });
 
   final ToolsRepository? repository;
@@ -27,6 +30,10 @@ class ToolsScreen extends StatefulWidget {
 
   /// فتح رابط في المتصفح (تنزيل نسخة) — قابل للحقن في الاختبارات.
   final Future<bool> Function(String url)? openUrl;
+
+  /// تصدير ملف — قابل للحقن في الاختبارات (بيرجّع مسار الملف المحفوظ).
+  /// الافتراضي: تنزيل من السيرفر بحفظ على الجهاز ([ExportService]).
+  final Future<({String path, String name, int bytes})> Function(String endpoint)? exportFile;
 
   @override
   State<ToolsScreen> createState() => _ToolsScreenState();
@@ -40,6 +47,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
   String? _searchError;
   bool _searching = false;
   bool _busy = false;
+  String? _lastExport;
+  String? _lastExportName;
 
   bool get _isOwner => widget.role == 'owner' || widget.role == 'manager';
 
@@ -91,6 +100,33 @@ class _ToolsScreenState extends State<ToolsScreen> {
         _searching = false;
         _searchError = ToolsRepository.errorText(e);
       });
+    }
+  }
+
+  /// تنزيل ملف تصدير بحفظه على الجهاز + عرض «تم الحفظ» وزرار مشاركة.
+  Future<void> _export(String endpoint) async {
+    setState(() => _busy = true);
+    try {
+      final runner = widget.exportFile ??
+          (String path) => ExportService(api: widget.api).download(path);
+      final saved = await runner(endpoint);
+      if (!mounted) return;
+      // «تم الحفظ» + مكان الملف وزرار مشاركة ظاهرين في الكارت نفسه، عشان
+      // المستخدم يلاقيهم بعد ما رسالة التأكيد تختفي.
+      setState(() {
+        _lastExport = saved.path;
+        _lastExportName = saved.name;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${tr('تم حفظ الملف')} — ${saved.name}'),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e is Exception ? e.toString().replaceFirst('Exception: ', '') : '$e'),
+      ));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -249,6 +285,51 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ErrorBanner(_searchError!),
             ],
             if (_results != null) ..._resultGroups(_results!),
+          ]),
+          const SizedBox(height: 12),
+          _card(tr('تصدير'), [
+            Text(
+              tr('التنزيل بيتم جوه التطبيق بنفس جلسته، والملف بيتحفظ على الجهاز.'),
+              style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _export('/api/export/products.csv'),
+                  icon: const Icon(Icons.table_view_outlined, size: 18),
+                  label: Text(tr('تصدير الأصناف CSV')),
+                ),
+                if (widget.role == 'owner')
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _export('/api/export/backup.json'),
+                    icon: const Icon(Icons.description_outlined, size: 18),
+                    label: Text(tr('نسخة احتياطية كاملة JSON')),
+                  ),
+              ],
+            ),
+            if (_lastExport != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(ExportService.describe(_lastExport!),
+                          style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Share.shareXFiles(
+                        [XFile(_lastExport!)],
+                        subject: _lastExportName ?? '',
+                      ),
+                      icon: const Icon(Icons.ios_share_rounded, size: 16),
+                      label: Text(tr('مشاركة')),
+                    ),
+                  ],
+                ),
+              ),
           ]),
           const SizedBox(height: 12),
           _card(tr('توليد باركود'), [

@@ -396,6 +396,14 @@ const Map<String, String> kEnglishStrings = {
   'طلبات توصيل': 'Delivery orders',
   'موردون': 'Suppliers',
   'لا نتائج': 'No results',
+  'تعذر تنزيل الملف': 'Could not download the file',
+  'اتحفظ في: {path}': 'Saved to: {path}',
+  'تم حفظ الملف': 'File saved',
+  'تصدير': 'Export',
+  'التنزيل بيتم جوه التطبيق بنفس جلسته، والملف بيتحفظ على الجهاز.': 'The download runs inside the app with its own session, and the file is saved on the device.',
+  'تصدير الأصناف CSV': 'Export items CSV',
+  'نسخة احتياطية كاملة JSON': 'Full backup JSON',
+
   'استخدام {used} من {max}': 'Used {used} of {max}',
 
   'تم التأكيد': 'Confirmed',
