@@ -66,7 +66,13 @@ class SyncCursor {
   }
 
   /// أنواع البيانات اللي بتتسحب — مفتاح لكل نوع.
-  static const List<String> kinds = ['products', 'batches', 'customers', 'suppliers'];
+  static const List<String> kinds = ['products', 'batches', 'customers', 'suppliers', 'sales', 'returns'];
+
+  /// مسح مؤشر نوع واحد (بدون الباقي).
+  static Future<void> clearKind(Database db, String kind, {String? tenant}) async {
+    await db.delete('app_meta',
+        where: 'key IN (?, ?)', whereArgs: [_sinceKey(kind, tenant), _supportedKey(kind, tenant)]);
+  }
 
   static Future<void> _put(Database db, String key, String value) => db.insert(
         'app_meta',

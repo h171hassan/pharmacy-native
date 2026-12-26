@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import '../app/i18n.dart';
 
-import 'active_branch.dart';
 import 'api_client.dart';
 import 'catalog_sync.dart';
 import 'local_db.dart';
@@ -14,11 +13,15 @@ import 'sync_status.dart';
 
 /// نتيجة آخر مزامنة تلقائية.
 class AutoSyncResult {
-  const AutoSyncResult({required this.at, this.pushed = 0, this.failed = 0, this.pulled = 0, this.error});
+  const AutoSyncResult(
+      {required this.at, this.pushed = 0, this.failed = 0, this.pulled = 0, this.sales = 0, this.error});
   final DateTime at;
   final int pushed;
   final int failed;
   final int pulled;
+
+  /// فواتير/مرتجعات اتسحبت من السيرفر في الدورة دي.
+  final int sales;
   final String? error;
 }
 
@@ -236,20 +239,31 @@ class AutoSync {
     try {
       final report = await CatalogSync(api: api).pullAll();
       // الفواتير والمرتجعات من السيرفر (عشان فاتورة جهاز تظهر على التاني).
-      // لو المسار لسه مش موجود على السيرفر بنتجاهله بهدوء.
-      if (report.error == null) {
-        try {
-          await SalesSync(api: api).pull(branchId: await ActiveBranch.current());
-        } catch (_) {
-          // مفيش سحب فواتير على السيرفر — الأصناف والتشغيلات كفاية.
-        }
+      // بتشتغل دايمًا — حتى لو سحب الكتالوج فشل — عشان شاشة الفواتير
+      // ماتفضلش فاضية بسبب خطأ في مسار تاني.
+      SalesPullReport? salesReport;
+      try {
+        // من غير فلتر فرع: شاشة الفواتير بتعرض كل الأجهزة وكل الفروع،
+        // والفلترة بالفرع بتخلي فواتير فرع تاني تختفي.
+        salesReport = await SalesSync(api: api).pull();
+      } catch (e) {
+        salesReport = SalesPullReport(error: '$e');
       }
-      final result = AutoSyncResult(at: DateTime.now(), pulled: report.products, error: report.error);
+      final salesError = salesReport.error;
+      // أول خطأ بيتعرض في شريط المزامنة (الكود القديم كان بيسجّل نجاح بعد
+      // خطأ السحب فيمسحه — ده اللي كان بيخلي المشكلة تبان من غير سبب).
+      final error = report.error ?? salesError;
+      final result = AutoSyncResult(
+        at: DateTime.now(),
+        pulled: report.products,
+        sales: salesReport.sales + salesReport.returns,
+        error: error,
+      );
       _last = result;
-      if (report.error == null) {
+      if (error == null) {
         await SyncStatus.instance.recordSuccess(pushed: 0);
       } else {
-        await SyncStatus.instance.recordFailure(report.error!);
+        await SyncStatus.instance.recordFailure(error);
       }
       if (report.products > 0 || report.error != null) _controller.add(result);
       return result;

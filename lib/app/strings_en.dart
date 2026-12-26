@@ -396,6 +396,9 @@ const Map<String, String> kEnglishStrings = {
   'طلبات توصيل': 'Delivery orders',
   'موردون': 'Suppliers',
   'لا نتائج': 'No results',
+  'فيه فواتير بتاريخ أقدم — اضغط «كل الفواتير» لعرضها': 'There are older invoices — tap "All invoices" to show them',
+  'عرض كل الفواتير': 'Show all invoices',
+
   'مرتجع جزئي': 'Partially returned',
   'تعذر سحب الفواتير: {error}': 'Could not pull invoices: {error}',
   'فواتير جديدة من {since}: {rows} صف': 'New invoices since {since}: {rows} rows',

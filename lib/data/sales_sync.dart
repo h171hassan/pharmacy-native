@@ -64,7 +64,29 @@ class SalesSync {
     if (db == null) return SalesPullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
     final tenant = api.tenantSlug;
     var since = await SyncCursor.since(db, salesKind, tenant: tenant);
-    final startedWith = since;
+    var startedWith = since;
+    // تصحيح ذاتي: لو عندنا كيرسور والمحلي مفيهوش ولا فاتورة (تحديث من نسخة
+    // قديمة أو مسح جزئي)، بنمسح الكيرسور ونطلب سحب كامل — بدل ما الشاشة
+    // تفضل فاضية للأبد.
+    if (since != null) {
+      final local = await db.query('sales', columns: ['id'], limit: 1);
+      if (local.isEmpty) {
+        await SyncCursor.clearAll(db, tenant: tenant);
+        since = null;
+        startedWith = null;
+      }
+    }
+    // سحب كامل إجباري مرة واحدة بعد الترقية: الكيرسور القديم ممكن يكون اتخزن
+    // من سحب رجع صفر (فلتر فرع) — ووقتها كل فاتورة أقدم منه مش هتتحسب أبدًا.
+    final markerKey = tenant.isEmpty ? 'sales_full_pull' : 'sales_full_pull@$tenant';
+    final marker = await db.query('app_meta', where: 'key = ?', whereArgs: [markerKey], limit: 1);
+    var forceFull = marker.isEmpty;
+    if (forceFull) {
+      await SyncCursor.clearKind(db, salesKind, tenant: tenant);
+      await SyncCursor.clearKind(db, returnsKind, tenant: tenant);
+      since = null;
+      startedWith = null;
+    }
     var sales = 0, items = 0, returns = 0, deleted = 0;
     try {
       for (var page = 0; page < maxPages; page++) {
@@ -100,6 +122,12 @@ class SalesSync {
         final truncated = res['truncated'] == true && next.isNotEmpty && next != since;
         if (!truncated) break;
         since = next;
+      }
+      if (forceFull) {
+        await db.insert(
+            'app_meta',
+            {'key': markerKey, 'value': '1', 'updated_at': DateTime.now().toIso8601String()},
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
       return SalesPullReport(
         sales: sales,
@@ -173,7 +201,7 @@ class SalesSync {
         'reason': (row['reason'] ?? '').toString(),
         'user_name': (row['user_name'] ?? '').toString(),
         'refund_method': (row['refund_method'] ?? 'cash').toString(),
-        'created_at': (row['created_at'] ?? '').toString(),
+        'created_at': _localIso(row['created_at']),
       };
       int localReturnId;
       if (existing.isEmpty) {
@@ -241,7 +269,9 @@ class SalesSync {
       'rounding_amount': _num(row['rounding_amount']),
       'user_name': (row['user_name'] ?? row['cashier_name'] ?? '').toString(),
       if (customerLocalId != null) 'customer_id': customerLocalId,
-      'created_at': (row['created_at'] ?? '').toString(),
+      // التاريخ بيتخزن بالتوقيت المحلي بصيغة ISO واحدة — الفلترة «النهارده»
+      // بتقارن نص، فأي صيغة تانية (UTC بـZ أو مسافة) بتخلي الفاتورة تختفي.
+      'created_at': _localIso(row['created_at']),
     };
     int localId;
     var added = 0;
@@ -340,6 +370,15 @@ class SalesSync {
       if (v is List) return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     }
     return const [];
+  }
+
+  /// أي تاريخ من السيرفر → ISO بالتوقيت المحلي (نفس صيغة الفواتير المحلية).
+  static String _localIso(Object? raw) {
+    final text = (raw ?? '').toString().trim();
+    if (text.isEmpty) return DateTime.now().toIso8601String();
+    final parsed = DateTime.tryParse(text.replaceFirst(' ', 'T'));
+    if (parsed == null) return DateTime.now().toIso8601String();
+    return parsed.toLocal().toIso8601String();
   }
 
   static int? _int(Object? v) {

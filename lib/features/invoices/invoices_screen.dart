@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
+import '../../data/auto_sync.dart';
 import '../../data/local_db.dart';
 import '../../data/pricing_math.dart';
 import '../../data/pharmacy_code.dart';
@@ -59,6 +61,22 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     super.initState();
     _load();
     _loadReturnPolicy();
+    // فتح الشاشة = سحب فوري للفواتير من السيرفر عشان فواتير الأجهزة التانية
+    // تبان من غير ما نستنى الدورة، وبعد ما يخلص بنعيد القراءة من المحلي.
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_pullThenReload()));
+  }
+
+  /// سحب مرة واحدة عند فتح الشاشة (بعدين نعيد قراءة المحلي).
+  bool _pulled = false;
+  Future<void> _pullThenReload() async {
+    if (_pulled) return;
+    _pulled = true;
+    try {
+      await AutoSync.instance.pullSoon();
+    } catch (_) {
+      // الخطأ بيتسجل في شريط المزامنة — الشاشة بتعرض المحلي زي ما هو.
+    }
+    if (mounted) await _load();
   }
 
   @override
@@ -67,14 +85,24 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     super.dispose();
   }
 
+  /// فيه فواتير أقدم من النهارده؟ (عشان الشاشة توضّح بدل ما تبان فاضية).
+  bool _hasOlder = false;
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final rows = await widget.returns.invoices(query: _search.text, todayOnly: _todayOnly);
     final total = await widget.returns.invoicesTotal(query: _search.text, todayOnly: _todayOnly);
+    // لو فلتر «النهارده» فاضي، بنشوف لو فيه فواتير أقدم عشان نقول للمستخدم.
+    var older = false;
+    if (_todayOnly && rows.isEmpty) {
+      final all = await widget.returns.invoicesTotal(query: _search.text, todayOnly: false);
+      older = all > 0;
+    }
     if (!mounted) return;
     setState(() {
       _rows = rows;
       _total = total;
+      _hasOlder = older;
       _loading = false;
     });
   }
@@ -141,7 +169,25 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: _loading
                 ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))
                 : _rows.isEmpty
-                    ? EmptyState(tr('مفيش فواتير'), icon: Icons.receipt_long_outlined, onRefresh: _load)
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          EmptyState(tr('مفيش فواتير'), icon: Icons.receipt_long_outlined, onRefresh: _load),
+                          if (_hasOlder) ...[
+                            const SizedBox(height: 8),
+                            Text(tr('فيه فواتير بتاريخ أقدم — اضغط «كل الفواتير» لعرضها'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
+                            TextButton(
+                              onPressed: () {
+                                setState(() => _todayOnly = false);
+                                _load();
+                              },
+                              child: Text(tr('عرض كل الفواتير')),
+                            ),
+                          ],
+                        ],
+                      )
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: _rows.length,
