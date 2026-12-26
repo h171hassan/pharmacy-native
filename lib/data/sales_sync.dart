@@ -48,6 +48,9 @@ class SalesSync {
 
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
+  /// بداية الزمن — `since` أول سحب لما مفيش كيرسور محفوظ.
+  static const String epochSince = '1970-01-01T00:00:00.000Z';
+
   static const String salesKind = 'sales';
   static const String returnsKind = 'returns';
 
@@ -93,7 +96,11 @@ class SalesSync {
         final res = await api.raw('GET', '/api/sales', query: {
           if (branchId != null) 'branch_id': '$branchId',
           if (status != null && status.isNotEmpty) 'status': status,
-          if (since != null) 'since': since,
+          // السيرفر بيحسب التفاضل من `since`. أول سحب (مفيش كيرسور) لازم يبعت
+          // أقدم تاريخ ممكن بدل ما يبعته فاضي — الرد من غير `since` بيرجع صفوف
+          // من غير `server_time` فمفيش كيرسور يتخزن، والتطبيق يفضل ياخد نفس
+          // الصفحة كل مرة.
+          'since': since ?? epochSince,
         });
         final rows = _rows(res);
         final reset = res['reset'] == true;

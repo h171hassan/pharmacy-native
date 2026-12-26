@@ -207,6 +207,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           } else {
             await ActiveBranch.save(restoredUser.branchId);
             if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
+            // المزامنة التلقائية لازم تشتغل برضه على الجلسة المستعادة — من
+            // غير كده (أول فتح بعد ما التطبيق يتقفل) مفيش سحب فواتير ولا رفع
+            // للطابور خالص، وده اللي كان بيخلي فواتير الأجهزة التانية ماتوصلش.
+            AutoSync.instance.start(_api);
+            _startPush();
+            unawaited(_autoBackup());
           }
           _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
           setState(() => _stage = _Stage.home);

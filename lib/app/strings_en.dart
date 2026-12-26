@@ -398,6 +398,10 @@ const Map<String, String> kEnglishStrings = {
   'لا نتائج': 'No results',
   'فيه فواتير بتاريخ أقدم — اضغط «كل الفواتير» لعرضها': 'There are older invoices — tap "All invoices" to show them',
   'عرض كل الفواتير': 'Show all invoices',
+  'تحديث من السيرفر': 'Refresh from server',
+  'تعذر السحب من السيرفر: {error}': 'Could not pull from server: {error}',
+  'تم السحب من السيرفر: {count} فاتورة': 'Pulled from server: {count} invoice(s)',
+
 
   'مرتجع جزئي': 'Partially returned',
   'تعذر سحب الفواتير: {error}': 'Could not pull invoices: {error}',

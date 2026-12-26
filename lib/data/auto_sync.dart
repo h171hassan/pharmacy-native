@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:sqflite/sqflite.dart' show Database;
 import '../app/i18n.dart';
 
 import 'api_client.dart';
@@ -38,6 +39,10 @@ class AutoSync {
   static final AutoSync instance = AutoSync._();
 
   ApiClient? _api;
+
+  /// قاعدة بيانات بديلة للاختبارات (الافتراضي `LocalDb.instance()`).
+  @visibleForTesting
+  static Database? debugDb;
   Timer? _kickTimer;
   Timer? _periodic;
   Timer? _retry;
@@ -237,7 +242,13 @@ class AutoSync {
     if (api == null || _running) return _last;
     _running = true;
     try {
-      final report = await CatalogSync(api: api).pullAll();
+      // سحب الكتالوج لوحده: لو رمى استثناء مش هيوقف سحب الفواتير.
+      PullReport report;
+      try {
+        report = await CatalogSync(api: api, db: debugDb).pullAll();
+      } catch (e) {
+        report = PullReport(error: '$e');
+      }
       // الفواتير والمرتجعات من السيرفر (عشان فاتورة جهاز تظهر على التاني).
       // بتشتغل دايمًا — حتى لو سحب الكتالوج فشل — عشان شاشة الفواتير
       // ماتفضلش فاضية بسبب خطأ في مسار تاني.
@@ -245,7 +256,7 @@ class AutoSync {
       try {
         // من غير فلتر فرع: شاشة الفواتير بتعرض كل الأجهزة وكل الفروع،
         // والفلترة بالفرع بتخلي فواتير فرع تاني تختفي.
-        salesReport = await SalesSync(api: api).pull();
+        salesReport = await SalesSync(api: api, db: debugDb).pull();
       } catch (e) {
         salesReport = SalesPullReport(error: '$e');
       }

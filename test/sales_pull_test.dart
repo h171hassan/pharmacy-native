@@ -116,11 +116,15 @@ void main() {
 
   test('السحب التفاضلي: since بيتبعت والتاني بيرجّع صفر', () async {
     var calls = 0;
+    String? firstSince;
     final mock = MockClient((req) async {
       if (req.url.path == '/api/sales') {
         calls++;
         final since = req.url.queryParameters['since'];
-        final rows = since == null ? [_saleRow()] : <dynamic>[];
+        firstSince ??= since;
+        // أول سحب بيبعت since=1970 (بدل ما يبعته فاضي).
+        final first = since == null || since == SalesSync.epochSince;
+        final rows = first ? [_saleRow()] : <dynamic>[];
         return http.Response(
             jsonEncode({'ok': true, 'rows': rows, 'server_time': '2026-12-26T13:00:00Z'}),
             200,
@@ -131,6 +135,7 @@ void main() {
     final sync = SalesSync(api: _client(mock), db: db);
     await sync.pull();
     expect(await SyncCursor.since(db, SalesSync.salesKind, tenant: 'tt03'), '2026-12-26T13:00:00Z');
+    expect(firstSince, SalesSync.epochSince, reason: 'أول سحب بيبعت بداية الزمن');
 
     final second = await sync.pull();
     expect(calls, 2);

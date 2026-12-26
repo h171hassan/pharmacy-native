@@ -66,6 +66,34 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_pullThenReload()));
   }
 
+  bool _refreshing = false;
+
+  /// زر التحديث: سحب من السيرفر (مش قراءة محلية) وبعدين تحديث الشاشة.
+  Future<void> _refreshFromServer() async {
+    setState(() => _refreshing = true);
+    AutoSyncResult? result;
+    try {
+      result = await AutoSync.instance.pullNow();
+    } catch (e) {
+      result = AutoSyncResult(at: DateTime.now(), error: '$e');
+    }
+    if (!mounted) return;
+    setState(() => _refreshing = false);
+    await _load();
+    if (!mounted) return;
+    final error = result?.error;
+    final sales = result?.sales ?? 0;
+    // لو الفواتير وصلت، بنقول العدد — وأي خطأ تاني (زي الأصناف) بيتحكى معاه
+    // بدل ما يخبّي إن الفواتير اتسحبت فعلًا.
+    final text = sales > 0 || error == null
+        ? trf('تم السحب من السيرفر: {count} فاتورة', {'count': '$sales'}) +
+            (error == null ? '' : ' · $error')
+        : trf('تعذر السحب من السيرفر: {error}', {'error': error});
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 4)),
+    );
+  }
+
   /// سحب مرة واحدة عند فتح الشاشة (بعدين نعيد قراءة المحلي).
   bool _pulled = false;
   Future<void> _pullThenReload() async {
@@ -113,7 +141,15 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('الفواتير والمرتجعات')),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        // زر التحديث = سحب فعلي من السيرفر ثم إعادة قراءة المحلي، والنتيجة
+        // بتظهر في رسالة قصيرة (عدد الفواتير أو نص خطأ السيرفر).
+        actions: [
+          IconButton(
+            onPressed: _refreshing ? null : _refreshFromServer,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: tr('تحديث من السيرفر'),
+          )
+        ],
       ),
       body: Column(
         children: [

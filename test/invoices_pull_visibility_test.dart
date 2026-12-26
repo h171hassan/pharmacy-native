@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/data/api_client.dart';
+import 'package:pharmacy_native/data/auto_sync.dart';
 import 'package:pharmacy_native/data/local_db.dart';
 import 'package:pharmacy_native/data/return_repository.dart';
 import 'package:pharmacy_native/data/sales_sync.dart';
@@ -23,10 +24,10 @@ ApiClient _client(MockClient mock) => ApiClient(
       httpClient: mock,
     )..sessionCookie = 'x';
 
-Map<String, dynamic> _serverSale({String createdAt = '2026-12-26T09:30:00Z'}) => {
-      'id': 601,
-      'client_uuid': 'uuid-601',
-      'invoice_no': 'TT03-000601',
+Map<String, dynamic> _serverSale({String createdAt = '2026-12-26T09:30:00Z', int id = 601}) => {
+      'id': id,
+      'client_uuid': 'uuid-$id',
+      'invoice_no': 'TT03-${id.toString().padLeft(6, '0')}',
       'status': 'completed',
       'payment_method': 'cash',
       'subtotal': 100.0,
@@ -72,7 +73,7 @@ void main() {
     expect(await repo.invoicesTotal(todayOnly: true), 100.0);
   });
 
-  test('كيرسور قديم والمحلي فاضي → السحب بيتصحح نفسه ويطلب من غير since', () async {
+  test('كيرسور قديم والمحلي فاضي → السحب بيتصحح نفسه ويطلب كامل', () async {
     // الحالة اللي بتخلي الشاشة فاضية للأبد: كيرسور متخزن من سحب فاضي.
     await SyncCursor.save(db, SalesSync.salesKind, '2026-12-26T13:00:00Z', tenant: 'tt03');
     final requested = <String>[];
@@ -88,7 +89,8 @@ void main() {
     });
     final report = await SalesSync(api: _client(mock), db: db).pull();
     expect(report.error, isNull);
-    expect(requested.first, isNot(contains('since=')), reason: 'سحب كامل مش تفاضلي');
+    expect(Uri.parse(requested.first).queryParameters['since'], SalesSync.epochSince,
+        reason: 'سحب كامل بيبعت بداية الزمن');
     expect(report.incremental, isFalse);
     expect(report.sales, 1);
   });
@@ -117,12 +119,14 @@ void main() {
     final sync = SalesSync(api: _client(mock), db: db);
     final first = await sync.pull();
     expect(first.error, isNull);
-    expect(urls.first, isNot(contains('since=')), reason: 'أول سحب بعد الترقية كامل');
+    expect(Uri.parse(urls.first).queryParameters['since'], SalesSync.epochSince,
+        reason: 'أول سحب بعد الترقية كامل (من بداية الزمن)');
     expect(await db.query('sales'), hasLength(2), reason: 'فاتورة الجهاز + فاتورة الجهاز التاني');
 
     // السحب اللي بعده تفاضلي عادي بالكيرسور الجديد.
     await sync.pull();
-    expect(urls[1], contains('since='));
+    expect(Uri.parse(urls[1]).queryParameters['since'], isNot(SalesSync.epochSince),
+        reason: 'التاني تفاضلي بالكيرسور');
   });
 
   testWidgets('فلتر «النهارده» فاضي وفيه فواتير أقدم → رسالة وزر «عرض كل الفواتير»', (tester) async {
@@ -160,5 +164,58 @@ void main() {
       await tester.pump();
     });
     expect(find.textContaining('TT03-000077'), findsWidgets);
+  });
+
+  testWidgets('زر التحديث بيعمل سحب فعلي من السيرفر مش قراءة محلية', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final hits = <String>[];
+    var salesCalls = 0;
+    final mock = MockClient((req) async {
+      hits.add(req.url.path);
+      if (req.url.path == '/api/sales') {
+        salesCalls++;
+        // السحب الأول (فتح الشاشة) بيرجّع 601، والتحديث بيرجّع فاتورة جديدة 602.
+        return http.Response(
+            jsonEncode({
+              'ok': true,
+              'rows': [_serverSale(id: salesCalls == 1 ? 601 : 602)],
+              'server_time': '2026-12-26T18:10:00Z',
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      }
+      return http.Response(jsonEncode({'ok': true, 'rows': []}), 200,
+          headers: {'content-type': 'application/json'});
+    });
+    AutoSync.debugDb = db;
+    AutoSync.instance.start(_client(mock));
+    addTearDown(() {
+      AutoSync.instance.stop();
+      AutoSync.debugDb = null;
+    });
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildPharmacyTheme(),
+        home: InvoicesScreen(returns: ReturnRepository(db: db)),
+      ));
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await tester.pump();
+      hits.clear();
+      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    expect(hits, contains('/api/sales'), reason: 'الزر لازم يسحب من السيرفر');
+    expect(find.textContaining('تم السحب من السيرفر'), findsOneWidget);
+    expect(find.textContaining('TT03-000602'), findsWidgets,
+        reason: 'الفاتورة اللي جت من السيرفر بضغطة التحديث');
   });
 }
