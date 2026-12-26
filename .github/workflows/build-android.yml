@@ -138,6 +138,9 @@ jobs:
       - name: Flutter doctor
         run: flutter --version && flutter doctor -v
 
+      - name: Clean stale build artifacts
+        run: flutter clean
+
       - name: Get dependencies
         run: flutter pub get
 

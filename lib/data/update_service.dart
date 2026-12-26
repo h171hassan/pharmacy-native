@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:flutter/services.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -36,7 +35,10 @@ class UpdateInfo {
 /// `{ok, version, build, url, notes, mandatory}` — ولو مش موجود بنعتبره
 /// «مفيش تحديث» من غير ما نزعّل المستخدم.
 class UpdateService {
-  UpdateService({this.api, this.platform});
+  UpdateService({this.api, this.platform, this.openUrl});
+
+  /// فتح لينك التنزيل في المتصفح — قابل للحقن في الاختبارات.
+  final Future<bool> Function(Uri url, {LaunchMode mode})? openUrl;
 
   ApiClient? api;
 
@@ -230,46 +232,10 @@ class UpdateService {
     }
     if (target.isEmpty) return tr('مفيش لينك تنزيل للتحديث');
     try {
-      final ok = await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+      final ok = await (openUrl ?? launchUrl)(Uri.parse(target), mode: LaunchMode.externalApplication);
       return ok ? tr('اتفتح لينك التنزيل في المتصفح — كمّل التنزيل والتثبيت من هناك') : tr('مش قادر أفتح لينك التنزيل');
     } catch (_) {
       return tr('مش قادر أفتح لينك التنزيل');
-    }
-  }
-}
-
-/// جسر أندرويد لتنزيل APK وتشغيل المثبّت (DownloadManager + FileProvider).
-class AppUpdater {
-  static const _channel = MethodChannel('pharmacy_native/updater');
-
-  /// على ويندوز مفيش تثبيت داخل التطبيق — بنفتح لينك التنزيل في المتصفح.
-  static bool get isWindows => Platform.isWindows;
-
-  /// بيرجّع رسالة للمستخدم.
-  static Future<String> startDownload(String url) async {
-    try {
-      final res = await _channel.invokeMethod<String>('downloadAndInstall', {'url': url});
-      return res ?? tr('بيتنزل التحديث…');
-    } catch (e) {
-      return trf('مش قادر أبدأ التنزيل ({error})', {'error': e});
-    }
-  }
-
-  /// هل الإذن «تثبيت تطبيقات غير معروفة» مفعّل؟
-  static Future<bool> canInstall() async {
-    try {
-      return await _channel.invokeMethod<bool>('canInstallPackages') ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// فتح شاشة الإذن للمستخدم.
-  static Future<void> openSettings() async {
-    try {
-      await _channel.invokeMethod<void>('openInstallSettings');
-    } catch (_) {
-      // الشاشة مش متاحة — الرسالة بتظهر للمستخدم في الواجهة.
     }
   }
 }
