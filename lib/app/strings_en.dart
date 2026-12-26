@@ -396,6 +396,9 @@ const Map<String, String> kEnglishStrings = {
   'طلبات توصيل': 'Delivery orders',
   'موردون': 'Suppliers',
   'لا نتائج': 'No results',
+  'سحب تفاضلي من {since}: {rows} صف و{deleted} محذوف': 'Incremental pull since {since}: {rows} rows, {deleted} deleted',
+  'سحب كامل: {rows} صف': 'Full pull: {rows} rows',
+
   'تعذر تنزيل الملف': 'Could not download the file',
   'اتحفظ في: {path}': 'Saved to: {path}',
   'تم حفظ الملف': 'File saved',

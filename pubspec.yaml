@@ -1,7 +1,7 @@
 name: pharmacy_native
 description: "نظام الصيدلية — تطبيق أصلي (Flutter) للاندرويد وويندوز"
 publish_to: 'none'
-version: 1.21.31+79
+version: 1.21.32+80
 
 environment:
   sdk: ^3.14.0

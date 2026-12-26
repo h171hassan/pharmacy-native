@@ -7,6 +7,7 @@ import 'api_client.dart';
 import 'local_db.dart';
 import 'party_models.dart';
 import 'product_models.dart';
+import 'sync_cursor.dart';
 import 'update_service.dart';
 import 'pricing_math.dart';
 import '../app/i18n.dart';
@@ -49,16 +50,41 @@ class ReconcileReport {
 
 /// نتيجة سحب البيانات من السيرفر للتطبيق.
 class PullReport {
-  const PullReport({this.products = 0, this.batches = 0, this.error});
+  const PullReport({
+    this.products = 0,
+    this.batches = 0,
+    this.customers = 0,
+    this.suppliers = 0,
+    this.deleted = 0,
+    this.incremental = false,
+    this.since = '',
+    this.error,
+  });
 
   final int products;
   final int batches;
+  final int customers;
+  final int suppliers;
+
+  /// عدد الصفوف اللي اتعلّمت محذوفة في السحب ده.
+  final int deleted;
+
+  /// السحب كان تفاضلي (السيرفر رجّع اللي اتغير بس) ولا كامل.
+  final bool incremental;
+
+  /// الوقت اللي اتسحب منه (فاضي في السحب الكامل).
+  final String since;
   final String? error;
+
+  /// إجمالي الصفوف اللي نزلت في السحب ده.
+  int get rows => products + batches + customers + suppliers;
 
   String get summary => error != null
       ? trf('تعذر السحب: {error}', {'error': error})
-      : trf('اتسحب {products} صنف و{batches} تشغيلة',
-          {'products': products, 'batches': batches});
+      : incremental
+          ? trf('سحب تفاضلي من {since}: {rows} صف و{deleted} محذوف',
+              {'since': since, 'rows': '$rows', 'deleted': '$deleted'})
+          : trf('سحب كامل: {rows} صف', {'rows': '$rows'});
 }
 
 /// سحب بيانات النظام (أصناف/تشغيلات) من السيرفر للقاعدة المحلية.
@@ -129,16 +155,30 @@ class CatalogSync {
       // الطلبات الأربعة بتتبعت مع بعض — السحب بيخلص في زمن أطول طلب بدل
       // مجموع الطلبات كلها.
       final branchId = await ActiveBranch.current();
+      // السحب التفاضلي: بنبعت آخر وقت سحب ناجح لكل نوع، والسيرفر بيرجّع
+      // اللي اتغير بعده بس (+ `deleted_ids` للمحذوف و`server_time` للمؤشر).
+      // مفيش مؤشر (أول سحب/بعد مسح البيانات) → سحب كامل زي الأول.
+      final tenant = api.tenantSlug;
+      final sinceProducts = await SyncCursor.since(db, 'products', tenant: tenant);
+      final sinceBatches = await SyncCursor.since(db, 'batches', tenant: tenant);
+      final sinceCustomers = await SyncCursor.since(db, 'customers', tenant: tenant);
+      final sinceSuppliers = await SyncCursor.since(db, 'suppliers', tenant: tenant);
       final productsReq = _safe(() => api.raw('GET', '/api/products', query: {
             'all': '1',
             if (branchId != null) 'branch_id': '$branchId',
+            if (sinceProducts != null) 'since': sinceProducts,
           }));
-      final batchesReq = _safe(() => api.raw('GET', '/api/batches'));
-      final customersReq = _safe(() => api.raw('GET', '/api/customers'));
-      final suppliersReq = _safe(() => api.raw('GET', '/api/suppliers'));
+      final batchesReq = _safe(() => api.raw('GET', '/api/batches',
+          query: {if (sinceBatches != null) 'since': sinceBatches}));
+      final customersReq = _safe(() => api.raw('GET', '/api/customers',
+          query: {if (sinceCustomers != null) 'since': sinceCustomers}));
+      final suppliersReq = _safe(() => api.raw('GET', '/api/suppliers',
+          query: {if (sinceSuppliers != null) 'since': sinceSuppliers}));
+      Map<String, dynamic>? productsRes;
       try {
         final full = await productsReq;
         if (full == null) throw StateError('products');
+        productsRes = full;
         final rows = _asList(full['rows']) ??
             _asList(full['products']) ??
             _asList(full['data']) ??
@@ -147,12 +187,21 @@ class CatalogSync {
       } catch (e) {
         productsError = '$e';
       }
+      // سحب تفاضلي؟ الرد فيه اللي اتغير بس، فممنوع نعلّم الباقي إنه اتشال.
+      final incrementalProducts = sinceProducts != null;
       // هل الليستة دي كتالوج كامل من /api/products؟ ساعتها بس نعلّم
       // الأصناف اللي مش موجودة فيها إنها اتشالت من السيرفر.
-      final fullCatalog = productsError == null && productRows.isNotEmpty;
+      final fullCatalog =
+          !incrementalProducts && productsError == null && productRows.isNotEmpty;
       final products = await _upsertProducts(db, productRows,
           pruneMissing: fullCatalog, serverWinsNumbers: serverWinsNumbers);
-      if (products == 0) {
+      var deleted = 0;
+      if (productsRes != null) {
+        deleted += await _applyDeletions(db, 'products', productsRes);
+        await _finishKind(db, 'products', productsRes, sinceProducts, tenant);
+      }
+      // في السحب التفاضلي «صفر صف» معناه مفيش تغيير — مش خطأ.
+      if (products == 0 && !incrementalProducts) {
         return PullReport(
           products: 0,
           error: productsError ?? tr('السيرفر رجّع قائمة أصناف فاضية'),
@@ -163,6 +212,8 @@ class CatalogSync {
         final res = await batchesReq;
         if (res != null) {
           batches = await _upsertBatches(db, (res['rows'] as List?) ?? (res['batches'] as List?) ?? const []);
+          deleted += await _applyDeletions(db, 'batches', res);
+          await _finishKind(db, 'batches', res, sinceBatches, tenant);
         }
       } catch (_) {
         // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول.
@@ -170,13 +221,21 @@ class CatalogSync {
       // العملاء والموردون من مساراتهم الكاملة — bootstrap بيرجع عيّنة بس.
       var customers = (boot['customers'] as List?) ?? const [];
       var suppliers = (boot['suppliers'] as List?) ?? const [];
+      Map<String, dynamic>? customersRes;
+      Map<String, dynamic>? suppliersRes;
       try {
         final c = await customersReq;
-        if (c != null) customers = (c['rows'] as List?) ?? customers;
+        if (c != null) {
+          customersRes = c;
+          customers = (c['rows'] as List?) ?? customers;
+        }
       } catch (_) {}
       try {
         final s = await suppliersReq;
-        if (s != null) suppliers = (s['rows'] as List?) ?? suppliers;
+        if (s != null) {
+          suppliersRes = s;
+          suppliers = (s['rows'] as List?) ?? suppliers;
+        }
       } catch (_) {}
       // العروض وإعدادات التسعير: الإجمالي على السيرفر بيتحسب بالعروض
       // والضريبة والتقريب، فلازم التطبيق يحسب بنفس الطريقة.
@@ -225,12 +284,76 @@ class CatalogSync {
       try {
         await _upsertBranchPrices(db, (boot['branch_prices'] as List?) ?? const []);
       } catch (_) {}
-      await _upsertCustomers(db, customers);
-      await _upsertSuppliers(db, suppliers);
-      return PullReport(products: products, batches: batches);
+      final customersCount = await _upsertCustomers(db, customers);
+      final suppliersCount = await _upsertSuppliers(db, suppliers);
+      if (customersRes != null) {
+        deleted += await _applyDeletions(db, 'customers', customersRes);
+        await _finishKind(db, 'customers', customersRes, sinceCustomers, tenant);
+      }
+      if (suppliersRes != null) {
+        deleted += await _applyDeletions(db, 'suppliers', suppliersRes);
+        await _finishKind(db, 'suppliers', suppliersRes, sinceSuppliers, tenant);
+      }
+      final incremental = sinceProducts != null || sinceBatches != null ||
+          sinceCustomers != null || sinceSuppliers != null;
+      return PullReport(
+        products: products,
+        batches: batches,
+        customers: customersCount,
+        suppliers: suppliersCount,
+        deleted: deleted,
+        incremental: incremental,
+        since: sinceProducts ?? sinceBatches ?? sinceCustomers ?? sinceSuppliers ?? '',
+      );
     } on ApiException catch (e) {
       return PullReport(error: e.message);
     }
+  }
+
+  /// بعد سحب ناجح: بنحفظ وقت السيرفر كمؤشر للسحب الجاي. لو الرد مفيهوش
+  /// `server_time` يبقى السيرفر مش بيدعم التفاضلي → بنعلّمه ونرجع للسحب الكامل
+  /// (من غير أي فقد بيانات).
+  Future<void> _finishKind(
+    Database db,
+    String kind,
+    Map<String, dynamic> res,
+    String? sentSince,
+    String? tenant,
+  ) async {
+    final serverTime = (res['server_time'] ?? res['now'] ?? '').toString().trim();
+    if (serverTime.isEmpty) {
+      if (sentSince != null) await SyncCursor.markUnsupported(db, kind, tenant: tenant);
+      return;
+    }
+    await SyncCursor.save(db, kind, serverTime, tenant: tenant);
+  }
+
+  /// الصفوف اللي السيرفر قال إنها اتشالت (`deleted_ids`) — بنعلّمها محذوفة
+  /// محليًا بدل ما نمسحها (تاريخ الفواتير والحركة بيفضل).
+  Future<int> _applyDeletions(Database db, String kind, Map<String, dynamic> res) async {
+    final raw = res['deleted_ids'] ?? res['deleted'];
+    if (raw is! List || raw.isEmpty) return 0;
+    final ids = <int>[];
+    for (final v in raw) {
+      final id = v is num ? v.toInt() : int.tryParse('$v'.trim());
+      if (id != null && id > 0) ids.add(id);
+    }
+    if (ids.isEmpty) return 0;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    switch (kind) {
+      case 'products':
+        await db.update('products', {'on_server': 0},
+            where: 'server_id IN ($placeholders)', whereArgs: ids);
+      case 'customers':
+        await db.update('customers', {'active': 0},
+            where: 'server_id IN ($placeholders)', whereArgs: ids);
+      case 'suppliers':
+        await db.update('suppliers', {'active': 0},
+            where: 'server_id IN ($placeholders)', whereArgs: ids);
+      case 'batches':
+        await db.delete('batches', where: 'server_id IN ($placeholders)', whereArgs: ids);
+    }
+    return ids.length;
   }
 
   /// بيرجّع الليستة من أي شكل رد (list، أو {rows:[...]}، أو null).
@@ -350,7 +473,8 @@ class CatalogSync {
     return double.tryParse(v.toString().trim()) ?? 0;
   }
 
-  Future<void> _upsertCustomers(Database db, List<dynamic> rows) async {
+  Future<int> _upsertCustomers(Database db, List<dynamic> rows) async {
+    var count = 0;
     for (final raw in rows) {
       if (raw is! Map) continue;
       final customer = Customer.fromApi(raw.cast<String, dynamic>());
@@ -359,17 +483,21 @@ class CatalogSync {
       final existing = await db.query('customers', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
       if (existing.isEmpty) {
         await db.insert('customers', customer.toDb());
+        count++;
       } else {
         final localId = (existing.first['id'] as num).toInt();
         final pending = await db.query('outbox',
             where: "entity = 'customer' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
         if (pending.isNotEmpty) continue;
         await db.update('customers', customer.toDb(), where: 'id = ?', whereArgs: [localId]);
+        count++;
       }
     }
+    return count;
   }
 
-  Future<void> _upsertSuppliers(Database db, List<dynamic> rows) async {
+  Future<int> _upsertSuppliers(Database db, List<dynamic> rows) async {
+    var count = 0;
     for (final raw in rows) {
       if (raw is! Map) continue;
       final supplier = Supplier.fromApi(raw.cast<String, dynamic>());
@@ -378,14 +506,17 @@ class CatalogSync {
       final existing = await db.query('suppliers', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
       if (existing.isEmpty) {
         await db.insert('suppliers', supplier.toDb());
+        count++;
       } else {
         final localId = (existing.first['id'] as num).toInt();
         final pending = await db.query('outbox',
             where: "entity = 'supplier' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
         if (pending.isNotEmpty) continue;
         await db.update('suppliers', supplier.toDb(), where: 'id = ?', whereArgs: [localId]);
+        count++;
       }
     }
+    return count;
   }
 
   Future<int> _upsertBatches(Database db, List<dynamic> rows) async {

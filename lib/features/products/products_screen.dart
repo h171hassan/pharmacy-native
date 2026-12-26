@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app/i18n.dart';
@@ -9,6 +11,7 @@ import 'import_products_screen.dart';
 
 import '../../app/qty_format.dart';
 import '../../app/theme.dart';
+import '../../data/auto_sync.dart';
 import '../../data/catalog_sync.dart';
 import '../../data/api_client.dart';
 import '../../data/product_repository.dart';
@@ -52,6 +55,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void initState() {
     super.initState();
     _load();
+    // فتح الأصناف = سحب فوري (تفاضلي) عشان التعديلات توصل بسرعة.
+    unawaited(AutoSync.instance.pullSoon());
   }
 
   @override

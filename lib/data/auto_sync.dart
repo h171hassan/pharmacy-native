@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import '../app/i18n.dart';
 
 import 'api_client.dart';
@@ -50,7 +52,15 @@ class AutoSync {
   bool get enabled => _api != null;
 
   static const Duration debounce = Duration(seconds: 2);
-  static const Duration periodicEvery = Duration(seconds: 30);
+
+  /// السحب الدوري للكتالوج: كل ١٠ دقايق بدل ٣٠ ثانية.
+  /// الصفوف اللي اتغيرت بس هي اللي بتيجي (سحب تفاضلي)، والحداثة اللي
+  /// المستخدم حاسس بيها بتيجي من [pullSoon] — بعد أي تعديل، وأول ما يرجع
+  /// للتطبيق، وعند فتح الشاشات المهمة.
+  static const Duration periodicEvery = Duration(minutes: 10);
+
+  /// أقل مدة بين سحبين «فوريين» — عشان فتح كذا شاشة ورا بعض مايبقاش كذا طلب.
+  static const Duration quickPullGap = Duration(seconds: 20);
 
   /// إعادة محاولة رفع الطابور وهي فيه عمليات معلّقة.
   static const Duration retryEvery = Duration(seconds: 15);
@@ -58,8 +68,12 @@ class AutoSync {
   /// محاولة كشف رجوع النت وهو مفصول.
   static const Duration probeEvery = Duration(seconds: 10);
 
+  AppLifecycleListener? _lifecycle;
+
   void start(ApiClient api, {Duration? interval}) {
     _api = api;
+    // أول ما المستخدم يرجع للتطبيق: سحب فوري (لو عدّى الحد الأدنى).
+    _lifecycle ??= AppLifecycleListener(onResume: () => unawaited(pullSoon()));
     _periodic?.cancel();
     _periodic = Timer.periodic(interval ?? periodicEvery, (_) => _tick());
     _retry?.cancel();
@@ -77,6 +91,8 @@ class AutoSync {
   }
 
   void stop() {
+    _lifecycle?.dispose();
+    _lifecycle = null;
     _api = null;
     _kickTimer?.cancel();
     _periodic?.cancel();
@@ -107,6 +123,20 @@ class AutoSync {
     } catch (_) {
       // القاعدة لسه بتفتح — المؤقّت هيعوّض.
     }
+  }
+
+  DateTime? _lastQuickPull;
+
+  /// سحب فوري «لو محتاج»: بيتندّه بعد أي تعديل ناجح، وأول ما المستخدم يرجع
+  /// للتطبيق، وعند فتح شاشة بتقرا بيانات. فيه حد أدنى بين السحبين عشان
+  /// مايبقاش في طلب مع كل نقرة.
+  Future<void> pullSoon({Duration gap = quickPullGap}) async {
+    if (_api == null || _running) return;
+    final now = DateTime.now();
+    final last = _lastQuickPull;
+    if (last != null && now.difference(last) < gap) return;
+    _lastQuickPull = now;
+    await pullNow();
   }
 
   /// الدورة الدورية: لو فيه عمليات معلّقة بنرفع الأول، وإلا بنسحب بيانات.
@@ -167,6 +197,11 @@ class AutoSync {
             .recordFailure(firstError ?? trf('فشل مزامنة {count} عملية', {'count': report.failed}));
       }
       if (report.pushed > 0 || report.failed > 0) _controller.add(result);
+      // بعد أي تعديل ناجح: سحب فوري عشان التغيير يظهر على الأجهزة التانية
+      // بنفس سرعة الأول (بدل ما نستنى السحب الدوري).
+      if (report.pushed > 0 && report.failed == 0) {
+        unawaited(pullSoon(gap: const Duration(seconds: 5)));
+      }
       return result;
     } catch (e) {
       final result = AutoSyncResult(at: DateTime.now(), error: e.toString());

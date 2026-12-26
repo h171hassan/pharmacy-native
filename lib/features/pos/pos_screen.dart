@@ -142,6 +142,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
     super.initState();
     // الفرع اللي الشاشة شغالة عليه — سحب الأصناف بيروح للسيرفر بنفس الفرع.
     ActiveBranch.save(widget.branchId);
+    // فتح الكاشير = سحب فوري (تفاضلي) عشان الأسعار والأرصدة تكون محدّثة.
+    unawaited(AutoSync.instance.pullSoon());
     _browseScroll.addListener(() {
       if (_browseScroll.position.pixels >= _browseScroll.position.maxScrollExtent - 200) {
         _loadBrowse();
