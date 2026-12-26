@@ -215,15 +215,24 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: InvoiceDocumentBody(data: data))),
     ));
+    // المستند بقى «نسخة الطباعة» بس — نفس نص الإيصال اللي بيروح للطابعة.
     for (final expected in [
       'صيدلية النور',
       'TT03-000123',
       'أحمد محمود',
-      'بانادول ٥٠٠ × 2 علبة',
+      'بانادول ٥٠٠',
       '600.00',
       'الاسترجاع خلال ٣ أيام بالإيصال',
     ]) {
       expect(find.textContaining(expected), findsWidgets, reason: 'ناقص على الشاشة: $expected');
+    }
+
+    // مفيش تكرار: كل بيانات الفاتورة بتبان **مرة واحدة** في المستند.
+    final printed = formatText(data, width: 40);
+    final shown = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    expect(shown, printed, reason: 'اللي على الشاشة هو نسخة الطباعة بالحرف');
+    for (final field in ['TT03-000123', 'أحمد محمود', 'الاسترجاع خلال ٣ أيام بالإيصال']) {
+      expect(printed.split(field).length - 1, 1, reason: '«$field» متكرر في المطبوع');
     }
   });
 
@@ -326,7 +335,7 @@ void main() {
     await tester.tap(find.text('افتح'));
     await tester.pumpAndSettle();
 
-    expect(find.text('رقم الفاتورة'), findsOneWidget);
+    expect(find.textContaining('فاتورة:'), findsWidgets, reason: 'نسخة الطباعة فيها رقم الفاتورة');
     expect(find.textContaining('TT03-000123'), findsWidgets);
     expect(find.text('نسخ'), findsOneWidget);
     expect(find.text('تمام'), findsOneWidget);
