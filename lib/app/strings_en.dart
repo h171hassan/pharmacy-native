@@ -396,6 +396,11 @@ const Map<String, String> kEnglishStrings = {
   'طلبات توصيل': 'Delivery orders',
   'موردون': 'Suppliers',
   'لا نتائج': 'No results',
+  'مرتجع جزئي': 'Partially returned',
+  'تعذر سحب الفواتير: {error}': 'Could not pull invoices: {error}',
+  'فواتير جديدة من {since}: {rows} صف': 'New invoices since {since}: {rows} rows',
+  'سحب فواتير كامل: {rows} صف': 'Full invoice pull: {rows} rows',
+
   'الحذف نهائي ولا يمكن التراجع عنه. اكتب باسورد حساب المالك للتأكيد.': 'Deletion is permanent and cannot be undone. Enter the owner account password to confirm.',
   'باسورد المالك': 'Owner password',
 

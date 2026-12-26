@@ -1,0 +1,356 @@
+import 'package:sqflite/sqflite.dart' hide Batch;
+
+import 'api_client.dart';
+import 'local_db.dart';
+import 'sync_cursor.dart';
+import '../app/i18n.dart';
+
+/// نتيجة سحب الفواتير والمرتجعات من السيرفر.
+class SalesPullReport {
+  const SalesPullReport({
+    this.sales = 0,
+    this.items = 0,
+    this.returns = 0,
+    this.deleted = 0,
+    this.incremental = false,
+    this.since = '',
+    this.error,
+  });
+
+  final int sales;
+  final int items;
+  final int returns;
+  final int deleted;
+  final bool incremental;
+  final String since;
+  final String? error;
+
+  int get rows => sales + items + returns;
+
+  String get summary => error != null
+      ? trf('تعذر سحب الفواتير: {error}', {'error': error})
+      : incremental
+          ? trf('فواتير جديدة من {since}: {rows} صف', {'since': since, 'rows': '$rows'})
+          : trf('سحب فواتير كامل: {rows} صف', {'rows': '$rows'});
+}
+
+/// سحب الفواتير والمرتجعات من السيرفر (تفاضلي بـ`since`) عشان الفاتورة اللي
+/// بتتعمل على جهاز تظهر على التاني.
+///
+/// **قاعدة أساسية**: السحب ده بيكتب في `sales` / `sale_items` / `returns` بس.
+/// مابيلمسش `products` ولا `batches` ولا أي رصيد — خصم المخزون بيحصل على
+/// السيرفر مرة واحدة، والأرصدة المحلية بتيجي من سحب الأصناف والتشغيلات.
+class SalesSync {
+  SalesSync({required this.api, Database? db}) : _injected = db;
+
+  final ApiClient api;
+  final Database? _injected;
+
+  Future<Database?> get _db async => _injected ?? await LocalDb.instance();
+
+  static const String salesKind = 'sales';
+  static const String returnsKind = 'returns';
+
+  /// سحب الفواتير — عقد السيرفر:
+  /// `GET /api/sales?since=&branch_id=&status=` →
+  /// `{ok, delta, reset, rows:[فاتورة كاملة جوه items], returns:[...],
+  ///   deleted_ids, deleted_return_ids, server_time, truncated?, next_since?}`
+  ///
+  /// - `reset:true` → since أقدم من بداية التشغيل: استبدال كامل للمحلي.
+  /// - `truncated:true` + `next_since` → نكرر لحد ما تختفي.
+  /// - `deleted_ids` → تتحذف من المحلي نهائيًا.
+  Future<SalesPullReport> pull({int? branchId, String? status, int maxPages = 5}) async {
+    final db = await _db;
+    if (db == null) return SalesPullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
+    final tenant = api.tenantSlug;
+    var since = await SyncCursor.since(db, salesKind, tenant: tenant);
+    final startedWith = since;
+    var sales = 0, items = 0, returns = 0, deleted = 0;
+    try {
+      for (var page = 0; page < maxPages; page++) {
+        final res = await api.raw('GET', '/api/sales', query: {
+          if (branchId != null) 'branch_id': '$branchId',
+          if (status != null && status.isNotEmpty) 'status': status,
+          if (since != null) 'since': since,
+        });
+        final rows = _rows(res);
+        final reset = res['reset'] == true;
+        if (reset) {
+          // since أقدم من بداية التشغيل: السيرفر رجّع أحدث 2000 — بنستبدل المحلي.
+          await _clearLocal(db);
+          sales = 0;
+          items = 0;
+          returns = 0;
+        }
+        for (final row in rows) {
+          final applied = await _upsertSale(db, row);
+          sales += applied.sale;
+          items += applied.items;
+        }
+        returns += await _upsertReturns(db, _list(res['returns']));
+        deleted += await _applyDeletions(db, res);
+        final serverTime = (res['server_time'] ?? '').toString().trim();
+        final next = (res['next_since'] ?? '').toString().trim();
+        final cursor = serverTime.isNotEmpty ? serverTime : next;
+        if (cursor.isNotEmpty) {
+          await SyncCursor.save(db, salesKind, cursor, tenant: tenant);
+        } else if (since != null) {
+          await SyncCursor.markUnsupported(db, salesKind, tenant: tenant);
+        }
+        final truncated = res['truncated'] == true && next.isNotEmpty && next != since;
+        if (!truncated) break;
+        since = next;
+      }
+      return SalesPullReport(
+        sales: sales,
+        items: items,
+        returns: returns,
+        deleted: deleted,
+        incremental: startedWith != null,
+        since: startedWith ?? '',
+      );
+    } on ApiException catch (e) {
+      return SalesPullReport(error: e.message);
+    } catch (e) {
+      return SalesPullReport(error: '$e');
+    }
+  }
+
+  /// استبدال كامل (reset): بنمسح الفواتير والمرتجعات المحلية وبنحط اللي جه.
+  Future<void> _clearLocal(Database db) async {
+    await db.delete('sale_items');
+    await db.delete('sales');
+    await db.delete('return_items');
+    await db.delete('returns');
+  }
+
+  /// المحذوف نهائيًا على السيرفر: بيتشال من المحلي (فاتورة أو مرتجع).
+  Future<int> _applyDeletions(Database db, Map<String, dynamic> res) async {
+    var count = 0;
+    final saleIds = _ints(res['deleted_ids']);
+    if (saleIds.isNotEmpty) {
+      final ph = List.filled(saleIds.length, '?').join(',');
+      final locals = await db.query('sales', where: 'server_id IN ($ph)', whereArgs: saleIds, columns: ['id']);
+      for (final row in locals) {
+        final localId = (row['id'] as num).toInt();
+        await db.delete('sale_items', where: 'sale_id = ?', whereArgs: [localId]);
+        await db.delete('sales', where: 'id = ?', whereArgs: [localId]);
+      }
+      count += saleIds.length;
+    }
+    final returnIds = _ints(res['deleted_return_ids']);
+    if (returnIds.isNotEmpty) {
+      final ph = List.filled(returnIds.length, '?').join(',');
+      final locals = await db.query('returns', where: 'server_id IN ($ph)', whereArgs: returnIds, columns: ['id']);
+      for (final row in locals) {
+        final localId = (row['id'] as num).toInt();
+        await db.delete('return_items', where: 'return_id = ?', whereArgs: [localId]);
+        await db.delete('returns', where: 'id = ?', whereArgs: [localId]);
+      }
+      count += returnIds.length;
+    }
+    return count;
+  }
+
+  /// المرتجعات بتيجي كفواتير مستقلة في `returns[]` مربوطة بالأصل بـ`sale_id`.
+  Future<int> _upsertReturns(Database db, List<Map<String, dynamic>> rows) async {
+    var count = 0;
+    for (final row in rows) {
+      final serverId = _int(row['id']);
+      if (serverId == null) continue;
+      final saleServerId = _int(row['sale_id']);
+      final localSale = saleServerId == null
+          ? const <Map<String, Object?>>[]
+          : await db.query('sales', where: 'server_id = ?', whereArgs: [saleServerId], limit: 1);
+      if (localSale.isEmpty) continue; // الفاتورة الأصلية لسه ماسحبناهاش
+      final saleId = (localSale.first['id'] as num).toInt();
+      final existing = await db.query('returns', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+      final payload = <String, Object?>{
+        'server_id': serverId,
+        'sale_id': saleId,
+        'invoice_no': (row['code'] ?? row['invoice_no'] ?? '').toString(),
+        'total': _num(row['total']),
+        'reason': (row['reason'] ?? '').toString(),
+        'user_name': (row['user_name'] ?? '').toString(),
+        'refund_method': (row['refund_method'] ?? 'cash').toString(),
+        'created_at': (row['created_at'] ?? '').toString(),
+      };
+      int localReturnId;
+      if (existing.isEmpty) {
+        localReturnId = await db.insert('returns', payload);
+      } else {
+        localReturnId = (existing.first['id'] as num).toInt();
+        await db.update('returns', payload, where: 'id = ?', whereArgs: [localReturnId]);
+      }
+      final items = row['items'];
+      if (items is List) {
+        for (final e in items.whereType<Map>()) {
+          final item = Map<String, dynamic>.from(e);
+          final productServerId = _int(item['product_id']);
+          final productLocal = productServerId == null
+              ? const <Map<String, Object?>>[]
+              : await db.query('products', where: 'server_id = ?', whereArgs: [productServerId], limit: 1);
+          await db.insert('return_items', {
+            'return_id': localReturnId,
+            'product_id': productLocal.isEmpty ? 0 : (productLocal.first['id'] as num).toInt(),
+            'product_name': (item['product_name'] ?? item['name'] ?? '').toString(),
+            'qty_strips': _num(item['qty_strips']).round(),
+            'price': _num(item['unit_price'] ?? item['price']),
+            'total': _num(item['total']),
+          });
+        }
+      }
+      count++;
+    }
+    return count;
+  }
+
+  /// إدخال/تحديث فاتورة من صف السيرفر — بيرجّع (فاتورة؟ بند؟).
+  Future<({int sale, int items})> _upsertSale(Database db, Map<String, dynamic> row) async {
+    final serverId = _int(row['id']);
+    if (serverId == null) return (sale: 0, items: 0);
+    final clientUuid = (row['client_uuid'] ?? '').toString();
+    // فاتورة اتعملت على الجهاز ده واترفعت: بنلاقيها بالـuuid عشان ما نكرّرهاش.
+    var existing = await db.query('sales', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+    if (existing.isEmpty && clientUuid.isNotEmpty) {
+      existing = await db.query('sales', where: 'client_uuid = ?', whereArgs: [clientUuid], limit: 1);
+    }
+    // العميل بيربط بالمعرّف المحلي (الجدول مفيهوش اسم/تليفون — دول في customers).
+    final customerServerId = _int(row['customer_id']);
+    int? customerLocalId;
+    if (customerServerId != null) {
+      final c = await db.query('customers', where: 'server_id = ?', whereArgs: [customerServerId], limit: 1);
+      if (c.isNotEmpty) customerLocalId = (c.first['id'] as num).toInt();
+    }
+    final payload = <String, Object?>{
+      'server_id': serverId,
+      if (clientUuid.isNotEmpty) 'client_uuid': clientUuid,
+      'invoice_no': (row['invoice_no'] ?? row['code'] ?? '').toString(),
+      'status': (row['status'] ?? 'completed').toString(),
+      'payment_method': (row['payment_method'] ?? '').toString(),
+      'subtotal': _num(row['subtotal']),
+      'discount': _num(row['discount']),
+      'total': _num(row['total']),
+      'paid': _num(row['paid']),
+      'change_due': _num(row['change_due']),
+      'paid_cash': _num(row['paid_cash']),
+      'paid_card': _num(row['paid_card']),
+      'paid_wallet': _num(row['paid_wallet']),
+      'paid_credit': _num(row['paid_credit']),
+      'tax_amount': _num(row['tax_amount']),
+      'rounding_amount': _num(row['rounding_amount']),
+      'user_name': (row['user_name'] ?? row['cashier_name'] ?? '').toString(),
+      if (customerLocalId != null) 'customer_id': customerLocalId,
+      'created_at': (row['created_at'] ?? '').toString(),
+    };
+    int localId;
+    var added = 0;
+    if (existing.isEmpty) {
+      localId = await db.insert('sales', payload);
+      added = 1;
+    } else {
+      localId = (existing.first['id'] as num).toInt();
+      // الفاتورة المرفوعة من الجهاز ده: بنحدّث أرقامها الرسمية من السيرفر
+      // (رقم الفاتورة والحالة والإجماليات) — من غير ما نلمس بنودها.
+      await db.update('sales', payload, where: 'id = ?', whereArgs: [localId]);
+    }
+    final items = await _upsertItems(db, localId, row);
+    return (sale: added, items: items);
+  }
+
+  Future<int> _upsertItems(Database db, int localSaleId, Map<String, dynamic> row) async {
+    final raw = row['items'];
+    if (raw is! List) return 0;
+    var count = 0;
+    for (final e in raw.whereType<Map>()) {
+      final item = Map<String, dynamic>.from(e);
+      final serverItemId = _int(item['id']);
+      final productServerId = _int(item['product_id']);
+      final productLocal = productServerId == null
+          ? const <Map<String, Object?>>[]
+          : await db.query('products', where: 'server_id = ?', whereArgs: [productServerId], limit: 1);
+      final payload = <String, Object?>{
+        'sale_id': localSaleId,
+        'server_id': serverItemId,
+        'product_id': productLocal.isEmpty ? 0 : (productLocal.first['id'] as num).toInt(),
+        'product_name': (item['product_name'] ?? item['name'] ?? '').toString(),
+        'qty_strips': _num(item['qty_strips']),
+        'unit': (item['unit'] ?? 'strip').toString(),
+        'unit_factor': _num(item['unit_factor']),
+        'qty': _num(item['qty']),
+        'price': _num(item['unit_price'] ?? item['price']),
+        'discount': _num(item['discount']),
+        'total': _num(item['total']),
+      };
+      final existing = serverItemId == null
+          ? await db.query('sale_items',
+              where: 'sale_id = ? AND product_id = ?',
+              whereArgs: [localSaleId, payload['product_id']],
+              limit: 1)
+          : await db.query('sale_items', where: 'server_id = ?', whereArgs: [serverItemId], limit: 1);
+      if (existing.isEmpty) {
+        await db.insert('sale_items', payload);
+      } else {
+        await db.update('sale_items', payload, where: 'id = ?', whereArgs: [existing.first['id']]);
+      }
+      count++;
+    }
+    return count;
+  }
+
+  /// بنود فاتورة جاية من جهاز تاني: بتتسحب مرة واحدة عند أول احتياج
+  /// (فتح تفاصيل الفاتورة أو عمل مرتجع) بدل ما نسحب بنود كل الفواتير كل مرة.
+  Future<bool> ensureItems(int localSaleId) async {
+    final db = await _db;
+    if (db == null) return false;
+    final existing = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [localSaleId], limit: 1);
+    if (existing.isNotEmpty) return true;
+    final sale = await db.query('sales', where: 'id = ?', whereArgs: [localSaleId], limit: 1);
+    if (sale.isEmpty) return false;
+    final serverId = _int(sale.first['server_id']);
+    if (serverId == null) return false;
+    try {
+      final res = await api.raw('GET', '/api/sales/$serverId');
+      final order = res['sale'] ?? res['order'] ?? res;
+      if (order is Map) {
+        await _upsertItems(db, localSaleId, Map<String, dynamic>.from(order));
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static List<Map<String, dynamic>> _list(Object? raw) =>
+      raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const [];
+
+  static List<int> _ints(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <int>[];
+    for (final v in raw) {
+      final id = v is num ? v.toInt() : int.tryParse('$v'.trim());
+      if (id != null && id > 0) out.add(id);
+    }
+    return out;
+  }
+
+  static List<Map<String, dynamic>> _rows(Map<String, dynamic> res) {
+    for (final key in const ['rows', 'sales', 'data', 'items']) {
+      final v = res[key];
+      if (v is List) return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    return const [];
+  }
+
+  static int? _int(Object? v) {
+    if (v == null || v == '') return null;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString().trim());
+  }
+
+  static double _num(Object? v) {
+    if (v == null) return 0;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString().trim()) ?? 0;
+  }
+}

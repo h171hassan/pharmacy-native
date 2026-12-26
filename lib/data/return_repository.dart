@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
+import 'sales_sync.dart';
 import 'local_db.dart';
 import 'return_math.dart';
 import '../app/i18n.dart';
@@ -64,6 +65,8 @@ class InvoiceRow {
         return tr('معلّقة');
       case 'cancelled':
         return tr('ملغاة');
+      case 'partial_return':
+        return tr('مرتجع جزئي');
       case 'returned':
         return tr('مرتجعة');
       default:
@@ -167,6 +170,14 @@ class ReturnRepository {
   Future<List<ReturnableLine>> returnableLines(int saleId) async {
     final db = await _db;
     if (db == null) return const [];
+    // فاتورة جاية من جهاز تاني: بنودها بتتسحب أول ما نحتاجها (مرة واحدة).
+    if (api != null) {
+      try {
+        await SalesSync(api: api!, db: db).ensureItems(saleId);
+      } catch (_) {
+        // مفيش نت أو مسار — بنكمّل بالبنود المحلية.
+      }
+    }
     final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
     final returned = await db.rawQuery('''
       SELECT ri.product_id, SUM(ri.qty_strips) AS qty

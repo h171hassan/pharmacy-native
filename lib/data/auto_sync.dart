@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import '../app/i18n.dart';
 
+import 'active_branch.dart';
 import 'api_client.dart';
 import 'catalog_sync.dart';
 import 'local_db.dart';
 import 'net_status.dart';
+import 'sales_sync.dart';
 import 'sync_engine.dart';
 import 'sync_status.dart';
 
@@ -233,6 +235,15 @@ class AutoSync {
     _running = true;
     try {
       final report = await CatalogSync(api: api).pullAll();
+      // الفواتير والمرتجعات من السيرفر (عشان فاتورة جهاز تظهر على التاني).
+      // لو المسار لسه مش موجود على السيرفر بنتجاهله بهدوء.
+      if (report.error == null) {
+        try {
+          await SalesSync(api: api).pull(branchId: await ActiveBranch.current());
+        } catch (_) {
+          // مفيش سحب فواتير على السيرفر — الأصناف والتشغيلات كفاية.
+        }
+      }
       final result = AutoSyncResult(at: DateTime.now(), pulled: report.products, error: report.error);
       _last = result;
       if (report.error == null) {
