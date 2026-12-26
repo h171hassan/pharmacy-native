@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/app_prefs.dart';
 import '../app/i18n.dart';
+import '../app/site_link.dart';
 import '../app/theme.dart';
 import '../data/account_repository.dart';
 import '../data/models.dart';
@@ -44,6 +45,7 @@ class AppSidebar extends StatelessWidget {
     this.onProfileUpdated,
     this.api,
     this.shortcuts = const [],
+    this.openUrl,
   });
 
   final SessionUser user;
@@ -58,6 +60,9 @@ class AppSidebar extends StatelessWidget {
 
   /// أقسام البرنامج — بتظهر في سايدبار حسابات الصيدليات عشان مايبقاش فاضي.
   final List<SidebarShortcut> shortcuts;
+
+  /// فتح رابط خارجي — قابل للحقن في الاختبارات.
+  final Future<bool> Function(Uri url, {LaunchMode mode})? openUrl;
 
   void _push(BuildContext context, Widget screen) {
     Navigator.of(context).pop();
@@ -82,21 +87,22 @@ class AppSidebar extends StatelessWidget {
   }
 
   Future<void> _openSite(BuildContext context) async {
-    final raw = settings.serverUrl.trim();
+    // لينك الصيدلية نفسها (نفس الدومين + `?t=<slug>`) مش السيرفر العام.
+    final link = pharmacySiteUrl(settings);
     final messenger = ScaffoldMessenger.of(context);
-    if (raw.isEmpty) {
+    if (settings.serverUrl.trim().isEmpty) {
       messenger.showSnackBar(SnackBar(content: Text(tr('مفيش عنوان سيرفر محفوظ على الجهاز.'))));
       return;
     }
-    final uri = Uri.tryParse(raw.startsWith('http') ? raw : 'https://$raw');
-    if (uri == null) {
+    final uri = Uri.tryParse(link);
+    if (uri == null || link.isEmpty) {
       messenger.showSnackBar(SnackBar(content: Text(tr('عنوان السيرفر غير صالح.'))));
       return;
     }
     Navigator.of(context).pop();
     var ok = false;
     try {
-      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      ok = await (openUrl ?? launchUrl)(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       ok = false;
     }
