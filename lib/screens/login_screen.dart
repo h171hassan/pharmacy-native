@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../app/i18n.dart';
 
 import '../app/theme.dart';
 import '../data/api_client.dart';
+import '../data/input_rules.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
 
@@ -17,6 +19,7 @@ class LoginScreen extends StatefulWidget {
     this.sessionExpired = false,
     this.onOwnerLogin,
     this.initialOwnerMode = false,
+    this.onChangePharmacy,
   });
 
   final LicenseStatus? license;
@@ -38,6 +41,10 @@ class LoginScreen extends StatefulWidget {
   })? onOwnerLogin;
 
   final bool initialOwnerMode;
+
+  /// الرجوع لاختيار صيدلية تانية — من غير ما المستخدم يفضل محبوس على شاشة
+  /// الدخول (وضع المالك مثلًا).
+  final VoidCallback? onChangePharmacy;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -68,13 +75,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    if (_email.text.trim().isEmpty) {
-      setState(() => _error = tr('أدخل البريد'));
+    // تحقق محلي قبل أي طلب: البريد شكله صح، والـPIN ٤-٨ أرقام.
+    final emailError = InputRules.emailError(_email.text);
+    if (emailError != null) {
+      setState(() => _error = emailError);
       return;
     }
-    if (_usePin ? _pin.text.trim().isEmpty : _password.text.isEmpty) {
-      setState(() => _error = _usePin ? tr('أدخل الـPIN') : tr('أدخل كلمة المرور'));
+    if (_usePin) {
+      final pinError = InputRules.pinError(_pin.text);
+      if (pinError != null) {
+        setState(() => _error = pinError);
+        return;
+      }
+    } else if (_password.text.isEmpty) {
+      setState(() => _error = tr('أدخل كلمة المرور'));
       return;
+    }
+    if (_ownerMode) {
+      final urlError = InputRules.serverUrlError(_server.text);
+      if (urlError != null) {
+        setState(() => _error = urlError);
+        return;
+      }
     }
     setState(() {
       _busy = true;
@@ -217,7 +239,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _pin,
                       keyboardType: TextInputType.number,
                       obscureText: true,
-                      decoration: const InputDecoration(hintText: '••••'),
+                      maxLength: 8,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(8),
+                      ],
+                      decoration: const InputDecoration(hintText: '••••', counterText: ''),
                       onSubmitted: (_) => _submit(),
                     ),
                   ],
@@ -253,6 +280,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            if (!_ownerMode && widget.onChangePharmacy != null)
+              TextButton.icon(
+                onPressed: _busy ? null : widget.onChangePharmacy,
+                icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                label: Text(tr('تغيير الصيدلية')),
+              ),
             const SizedBox(height: 16),
             Text(
                 _ownerMode

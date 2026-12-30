@@ -7,6 +7,7 @@ import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../data/api_client.dart';
 import '../data/local_db.dart';
+import '../data/input_rules.dart';
 import '../data/license_key.dart';
 import '../data/models.dart';
 import '../data/pharmacy_directory.dart';
@@ -58,6 +59,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
   late final _device = TextEditingController(text: widget.settings.deviceName);
   late final _server = TextEditingController(text: widget.settings.serverUrl);
   final _search = TextEditingController();
+  /// كود الصيدلية اليدوي — controller ثابت عشان الكتابة ماتضيعش لما الشاشة
+  /// تتبني تاني (تغيير عنوان الخادم أو فتح الإعدادات المتقدمة).
+  final _manualSlugCtl = TextEditingController();
 
   late final PharmacyDirectory _directory =
       PharmacyDirectory(baseUrl: widget.settings.serverUrl);
@@ -72,7 +76,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   bool _busy = false;
   bool _showAdvanced = false;
   bool _manualSlug = false;
-  bool _obscureKey = false;
+  bool _obscureKey = true;
   String? _error;
 
   /// آخر محاولة تفعيل (محلي/سيرفر) — بتظهر تحت الزرار وفي «تفاصيل التشخيص».
@@ -95,6 +99,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
     _device.dispose();
     _server.dispose();
     _search.dispose();
+    _manualSlugCtl.dispose();
     _directory.dispose();
     super.dispose();
   }
@@ -147,6 +152,22 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    // التحقق المحلي الأول: العنوان واسم الجهاز قبل أي طلب للسيرفر.
+    final urlError = InputRules.serverUrlError(_server.text);
+    if (urlError != null) {
+      _fail(urlError, attempt: _localAttempt(urlError));
+      return;
+    }
+    final nameError = InputRules.deviceNameError(_device.text);
+    if (nameError != null) {
+      _fail(nameError, attempt: _localAttempt(nameError));
+      return;
+    }
+    // محاولة جديدة: النص القديم بتاع «آخر محاولة» مايفضلش معلّق من مرة فاتت.
+    if (_lastAttempt.isNotEmpty) {
+      setState(() => _lastAttempt = '');
+      unawaited(widget.settings.saveActivationAttempt(''));
+    }
     // المالك العام: مفيش مفتاح خالص — بس عنوان السيرفر واسم الجهاز.
     if (_target == LicenseTarget.owner) {
       if (_device.text.trim().isEmpty) {
@@ -347,8 +368,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   FieldLabel(tr('مفتاح الترخيص'), hint: tr('يبدأ بـ PHARM2')),
                   TextField(
                     controller: _key,
-                    minLines: 3,
-                    maxLines: 5,
+                    // الحقل بيبقى ٣-٥ سطور وهو مكشوف (المفتاح طويل)، وسطر
+                    // واحد وهو مقنّع — Flutter بيرفض obscure على متعدد السطور.
+                    minLines: _obscureKey ? 1 : 3,
+                    maxLines: _obscureKey ? 1 : 5,
                     obscureText: _obscureKey,
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.5),
                     decoration: InputDecoration(
@@ -385,6 +408,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   FieldLabel(tr('اسم الجهاز/المكان'), hint: tr('مثال: كاشير الفرع الرئيسي')),
                   TextField(
                     controller: _device,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(InputRules.deviceNameMax),
+                    ],
                     decoration: InputDecoration(hintText: tr('كاشير الفرع الرئيسي')),
                   ),
                   const SizedBox(height: 10),
@@ -658,13 +684,21 @@ class _ActivationScreenState extends State<ActivationScreen> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
-            onPressed: () => setState(() => _manualSlug = !_manualSlug),
+            onPressed: () => setState(() {
+              _manualSlug = !_manualSlug;
+              // فتح الإدخال اليدوي: بيملا الكود المختار الحالي بدل ما يبدأ فاضي.
+              if (_manualSlug && _manualSlugCtl.text.trim().isEmpty) {
+                final slug = _selected?.slug ?? '';
+                if (slug.isNotEmpty) _manualSlugCtl.text = slug;
+              }
+            }),
             child: Text(_manualSlug ? tr('إلغاء الإدخال اليدوي') : tr('إدخال كود الصيدلية يدويًا')),
           ),
         ),
         if (_manualSlug) ...[
           FieldLabel(tr('كود الصيدلية'), hint: 'slug'),
           TextField(
+            controller: _manualSlugCtl,
             textDirection: TextDirection.ltr,
             decoration: const InputDecoration(hintText: 'test-pharmacy'),
             onChanged: (v) => setState(() {
@@ -741,7 +775,9 @@ class _DiagnosticsDialogState extends State<_DiagnosticsDialog> {
       setState(() => _probe = 'GET /api/license/status → 200 · '
           '${tr('الجهاز مفعّل')}: ${_yn(lic.deviceActivated)} · '
           '${tr('الترخيص سليم')}: ${_yn(lic.valid)} · '
-          '${tr('محتاج تفعيل')}: ${_yn(lic.deviceActivationRequired)}');
+          // «محتاج تفعيل» بتتحسب من حالة الجهاز نفسه مش من علم السيرفر،
+          // عشان مايطلعش «محتاج تفعيل: لا» على جهاز مش مفعّل.
+          '${tr('محتاج تفعيل')}: ${_yn(!lic.deviceActivated)}');
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _probe =

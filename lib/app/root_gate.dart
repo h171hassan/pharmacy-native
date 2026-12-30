@@ -622,6 +622,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           initialEmail: _settings.lastEmail,
           sessionExpired: _sessionExpired,
           onLogin: _login,
+          // رجوع لاختيار صيدلية تانية من شاشة الدخول (مكانش فيه مخرج خالص).
+          onChangePharmacy: () => setState(() {
+            _sessionExpired = false;
+            _offlineNote = null;
+            _stage = _Stage.activation;
+          }),
         );
       case _Stage.home:
         final user =
