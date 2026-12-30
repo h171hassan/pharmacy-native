@@ -351,7 +351,11 @@ class CatalogSync {
     final placeholders = List.filled(ids.length, '?').join(',');
     switch (kind) {
       case 'products':
-        await db.update('products', {'on_server': 0},
+        // الصنف اللي السيرفر شايفه محذوف/متوقف بيتعلّم محليًا كمان مش مفعّل،
+        // فما يفضلش ظاهر في الكاشير كأنه قابل للبيع وهو مستحيل يتباع (كان
+        // بيظهر ويفضل مستحيل الصرف لحد ما حد يدوس عليه). لما السيرفر يرجّعه
+        // مفعّل تاني، السحب بيعيد is_active = 1 تلقائيًا.
+        await db.update('products', {'on_server': 0, 'is_active': 0},
             where: 'server_id IN ($placeholders)', whereArgs: ids);
       case 'customers':
         await db.update('customers', {'active': 0},
