@@ -453,10 +453,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   FieldLabel(tr('مفتاح الترخيص'), hint: tr('يبدأ بـ PHARM2')),
                   TextField(
                     controller: _key,
-                    // الحقل بيبقى ٣-٥ سطور وهو مكشوف (المفتاح طويل)، وسطر
-                    // واحد وهو مقنّع — Flutter بيرفض obscure على متعدد السطور.
-                    minLines: _obscureKey ? 1 : 3,
-                    maxLines: _obscureKey ? 1 : 5,
+                    // سطر واحد في الحالتين: Flutter بيرفض obscure على متعدد
+                    // السطور، وتغيير عدد السطور بين الحالتين كان بيخلي الحقل
+                    // يكبر/يتقص فبيبان فاضي على ويندوز. المفتاح الطويل بيتحرّك
+                    // أفقيًا جوه السطر.
+                    minLines: 1,
+                    maxLines: 1,
                     obscureText: _obscureKey,
                     obscuringCharacter: '•',
                     // مفيش `fontFamily` خالص: خط «monospace» مش موجود على
