@@ -20,6 +20,7 @@ class LoginScreen extends StatefulWidget {
     this.onOwnerLogin,
     this.initialOwnerMode = false,
     this.onChangePharmacy,
+    this.ownerPending = false,
   });
 
   final LicenseStatus? license;
@@ -45,6 +46,9 @@ class LoginScreen extends StatefulWidget {
   /// الرجوع لاختيار صيدلية تانية — من غير ما المستخدم يفضل محبوس على شاشة
   /// الدخول (وضع المالك مثلًا).
   final VoidCallback? onChangePharmacy;
+
+  /// وضع المالك قبل أي تسجيل دخول: مفيش تفعيل ولا شارة «مفعّل».
+  final bool ownerPending;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -92,6 +96,8 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     if (_ownerMode) {
+      // خانة فاضية = العنوان الافتراضي، وبنملأها عشان المعروض = المبعوت.
+      if (_server.text.trim().isEmpty) _server.text = _defaultServer;
       final urlError = InputRules.serverUrlError(_server.text);
       if (urlError != null) {
         setState(() => _error = urlError);
@@ -171,6 +177,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
+            // وضع المالك قبل الدخول: مفيش شارة «مفعّل» — الجهاز مش متفعل.
+            if (_ownerMode && widget.ownerPending)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: InfoPill(
+                  text: tr('وضع مالك — لسه ما سجلتش دخول'),
+                  icon: Icons.admin_panel_settings_outlined,
+                  color: PharmColors.warnOf(context),
+                ),
+              ),
             if (widget.offlineNote != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -214,6 +230,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.emailAddress,
                     textDirection: TextDirection.ltr,
                     autofillHints: const [AutofillHints.username],
+                    // خطأ المحاولة السابقة بيتشال أول ما المستخدم يعدّل النص.
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
                     decoration: const InputDecoration(hintText: 'name@pharmacy.com'),
                   ),
                   const SizedBox(height: 14),
@@ -283,7 +303,28 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 10),
             if (!_ownerMode && widget.onChangePharmacy != null)
               TextButton.icon(
-                onPressed: _busy ? null : widget.onChangePharmacy,
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        // تغيير الصيدلية بيمسح ترخيص الجهاز — لازم تأكيد.
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text(tr('تغيير الصيدلية؟')),
+                            content: Text(tr(
+                                'هيتم مسح ترخيص الصيدلية المحفوظ على الجهاز، وهترجع لشاشة اختيار الصيدلية والتفعيل من جديد.')),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: Text(tr('رجوع'))),
+                              FilledButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text(tr('تغيير الصيدلية'))),
+                            ],
+                          ),
+                        );
+                        if (ok == true) widget.onChangePharmacy?.call();
+                      },
                 icon: const Icon(Icons.swap_horiz_rounded, size: 18),
                 label: Text(tr('تغيير الصيدلية')),
               ),

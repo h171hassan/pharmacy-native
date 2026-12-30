@@ -45,11 +45,12 @@ jobs:
           # نضيف الشهادة العامة لجذر الثقة على الـrunner فقط، عشان التحقق يعدي (مش جزء من الـZIP)
           certutil -addstore -f Root $cer | Out-Null
 
-      - name: توقيع pharmacy_native.exe والتحقق منه
+      - name: توقيع كل ملفات PE (exe + dll) مع Timestamp والتحقق منها
         shell: pwsh
         run: |
           $exe = "build\windows\x64\runner\Release\pharmacy_native.exe"
           if (-not (Test-Path $exe)) { throw "الـexe مش موجود: $exe" }
+          $ts = "http://timestamp.digicert.com"
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
                       Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) {
@@ -59,7 +60,16 @@ jobs:
           if (-not $signtool) { throw "signtool.exe مش موجود على الـrunner" }
           Write-Host "signtool: $($signtool.FullName)"
           $pfx = Join-Path $env:RUNNER_TEMP "codesign.p12"
-          & $signtool.FullName sign /f $pfx /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" /fd sha256 /td sha256 "$exe"
+          # كل ملفات PE في مجلد الناتج (الـexe + كل الـDLLs) — مش الـexe بس.
+          $release = "build\windows\x64\runner\Release"
+          $targets = @(Get-ChildItem $release -Recurse -File -Include *.exe,*.dll)
+          Write-Host "PE files to sign: $($targets.Count)"
+          foreach ($t in $targets) {
+            & $signtool.FullName sign /f $pfx /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" /fd sha256 /tr $ts /td sha256 "$($t.FullName)"
+            if ($LASTEXITCODE -ne 0) { throw "فشل توقيع $($t.Name) (exit $LASTEXITCODE)" }
+          }
+          # التحقق على الـexe الرئيسي (نفس الشهادة على الباقي).
+          & $signtool.FullName sign /f $pfx /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" /fd sha256 /tr $ts /td sha256 "$exe"
           if ($LASTEXITCODE -ne 0) { throw "فشل التوقيع (exit $LASTEXITCODE)" }
           $s = Get-AuthenticodeSignature $exe
           Write-Host "status    : $($s.Status)"
@@ -108,17 +118,22 @@ jobs:
           # ٣) الشهادة العامة + ملف التشغيل، بنسخة ASCII كمان عشان الأسماء
           # العربية بتتشوّه في بعض أدوات فك الضغط.
           Copy-Item (Join-Path $env:RUNNER_TEMP "PharmacyNative.cer") -Destination $out -Force
-          Copy-Item ".github\windows\اقرا-قبل-التشغيل.txt" -Destination (Join-Path $out "اقرا-قبل-التشغيل.txt") -Force
+          # ملف واحد بس بالمحتوى العربي (وعربي+إنجليزي في نفس الملف)، باسم
+          # ASCII عشان مايتشوّهش في أدوات فك الضغط.
           Copy-Item ".github\windows\اقرا-قبل-التشغيل.txt" -Destination (Join-Path $out "READ-ME.txt") -Force
 
+          $versionLine = Get-Content pubspec.yaml | Where-Object { $_ -match '^version:' } | Select-Object -First 1
+          $version = ($versionLine -replace '^version:\s*','').Trim()
+          $zipName = "pharmacy-native-windows-$version.zip"
           Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
-          Compress-Archive -Path "$out\*" -DestinationPath "pharmacy-native-windows.zip" -Force
-          Write-Host "zip size: $((Get-Item 'pharmacy-native-windows.zip').Length)"
+          Compress-Archive -Path "$out\*" -DestinationPath $zipName -Force
+          "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "zip: $zipName size: $((Get-Item $zipName).Length)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: pharmacy-native-windows
-          path: pharmacy-native-windows.zip
+          path: pharmacy-native-windows-*.zip
           if-no-files-found: error
 
       - name: Publish Windows ZIP to pharmacy server
@@ -134,7 +149,7 @@ jobs:
           $responsePath = Join-Path $env:RUNNER_TEMP "pharmacy-upload-windows.json"
           $status = & curl.exe -sS -o $responsePath -w "%{http_code}" -X POST `
             -H "Authorization: Bearer $token" `
-            -F "file=@pharmacy-native-windows.zip" `
+            -F "file=@$env:ZIP_NAME" `
             -F "platform=windows" `
             -F "version=$version" `
             -F "notes=CI build" `

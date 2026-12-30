@@ -410,6 +410,19 @@ const Map<String, String> kEnglishStrings = {
   'الـPIN أرقام بس': 'The PIN must be digits only',
   'اسم الجهاز أطول من {n} حرف': 'The device name is longer than {n} characters',
   'تغيير الصيدلية': 'Change pharmacy',
+  'تعذر الاتصال بالسيرفر: {error}': 'Could not reach the server: {error}',
+  'تغيير الصيدلية؟': 'Change pharmacy?',
+  'هيتم مسح ترخيص الصيدلية المحفوظ على الجهاز، وهترجع لشاشة اختيار الصيدلية والتفعيل من جديد.': 'The pharmacy licence saved on this device will be cleared and you will go back to choosing a pharmacy and activating again.',
+
+  'البريد أو PIN غير صحيح': 'The email or PIN is incorrect',
+  'وضع مالك — لسه ما سجلتش دخول': 'Owner mode — not signed in yet',
+
+  'عنوان الخادم مش بيرد — رجعناه للعنوان المحفوظ. اتأكد من العنوان والإنترنت.': 'The server address is not responding — reverted to the saved address. Check the address and your connection.',
+  'عنوان الخادم مش بيرد': 'Server address is not responding',
+  'نسخة التطبيق': 'App version',
+  'نسخة التطبيق: {v}': 'App version: {v}',
+  'مش معروف': 'Unknown',
+
   'متسجل — هيفتح لك بعد الدخول': 'Saved — opens after sign-in',
   'طلب الربط اتسجل على الجهاز. أول ما تسجّل الدخول هتفتح لك شاشة ربط تليجرام.': 'The link request is saved on this device. Once you sign in, the Telegram link screen opens for you.',
 

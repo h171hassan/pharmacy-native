@@ -204,12 +204,17 @@ class InfoPill extends StatelessWidget {
             Icon(icon, size: 15, color: filled ? Colors.white : color),
             const SizedBox(width: 6),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              color: filled ? Colors.white : color,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+          // النص الطويل كان بيطلع بره الشارة (overflow) على العروض الضيقة —
+          // بقى بيلتف جوه الشارة بدل ما يخرج.
+          Flexible(
+            child: Text(
+              text,
+              softWrap: true,
+              style: TextStyle(
+                color: filled ? Colors.white : color,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

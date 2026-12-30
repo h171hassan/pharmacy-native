@@ -92,7 +92,11 @@ void main() {
         ));
     expect(find.text('تغيير الصيدلية'), findsOneWidget);
     await tester.tap(find.text('تغيير الصيدلية'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    // بقى فيه تأكيد قبل التنفيذ (v1.21.40).
+    expect(find.text('تغيير الصيدلية؟'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'تغيير الصيدلية'));
+    await tester.pumpAndSettle();
     expect(changed, 1);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../app/i18n.dart';
 
 import '../app/theme.dart';
@@ -80,6 +81,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
   /// طلب ربط تليجرام اتسجل من شاشة التفعيل (الربط نفسه بعد الدخول).
   bool _telegramPending = false;
+
+  /// نسخة التطبيق ورقم البيلد — بتظهر قبل الدخول وفي التشخيص.
+  String _appVersion = '';
   String? _error;
 
   /// آخر محاولة تفعيل (محلي/سيرفر) — بتظهر تحت الزرار وفي «تفاصيل التشخيص».
@@ -92,6 +96,20 @@ class _ActivationScreenState extends State<ActivationScreen> {
     final saved = widget.settings.tenantSlug;
     if (saved.isNotEmpty) {
       _selected = PharmacyOption(slug: saved, name: saved);
+    }
+    // حالة «ربط تليجرام» بتتحفظ على الجهاز — كانت بتتصفر مع كل إعادة تشغيل.
+    _telegramPending = widget.settings.telegramLinkPending;
+    unawaited(_loadVersion());
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      final build = info.buildNumber.trim();
+      setState(() => _appVersion = build.isEmpty ? info.version : '${info.version}+$build');
+    } catch (_) {
+      // من غير معلومات الحزمة بنسيب السطر فاضي.
     }
   }
 
@@ -134,6 +152,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
         deviceName: _device.text.trim(),
         installId: widget.settings.installId,
         keyLength: LicenseKeyParser.normalize(_key.text).length,
+        appVersion: _appVersion,
         hasLicense: widget.settings.licenseJson != null,
         hasSession: (widget.settings.sessionCookie ?? '').isNotEmpty,
         lastAttempt: _lastAttempt,
@@ -153,8 +172,32 @@ class _ActivationScreenState extends State<ActivationScreen> {
     });
   }
 
+  /// فحص سريع لعنوان الخادم قبل ما يتحفظ: عنوان غلط مايتخزنش أصلًا.
+  /// مهلة قصيرة (٨ ثواني) عشان الشاشة ماتعلّقش زي ما حصل مع example.com.
+  Future<bool> _probeServer(String url) async {
+    final api = ApiClient(baseUrl: url, deviceId: widget.settings.installId, tenantSlug: '');
+    try {
+      await api.raw('GET', '/api/health', timeout: const Duration(seconds: 8));
+      return true;
+    } on ApiException catch (e) {
+      // 404 على /api/health معناه السيرفر موجود وبيرد — كفاية كفحص.
+      return e.status > 0 && e.status != 0;
+    } catch (_) {
+      return false;
+    } finally {
+      api.dispose();
+    }
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    // الخانة الفاضية معناها «استخدم العنوان الافتراضي» — بنملأها فعليًا عشان
+    // اللي معروض يبقى هو اللي بيتبعت (كانت بتفضل فاضية وترفض بشكل متكرر).
+    if (_server.text.trim().isEmpty) {
+      _server.text = widget.settings.serverUrl.trim().isEmpty
+          ? ApiClient.defaultBaseUrl
+          : widget.settings.serverUrl.trim();
+    }
     // التحقق المحلي الأول: العنوان واسم الجهاز قبل أي طلب للسيرفر.
     final urlError = InputRules.serverUrlError(_server.text);
     if (urlError != null) {
@@ -165,6 +208,23 @@ class _ActivationScreenState extends State<ActivationScreen> {
     if (nameError != null) {
       _fail(nameError, attempt: _localAttempt(nameError));
       return;
+    }
+    // العنوان لازم يرد قبل ما يتحفظ — وإلا التطبيق بيفضل يحاول عليه في كل فتح.
+    final url = _server.text.trim();
+    final savedUrl = widget.settings.serverUrl.trim();
+    if (url != savedUrl) {
+      setState(() => _busy = true);
+      final reachable = await _probeServer(url);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!reachable) {
+        _server.text = savedUrl.isEmpty ? ApiClient.defaultBaseUrl : savedUrl;
+        _fail(
+          tr('عنوان الخادم مش بيرد — رجعناه للعنوان المحفوظ. اتأكد من العنوان والإنترنت.'),
+          attempt: _localAttempt(tr('عنوان الخادم مش بيرد')),
+        );
+        return;
+      }
     }
     // محاولة جديدة: النص القديم بتاع «آخر محاولة» مايفضلش معلّق من مرة فاتت.
     if (_lastAttempt.isNotEmpty) {
@@ -194,8 +254,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
         setState(() => _busy = false);
         if (e is ApiException) {
           final status = e.status == 0 ? tr('مفيش اتصال') : '${e.status}';
-          _fail('${tr('السيرفر رفض التفعيل')} ($status): ${e.message}',
-              attempt: 'GET /api/license/status → $status: ${e.message}');
+          // «السيرفر رفض» و«مفيش اتصال» متناقضين — كل حالة ليها رسالة واحدة.
+          final message = e.status == 0
+              ? trf('تعذر الاتصال بالسيرفر: {error}', {'error': e.message})
+              : '${tr('السيرفر رفض التفعيل')} ($status): ${e.message}';
+          _fail(message, attempt: 'GET /api/license/status → $status: ${e.message}');
         } else {
           _fail(trf('حصل خطأ غير متوقع: {error}', {'error': e}),
               attempt: _localAttempt('$e'));
@@ -271,7 +334,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
       _fail(
         e.status == 404
             ? tr('كود الصيدلية غير صحيح — اختار الصيدلية من القائمة تاني.')
-            : '${tr('السيرفر رفض التفعيل')} ($status): ${e.message}',
+            : e.status == 0
+                ? trf('تعذر الاتصال بالسيرفر: {error}', {'error': e.message})
+                : '${tr('السيرفر رفض التفعيل')} ($status): ${e.message}',
         attempt: attempt,
       );
     } catch (e) {
@@ -376,7 +441,15 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     minLines: _obscureKey ? 1 : 3,
                     maxLines: _obscureKey ? 1 : 5,
                     obscureText: _obscureKey,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.5),
+                    obscuringCharacter: '•',
+                    // على ويندوز الخط المونوسبيس مش دايمًا فيه رمز النقطة،
+                    // فالحقل كان بيبان فاضي وهو مقنّع. بنستخدم الخط الافتراضي
+                    // وهو مقنّع، والمونوسبيس لما المفتاح يظهر.
+                    style: TextStyle(
+                      fontFamily: _obscureKey ? null : 'monospace',
+                      fontSize: 12.5,
+                      height: 1.5,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'PHARM2.xxxxxxxx.xxxxxxxx',
                       suffixIcon: IconButton(
@@ -443,7 +516,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     ),
                   ],
                   if (_error != null) ErrorBanner(_error!),
-                  if (_lastAttempt.isNotEmpty)
+                  if (_lastAttempt.isNotEmpty && _target == LicenseTarget.pharmacy)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
@@ -461,6 +534,17 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     onPressed: _submit,
                   ),
                   const SizedBox(height: 14),
+                  if (_appVersion.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Center(
+                        child: Text(
+                          trf('نسخة التطبيق: {v}', {'v': _appVersion}),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10.5),
+                        ),
+                      ),
+                    ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -577,7 +661,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
       child: GestureDetector(
         onTap: () => setState(() {
           _target = value;
+          // كل تبويب بيعرض حالته هو: خطأ/محاولة التبويب التاني مايفضلوش معلّقين.
           _error = null;
+          _lastAttempt = '';
         }),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -651,6 +737,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
         TextField(
           controller: _search,
           onChanged: _onSearchChanged,
+          inputFormatters: [LengthLimitingTextInputFormatter(InputRules.searchMax)],
           decoration: InputDecoration(
             hintText: tr('اسم الصيدلية…'),
             prefixIcon: Icon(Icons.search_rounded, color: PharmColors.mutedOf(context)),
@@ -716,6 +803,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
           TextField(
             controller: _manualSlugCtl,
             textDirection: TextDirection.ltr,
+            inputFormatters: [LengthLimitingTextInputFormatter(InputRules.slugMax)],
             decoration: const InputDecoration(hintText: 'test-pharmacy'),
             onChanged: (v) => setState(() {
               _selected = v.trim().isEmpty ? null : PharmacyOption(slug: v.trim(), name: '');
@@ -737,6 +825,7 @@ class _DiagnosticsDialog extends StatefulWidget {
     required this.deviceName,
     required this.installId,
     required this.keyLength,
+    required this.appVersion,
     required this.hasLicense,
     required this.hasSession,
     required this.lastAttempt,
@@ -747,6 +836,7 @@ class _DiagnosticsDialog extends StatefulWidget {
   final String deviceName;
   final String installId;
   final int keyLength;
+  final String appVersion;
   final bool hasLicense;
   final bool hasSession;
   final String lastAttempt;
@@ -767,6 +857,7 @@ class _DiagnosticsDialogState extends State<_DiagnosticsDialog> {
         tr('كود الصيدلية'): _orEmpty(widget.slug),
         tr('اسم الجهاز/المكان'): _orEmpty(widget.deviceName),
         tr('معرّف التثبيت'): _orEmpty(widget.installId),
+        tr('نسخة التطبيق'): widget.appVersion.isEmpty ? tr('مش معروف') : widget.appVersion,
         tr('مفتاح الترخيص في الخانة'): widget.keyLength == 0
             ? tr('مش محدد')
             : trf('موجود (طول {n})', {'n': '${widget.keyLength}'}),
@@ -790,7 +881,9 @@ class _DiagnosticsDialogState extends State<_DiagnosticsDialog> {
       if (!mounted) return;
       setState(() => _probe = 'GET /api/license/status → 200 · '
           '${tr('الجهاز مفعّل')}: ${_yn(lic.deviceActivated)} · '
-          '${tr('الترخيص سليم')}: ${_yn(lic.valid)} · '
+          // «سليم» بمعنى «سليم ومفعّل» — الترخيص السليم على جهاز مش مفعّل
+          // كان بيطلع «سليم: نعم» وده اللي لخبط حسن.
+          '${tr('الترخيص سليم')}: ${_yn(lic.valid && lic.deviceActivated)} · '
           // «محتاج تفعيل» بتتحسب من حالة الجهاز نفسه مش من علم السيرفر،
           // عشان مايطلعش «محتاج تفعيل: لا» على جهاز مش مفعّل.
           '${tr('محتاج تفعيل')}: ${_yn(!lic.deviceActivated)}');

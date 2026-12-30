@@ -64,6 +64,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
 
   /// الجلسة انتهت فعلًا (مش أول تشغيل) — الشاشة بتقول كده للمستخدم.
   bool _sessionExpired = false;
+
+  /// وضع المالك قبل الدخول: الترخيص معروض بس مش محفوظ ومش «مفعّل».
+  bool _ownerPending = false;
   String _versionLabel = '—';
 
   @override
@@ -363,8 +366,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         code: 'owner_not_ready',
       );
     }
+    // مفيش كتابة ترخيص ولا كاش «مفعّل» قبل نجاح دخول فعلي: وضع المالك قبل
+    // الدخول مش تفعيل. الحالة بتتحفظ بعد الدخول الناجح في [_ownerLogin].
     _license = lic;
-    await _settings.saveLicense(lic);
+    _ownerPending = true;
     if (!mounted) return;
     setState(() {
       _gateMessage = null;
@@ -387,8 +392,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     } on ApiException catch (e) {
       if (e.status == 401) {
         // رسالة واضحة: غالبًا الحساب مش تابع للصيدلية المفعّلة على الجهاز.
+        // وفي وضع PIN الرسالة بتسمّي PIN مش كلمة مرور.
         throw ApiException(
-          LoginGuard.unauthorizedMessage(_settings.tenantSlug),
+          pin.isNotEmpty ? tr('البريد أو PIN غير صحيح') : LoginGuard.unauthorizedMessage(_settings.tenantSlug),
           code: e.code,
           status: e.status,
           data: e.data,
@@ -560,6 +566,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     }
     _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
     await _settings.saveSession(_api.sessionCookie, user);
+    // دلوقتي بس — بعد دخول مالك ناجح — بنحفظ حالة الترخيص على الجهاز.
+    final ownerLicense = _license;
+    if (ownerLicense != null) await _settings.saveLicense(ownerLicense);
+    _ownerPending = false;
     _lastPull = null;
     AutoSync.instance.stop();
     await PushService.instance.stop();
@@ -615,6 +625,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           key: ValueKey('login-$_ownerMode'),
           license: _license,
           initialOwnerMode: _ownerMode,
+          ownerPending: _ownerPending,
           onOwnerLogin: _ownerLogin,
           offlineNote: _sessionExpired
               ? tr('انتهت الجلسة — سجّل الدخول تاني')
@@ -623,11 +634,19 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           sessionExpired: _sessionExpired,
           onLogin: _login,
           // رجوع لاختيار صيدلية تانية من شاشة الدخول (مكانش فيه مخرج خالص).
-          onChangePharmacy: () => setState(() {
-            _sessionExpired = false;
-            _offlineNote = null;
-            _stage = _Stage.activation;
-          }),
+          onChangePharmacy: () async {
+            // تغيير الصيدلية معناه ترخيص الصيدلية القديمة ما بقاش ساري على
+            // الجهاز: بنمسحه عشان التشخيص مايقولش «ترخيص محفوظ: نعم».
+            await _settings.clearActivation();
+            if (!mounted) return;
+            setState(() {
+              _sessionExpired = false;
+              _offlineNote = null;
+              _license = null;
+              _ownerPending = false;
+              _stage = _Stage.activation;
+            });
+          },
         );
       case _Stage.home:
         final user =

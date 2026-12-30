@@ -162,11 +162,19 @@ jobs:
           ls -lh build/app/outputs/flutter-apk/ || true
           ls -lh build/app/outputs/bundle/release/ || true
 
+      - name: اسم الملف برقم النسخة
+        run: |
+          set -e
+          VERSION=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | tr -d '\r')
+          cp build/app/outputs/flutter-apk/app-release.apk "pharmacy-native-$VERSION.apk"
+          echo "APK_NAME=pharmacy-native-$VERSION.apk" >> "$GITHUB_ENV"
+          ls -l "pharmacy-native-$VERSION.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: pharmacy-native-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: pharmacy-native-*.apk
           if-no-files-found: error
 
       - name: Upload AAB
@@ -188,7 +196,7 @@ jobs:
           RESPONSE_FILE="$RUNNER_TEMP/pharmacy-upload-arm64.json"
           STATUS="$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $OIDC_TOKEN" \
-            -F "file=@build/app/outputs/flutter-apk/app-release.apk" \
+            -F "file=@$APK_NAME" \
             -F "platform=android-arm64" \
             -F "version=$VERSION" \
             -F "notes=CI build" \

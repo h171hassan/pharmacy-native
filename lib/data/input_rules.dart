@@ -60,6 +60,10 @@ class InputRules {
 
   /// اسم الجهاز/المكان: مطلوب وبحد أقصى ٦٠ حرف.
   static const int deviceNameMax = 60;
+
+  /// كود الصيدلية (slug) وبحث الصيدلية — نفس الحدود على كل المنصات.
+  static const int slugMax = 48;
+  static const int searchMax = 60;
   static String? deviceNameError(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return tr('أدخل اسم الجهاز/المكان');
