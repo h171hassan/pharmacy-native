@@ -64,7 +64,8 @@ void main() {
       for (final f in root.listSync(recursive: true).whereType<File>()) {
         if (!f.path.endsWith('.dart')) continue;
         final text = f.readAsStringSync();
-        if (text.contains('.workers.dev')) hits.add(f.path);
+        // مسار بنفس الشكل على كل الأنظمة: ويندوز بيرجّع \\ في المسار.
+        if (text.contains('.workers.dev')) hits.add(f.path.replaceAll('\\', '/'));
       }
       // مكان واحد بس: app_config.dart. مفيش قايمة عناوين قديمة ولا عنوان
       // مكتوب تاني في أي شاشة.
