@@ -24,7 +24,18 @@ ApiClient _client(MockClient mock) => ApiClient(
       httpClient: mock,
     )..sessionCookie = 'x';
 
-Map<String, dynamic> _serverSale({String createdAt = '2026-12-26T09:30:00Z', int id = 601}) => {
+/// وقت داخل «النهارده» المحلي دايمًا — الاختبار كان مربوط بتاريخ ثابت
+/// (2026-12-26) فبيفشل في أي يوم تاني.
+String _todayUtc() {
+  final now = DateTime.now();
+  final sinceMidnight = now.difference(DateTime(now.year, now.month, now.day));
+  final back = sinceMidnight.inMinutes > 130
+      ? const Duration(hours: 2)
+      : Duration(minutes: (sinceMidnight.inMinutes - 5).clamp(0, 24 * 60));
+  return now.toUtc().subtract(back).toIso8601String();
+}
+
+Map<String, dynamic> _serverSale({String? createdAt, int id = 601}) => {
       'id': id,
       'client_uuid': 'uuid-$id',
       'invoice_no': 'TT03-${id.toString().padLeft(6, '0')}',
@@ -34,7 +45,7 @@ Map<String, dynamic> _serverSale({String createdAt = '2026-12-26T09:30:00Z', int
       'total': 100.0,
       'paid': 100.0,
       'user_name': 'هدى',
-      'created_at': createdAt,
+      'created_at': createdAt ?? _todayUtc(),
       'items': [
         {'id': 1, 'product_id': 11, 'product_name': 'بانادول', 'qty_strips': 2, 'unit_price': 50.0, 'total': 100.0},
       ],
@@ -52,8 +63,9 @@ void main() {
   tearDown(() async => db.close());
 
   test('تاريخ السيرفر بـUTC بيتحوّل محلي — الفاتورة تبان في فلتر «النهارده»', () async {
+    final ts = _todayUtc();
     final mock = MockClient((req) async => http.Response(
-        jsonEncode({'ok': true, 'rows': [_serverSale()], 'server_time': '2026-12-26T13:00:00Z'}),
+        jsonEncode({'ok': true, 'rows': [_serverSale(createdAt: ts)], 'server_time': '2026-12-26T13:00:00Z'}),
         200,
         headers: {'content-type': 'application/json; charset=utf-8'}));
     final report = await SalesSync(api: _client(mock), db: db).pull();
@@ -63,7 +75,7 @@ void main() {
     final stored = (await db.query('sales')).single;
     final created = DateTime.parse(stored['created_at'] as String);
     expect(created.isUtc, isFalse, reason: 'التخزين بالتوقيت المحلي');
-    expect(created, DateTime.parse('2026-12-26T09:30:00Z').toLocal());
+    expect(created, DateTime.parse(ts).toLocal());
 
     // الفلتر نصّي على منتصف ليل النهارده المحلي — لازم يلاقيها.
     final repo = ReturnRepository(db: db);
