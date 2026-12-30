@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
+import '../../data/permissions.dart';
 import '../../data/amount_reader.dart';
 import '../../data/api_client.dart';
 import '../../data/opening_repository.dart';
@@ -32,7 +33,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
   bool _loading = true;
   String? _error;
 
-  bool get _allowed => const {'owner', 'manager'}.contains(widget.role);
+  bool get _allowed => Permissions.seesAccounting(widget.role);
 
   @override
   void initState() {

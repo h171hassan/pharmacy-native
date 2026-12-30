@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
+import '../../data/permissions.dart';
 import '../../data/api_client.dart';
 import '../../widgets/common.dart';
 
@@ -35,7 +36,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   DateTime? _from;
   DateTime? _to;
 
-  bool get _allowed => const {'owner', 'manager'}.contains(widget.role);
+  bool get _allowed => Permissions.seesAuditLog(widget.role);
 
   @override
   void initState() {

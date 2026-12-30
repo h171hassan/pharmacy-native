@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
+import '../../data/permissions.dart';
 import '../../data/api_client.dart';
 import '../../data/export_service.dart';
 import '../../data/tools_repository.dart';
@@ -302,7 +303,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   icon: const Icon(Icons.table_view_outlined, size: 18),
                   label: Text(tr('تصدير الأصناف CSV')),
                 ),
-                if (widget.role == 'owner')
+                // كانت للمالك بس — المدير بيشوف كل حاجة زي المالك.
+                if (Permissions.canExportFullBackup(widget.role))
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _export('/api/export/backup.json'),
                     icon: const Icon(Icons.description_outlined, size: 18),

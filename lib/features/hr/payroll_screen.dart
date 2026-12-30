@@ -3,6 +3,7 @@ import '../../app/i18n.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme.dart';
+import '../../data/permissions.dart';
 import '../../data/payroll_repository.dart';
 import 'employee_detail_screen.dart';
 import '../../widgets/common.dart';
@@ -31,7 +32,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
   String? _error;
   String? _notice;
 
-  bool get _allowed => const {'owner', 'manager'}.contains(widget.role);
+  bool get _allowed => Permissions.seesExpenses(widget.role);
   String get _period => PayrollRepository.monthOf(_month);
 
   @override

@@ -6,6 +6,7 @@ import '../../app/i18n.dart';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
+import '../../data/permissions.dart';
 import '../../data/import_service.dart';
 import 'import_products_screen.dart';
 
@@ -136,7 +137,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   /// الاستيراد من المالك/المدير بس.
-  bool get _canImport => const {'owner', 'manager'}.contains(widget.role);
+  bool get _canImport => Permissions.seesInventoryValue(widget.role);
 
   Future<void> _openImport() async {
     await Navigator.of(context).push(MaterialPageRoute(
