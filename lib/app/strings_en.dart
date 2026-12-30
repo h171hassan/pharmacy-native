@@ -410,6 +410,8 @@ const Map<String, String> kEnglishStrings = {
   'الـPIN أرقام بس': 'The PIN must be digits only',
   'اسم الجهاز أطول من {n} حرف': 'The device name is longer than {n} characters',
   'تغيير الصيدلية': 'Change pharmacy',
+  'الجهاز لسه مش مفعّل': 'The device is not activated yet',
+
   'تعذر الاتصال بالسيرفر: {error}': 'Could not reach the server: {error}',
   'تغيير الصيدلية؟': 'Change pharmacy?',
   'هيتم مسح ترخيص الصيدلية المحفوظ على الجهاز، وهترجع لشاشة اختيار الصيدلية والتفعيل من جديد.': 'The pharmacy licence saved on this device will be cleared and you will go back to choosing a pharmacy and activating again.',

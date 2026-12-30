@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../app/i18n.dart';
 
 import '../app/theme.dart';
@@ -64,9 +67,29 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
   String? _error;
   late bool _ownerMode = widget.initialOwnerMode;
+
+  /// نسخة التطبيق — باينة في شاشة الدخول كمان، مش في التفعيل والتشخيص بس.
+  String _appVersion = '';
   late final _server = TextEditingController(text: _defaultServer);
 
   String get _defaultServer => 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadVersion());
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      final build = info.buildNumber.trim();
+      setState(() => _appVersion = build.isEmpty ? info.version : '${info.version}+$build');
+    } catch (_) {
+      // من غير معلومات الحزمة بنسيب السطر فاضي.
+    }
+  }
 
   @override
   void dispose() {
@@ -329,10 +352,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 label: Text(tr('تغيير الصيدلية')),
               ),
             const SizedBox(height: 16),
+            if (_appVersion.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  trf('نسخة التطبيق: {v}', {'v': _appVersion}),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10.5),
+                ),
+              ),
             Text(
                 _ownerMode
                     ? tr('دخول المالك العام — من غير تفعيل جهاز')
-                    : trf('الجهاز مفعّل · {name}', {'name': lic?.clientName ?? ''}),
+                    // «مفعّل» بتتقال لما الجهاز فعلًا مفعّل — مش على طول.
+                    : (lic?.deviceActivated == true
+                        ? trf('الجهاز مفعّل · {name}', {'name': lic?.clientName ?? ''})
+                        : tr('الجهاز لسه مش مفعّل')),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
         ),

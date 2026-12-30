@@ -115,12 +115,33 @@ jobs:
             if (-not (Test-Path (Join-Path $out $must))) { throw "مكتبة VC++ مطلوبة ومش موجودة: $must" }
           }
 
-          # ٣) الشهادة العامة + ملف التشغيل، بنسخة ASCII كمان عشان الأسماء
+          # ٣) dartjni.dll: مستورد من حزمة jni الجوّانية، بيستورد jvm.dll
+          # اللي مش بنشحنه ومفيش أي plugin على ويندوز بيسجّله. لو jvm.dll
+          # مش موجود، الملف ده مش بيتحمّل أصلًا — بنشيله من الحزمة.
+          $dartjni = Join-Path $out "dartjni.dll"
+          if ((Test-Path $dartjni) -and -not (Test-Path (Join-Path $out "jvm.dll"))) {
+            Remove-Item $dartjni -Force
+            Write-Host "removed dartjni.dll (imports jvm.dll which is not shipped; not registered as a Windows plugin)"
+          }
+
+          # ٤) الشهادة العامة + ملف التشغيل، بنسخة ASCII كمان عشان الأسماء
           # العربية بتتشوّه في بعض أدوات فك الضغط.
-          Copy-Item (Join-Path $env:RUNNER_TEMP "PharmacyNative.cer") -Destination $out -Force
+          # الشهادة نفسها مش بتتحط في الـZIP — بنكتب بصمتها في الـReadme بس.
+          $cerPath = Join-Path $env:RUNNER_TEMP "PharmacyNative.cer"
+          $cerSha = (Get-FileHash $cerPath -Algorithm SHA256).Hash.ToLower()
+          $cerThumb = $env:CERT_THUMBPRINT
+          Write-Host "cert sha256: $cerSha thumbprint: $cerThumb"
           # ملف واحد بس بالمحتوى العربي (وعربي+إنجليزي في نفس الملف)، باسم
           # ASCII عشان مايتشوّهش في أدوات فك الضغط.
           Copy-Item ".github\windows\اقرا-قبل-التشغيل.txt" -Destination (Join-Path $out "READ-ME.txt") -Force
+          # بصمة الشهادة في آخر الملف — عشان المستخدم يقدر يتأكد من الملف اللي نزّله.
+          Add-Content -Path (Join-Path $out "READ-ME.txt") -Encoding utf8 -Value @(
+            "",
+            "----------------------------------------------------------------",
+            "بصمة شهادة التوقيع (SHA-256): $cerSha",
+            "بصمة الشهادة (Thumbprint): $cerThumb",
+            "الملف PharmacyNative.cer مش موجود في الـZIP — البصمة دي هي اللي تتأكد منها."
+          )
 
           $versionLine = Get-Content pubspec.yaml | Where-Object { $_ -match '^version:' } | Select-Object -First 1
           $version = ($versionLine -replace '^version:\s*','').Trim()

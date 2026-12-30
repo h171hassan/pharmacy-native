@@ -82,6 +82,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
   /// طلب ربط تليجرام اتسجل من شاشة التفعيل (الربط نفسه بعد الدخول).
   bool _telegramPending = false;
 
+  /// رسالة السبب الجاية من البوابة بتتعرض لحد ما المستخدم يتفاعل، وبعدها
+  /// بترجع إرشادات الشاشة العادية (كانت بتفضل عالقة بعد إعادة التشغيل).
+  bool _reasonDismissed = false;
+
   /// نسخة التطبيق ورقم البيلد — بتظهر قبل الدخول وفي التشخيص.
   String _appVersion = '';
   String? _error;
@@ -123,6 +127,19 @@ class _ActivationScreenState extends State<ActivationScreen> {
     _manualSlugCtl.dispose();
     _directory.dispose();
     super.dispose();
+  }
+
+  /// تصحيح أي حقل بيشيل شريط الخطأ والسنيك بار فورًا — كان السنيك بار بيفضل
+  /// ظاهر ٧ ثواني بعد ما المستخدم يصحح القيمة.
+  void _clearErrors() {
+    if (_error == null && _lastAttempt.isEmpty) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      return;
+    }
+    setState(() {
+      _error = null;
+    });
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
 
   /// فشل محلي أو من السيرفر: رسالة واضحة في الشاشة + سنيك بار (مش بيتغطى
@@ -419,7 +436,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   ),
                   SizedBox(height: 12),
                   Text(
-                    widget.reason ??
+                    (!_reasonDismissed ? widget.reason : null) ??
                         (_target == LicenseTarget.owner
                             ? tr('الوضع ده للمالك العام: مفيش مفتاح ترخيص، هتدخل بحسابك على السيرفر بعد كده.')
                             : tr('اختار الصيدلية، وأدخل مفتاح الترخيص واسم الجهاز عشان تفعّل السيستم.')),
@@ -442,13 +459,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     maxLines: _obscureKey ? 1 : 5,
                     obscureText: _obscureKey,
                     obscuringCharacter: '•',
-                    // على ويندوز الخط المونوسبيس مش دايمًا فيه رمز النقطة،
-                    // فالحقل كان بيبان فاضي وهو مقنّع. بنستخدم الخط الافتراضي
-                    // وهو مقنّع، والمونوسبيس لما المفتاح يظهر.
-                    style: TextStyle(
-                      fontFamily: _obscureKey ? null : 'monospace',
+                    // مفيش `fontFamily` خالص: خط «monospace» مش موجود على
+                    // ويندوز، والبديل كان بيرسم فراغ — فالحقل يبان فاضي وهو
+                    // مقنّع أو مكشوف. التباعد بالحروف بدل الخط.
+                    style: const TextStyle(
                       fontSize: 12.5,
                       height: 1.5,
+                      letterSpacing: 1.2,
                     ),
                     decoration: InputDecoration(
                       hintText: 'PHARM2.xxxxxxxx.xxxxxxxx',
@@ -459,7 +476,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         onPressed: () => setState(() => _obscureKey = !_obscureKey),
                       ),
                     ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) {
+                      _clearErrors();
+                      setState(() {});
+                    },
                   ),
                   if (parsed.isOfficial && (parsed.clientName ?? '').trim().isNotEmpty)
                     Padding(
@@ -484,6 +504,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   FieldLabel(tr('اسم الجهاز/المكان'), hint: tr('مثال: كاشير الفرع الرئيسي')),
                   TextField(
                     controller: _device,
+                    onChanged: (_) => _clearErrors(),
                     inputFormatters: [
                       LengthLimitingTextInputFormatter(InputRules.deviceNameMax),
                     ],
@@ -511,6 +532,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     TextField(
                       controller: _server,
                       textDirection: TextDirection.ltr,
+                      onChanged: (_) => _clearErrors(),
                       style: const TextStyle(fontSize: 12.5),
                       decoration: InputDecoration(hintText: ApiClient.defaultBaseUrl),
                     ),
@@ -551,14 +573,26 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       Icon(Icons.fingerprint, size: 15, color: PharmColors.mutedOf(context)),
                       const SizedBox(width: 6),
                       Flexible(
-                        // معرّف التثبيت طويل (UUID) — كان بيتقص بـellipsis في
-                        // RTL. بقى بيلتف على أكتر من سطر والأرقام LTR.
-                        child: Text(
-                          trf('معرّف التثبيت: {id}', {'id': widget.settings.installId}),
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.left,
-                          softWrap: true,
-                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10.5, height: 1.5),
+                        // التسمية والقيمة منفصلين: النص المخلوط في سطر واحد
+                        // كان بيتشوّه في RTL. القيمة لوحدها في اتجاه LTR.
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(tr('معرّف التثبيت'),
+                                style: TextStyle(
+                                    color: PharmColors.mutedOf(context), fontSize: 10.5)),
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                widget.settings.installId,
+                                softWrap: true,
+                                style: TextStyle(
+                                    color: PharmColors.mutedOf(context),
+                                    fontSize: 10.5,
+                                    height: 1.5),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -661,9 +695,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
       child: GestureDetector(
         onTap: () => setState(() {
           _target = value;
-          // كل تبويب بيعرض حالته هو: خطأ/محاولة التبويب التاني مايفضلوش معلّقين.
+          // كل تبويب بيعرض حالته هو: خطأ/محاولة/سبب التبويب التاني مايفضلوش
+          // معلّقين، والشاشة ترجع لإرشاداتها.
           _error = null;
           _lastAttempt = '';
+          _reasonDismissed = true;
         }),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),

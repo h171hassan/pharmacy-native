@@ -125,7 +125,9 @@ void main() {
     await tester.tap(find.text('تفاصيل التشخيص'));
     await tester.pumpAndSettle();
 
-    expect(find.text('install-abc-123'), findsOneWidget);
+    // v1.21.41: المعرّف بقى ظاهر كمان في سطر مستقل على شاشة التفعيل (LTR)،
+    // فممكن يظهر أكتر من مرة — المهم إنه ظاهر ومقروء.
+    expect(find.text('install-abc-123'), findsWidgets);
     expect(find.text('test-pharmacy'), findsWidgets);
     expect(find.text('كاشير 1'), findsWidgets);
     expect(find.text('مفيش محاولة لسه'), findsOneWidget);

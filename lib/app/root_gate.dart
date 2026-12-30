@@ -177,7 +177,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       );
       if (decision == StartupScreen.activation) {
         setState(() {
-          _gateMessage = lic.gateReason;
+          // مفيش رسالة قديمة بتتعلّق على شاشة التفعيل: السبب بيتعرض لحظة
+          // المحاولة بس، وإعادة التشغيل بترجع للإرشادات.
+          _gateMessage = null;
           _stage = _Stage.activation;
         });
         return;
@@ -370,6 +372,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     // الدخول مش تفعيل. الحالة بتتحفظ بعد الدخول الناجح في [_ownerLogin].
     _license = lic;
     _ownerPending = true;
+    // بعد «متابعة للدخول» من تبويب المالك، شاشة الدخول تفتح في وضع المالك —
+    // مش دخول صيدلية، ومفيش شارة «مفعّل» قبل تسجيل دخول فعلي.
+    _ownerMode = true;
     if (!mounted) return;
     setState(() {
       _gateMessage = null;
@@ -642,6 +647,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
             setState(() {
               _sessionExpired = false;
               _offlineNote = null;
+              _gateMessage = null;
               _license = null;
               _ownerPending = false;
               _stage = _Stage.activation;

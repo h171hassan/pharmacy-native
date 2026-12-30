@@ -165,10 +165,13 @@ jobs:
       - name: اسم الملف برقم النسخة
         run: |
           set -e
-          VERSION=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | tr -d '\r')
-          cp build/app/outputs/flutter-apk/app-release.apk "pharmacy-native-$VERSION.apk"
-          echo "APK_NAME=pharmacy-native-$VERSION.apk" >> "$GITHUB_ENV"
-          ls -l "pharmacy-native-$VERSION.apk"
+          # الاسم برقم النسخة اللي التطبيق بيعرضه فعلًا: versionName-versionCode
+          # (كان بياخد رقم pubspec اللي هو مش رقم الأندرويد).
+          NAME="${{ steps.ver.outputs.name }}"
+          CODE="${{ steps.ver.outputs.code }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "pharmacy-native-$NAME-$CODE.apk"
+          echo "APK_NAME=pharmacy-native-$NAME-$CODE.apk" >> "$GITHUB_ENV"
+          ls -l "pharmacy-native-$NAME-$CODE.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
