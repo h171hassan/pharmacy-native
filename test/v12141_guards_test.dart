@@ -75,6 +75,27 @@ void main() {
     expect(dir.textDirection, TextDirection.ltr);
   });
 
+  testWidgets('زر «تغيير الصيدلية» موجود في وضع المالك كمان', (tester) async {
+    var changed = 0;
+    await pump(
+        tester,
+        LoginScreen(
+          license: null,
+          offlineNote: null,
+          initialEmail: '',
+          initialOwnerMode: true,
+          ownerPending: true,
+          onLogin: ({required email, required password, required pin}) async {},
+          onChangePharmacy: () => changed++,
+        ));
+    expect(find.text('تغيير الصيدلية'), findsOneWidget);
+    await tester.tap(find.text('تغيير الصيدلية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تغيير الصيدلية'));
+    await tester.pumpAndSettle();
+    expect(changed, 1);
+  });
+
   testWidgets('رقم النسخة باين في شاشة الدخول', (tester) async {
     await pump(
         tester,

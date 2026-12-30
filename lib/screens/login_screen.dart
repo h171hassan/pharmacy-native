@@ -324,7 +324,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            if (!_ownerMode && widget.onChangePharmacy != null)
+            // المخرج موجود في وضع المالك كمان — من غيره المستخدم بيتحبس على
+            // شاشة دخول المالك (نفس الفخ اللي اتصلح قبل كده).
+            if (widget.onChangePharmacy != null)
               TextButton.icon(
                 onPressed: _busy
                     ? null

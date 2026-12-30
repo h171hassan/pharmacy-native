@@ -36,12 +36,14 @@ void main() {
           (f) => (f.decoration?.hintText ?? '').startsWith('PHARM2'));
 
     expect(keyField().obscureText, isTrue);
-    expect(keyField().style?.fontFamily, isNull, reason: 'الخط الافتراضي وهو مقنّع');
+    // v1.21.41: مفيش fontFamily خالص في الحالتين — خط «monospace» مش موجود
+    // على ويندوز والبديل كان بيرسم فراغ فيبان الحقل فاضي.
+    expect(keyField().style?.fontFamily, isNull, reason: 'مفيش خط مخصص وهو مقنّع');
 
     await tester.tap(find.byTooltip('إظهار'));
     await tester.pump();
     expect(keyField().obscureText, isFalse);
-    expect(keyField().style?.fontFamily, 'monospace', reason: 'المونوسبيس لما يظهر');
+    expect(keyField().style?.fontFamily, isNull, reason: 'ولا لما يظهر كمان');
   });
 
   testWidgets('تغيير الصيدلية بيطلب تأكيد قبل ما ينفّذ', (tester) async {
