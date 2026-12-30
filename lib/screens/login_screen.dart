@@ -22,6 +22,7 @@ class LoginScreen extends StatefulWidget {
     this.sessionExpired = false,
     this.onOwnerLogin,
     this.initialOwnerMode = false,
+    this.initialServerUrl = '',
     this.onChangePharmacy,
     this.ownerPending = false,
   });
@@ -42,9 +43,14 @@ class LoginScreen extends StatefulWidget {
     required String serverUrl,
     required String email,
     required String password,
+    required String pin,
   })? onOwnerLogin;
 
   final bool initialOwnerMode;
+
+  /// عنوان السيرفر المحفوظ على الجهاز — بيتحط جاهز في خانة دخول المالك.
+  /// (كانت بتبدأ بالعنوان الافتراضي دايمًا، فالعنوان المحفوظ يبان إنه رجع لوحده.)
+  final String initialServerUrl;
 
   /// الرجوع لاختيار صيدلية تانية — من غير ما المستخدم يفضل محبوس على شاشة
   /// الدخول (وضع المالك مثلًا).
@@ -70,9 +76,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// نسخة التطبيق — باينة في شاشة الدخول كمان، مش في التفعيل والتشخيص بس.
   String _appVersion = '';
-  late final _server = TextEditingController(text: _defaultServer);
+  late final _server = TextEditingController(
+      text: widget.initialServerUrl.trim().isEmpty ? _defaultServer : widget.initialServerUrl.trim());
 
-  String get _defaultServer => 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev';
+  /// عنوان السيرفر الرسمي من مكان واحد (AppConfig) — مفيش عنوان مكتوب هنا.
+  String get _defaultServer => ApiClient.defaultBaseUrl;
 
   @override
   void initState() {
@@ -141,7 +149,10 @@ class _LoginScreenState extends State<LoginScreen> {
         await ownerLogin(
           serverUrl: _server.text.trim(),
           email: _email.text.trim(),
-          password: _password.text,
+          // في وضع PIN الخانة الظاهرة هي PIN: بنبعت PIN ومفيش كلمة مرور خالص،
+          // بدل ما نبعت كلمة مرور فاضية والـPIN يتجاهل.
+          password: _usePin ? '' : _password.text,
+          pin: _usePin ? _pin.text.trim() : '',
         );
       } else {
         await widget.onLogin(
@@ -266,6 +277,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _password,
                       obscureText: _obscure,
                       autofillHints: const [AutofillHints.password],
+                      // خطأ المحاولة السابقة بيتشال أول ما المستخدم يعدّل النص.
+                      onChanged: (_) {
+                        if (_error != null) setState(() => _error = null);
+                      },
                       decoration: InputDecoration(
                         hintText: '••••••••',
                         suffixIcon: IconButton(
@@ -283,6 +298,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       keyboardType: TextInputType.number,
                       obscureText: true,
                       maxLength: 8,
+                      // شريط الخطأ القصير كان بيفضل ظاهر بعد ما المستخدم يصحّح
+                      // الـPIN — بيتشال دلوقتي مع أول تعديل زي خانة البريد.
+                      onChanged: (_) {
+                        if (_error != null) setState(() => _error = null);
+                      },
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(8),
@@ -358,8 +378,9 @@ class _LoginScreenState extends State<LoginScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  trf('نسخة التطبيق: {v}', {'v': _appVersion}),
-                  textDirection: TextDirection.ltr,
+                  // الأرقام معزولة LTR جوه جملة عربية — تثبيت اتجاه السطر
+                  // كله LTR كان بيعكس ترتيب كلمات الجملة على ويندوز/أندرويد.
+                  trf('نسخة التطبيق: {v}', {'v': '\u2066$_appVersion\u2069'}),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10.5),
                 ),
               ),

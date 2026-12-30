@@ -83,15 +83,19 @@ class _ActivationScreenState extends State<ActivationScreen> {
   bool _telegramPending = false;
 
   /// رسالة السبب الجاية من البوابة بتتعرض لحد ما المستخدم يتفاعل، وبعدها
-  /// بترجع إرشادات الشاشة العادية (كانت بتفضل عالقة بعد إعادة التشغيل).
-  bool _reasonDismissed = false;
+  /// بترجع إرشادات الشاشة العادية. سبب جاي مع بناء الشاشة نفسه (من الترخيص
+  /// المحفوظ عند التشغيل) ما يبقاش العنوان الفرعي: بعد إعادة التشغيل الشاشة
+  /// بتفتح على الإرشادات بس — السبب يظهر لما المحاولة تفشل، مش قبلها.
+  late bool _reasonDismissed = widget.reason != null;
 
   /// نسخة التطبيق ورقم البيلد — بتظهر قبل الدخول وفي التشخيص.
   String _appVersion = '';
   String? _error;
 
-  /// آخر محاولة تفعيل (محلي/سيرفر) — بتظهر تحت الزرار وفي «تفاصيل التشخيص».
-  late String _lastAttempt = widget.settings.lastActivationAttempt;
+  /// آخر محاولة في **الجلسة دي** — بتظهر تحت الزرار وفي «تفاصيل التشخيص».
+  /// (المحفوظ على الجهاز من جلسة فاتت مايتعرضش بعد إعادة التشغيل: كان بيطلع
+  /// «آخر محاولة» قديمة قبل أي محاولة جديدة. التشخيص لسه بيقراه من الإعدادات.)
+  String _lastAttempt = '';
 
   @override
   void initState() {
@@ -172,7 +176,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
         appVersion: _appVersion,
         hasLicense: widget.settings.licenseJson != null,
         hasSession: (widget.settings.sessionCookie ?? '').isNotEmpty,
-        lastAttempt: _lastAttempt,
+        lastAttempt: _lastAttempt.isNotEmpty ? _lastAttempt : widget.settings.lastActivationAttempt,
       ),
     );
   }
@@ -563,8 +567,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Center(
                         child: Text(
-                          trf('نسخة التطبيق: {v}', {'v': _appVersion}),
-                          textDirection: TextDirection.ltr,
+                          // الأرقام معزولة LTR جوه جملة عربية — تثبيت اتجاه السطر
+                          // كله LTR كان بيعكس ترتيب كلمات الجملة.
+                          trf('نسخة التطبيق: {v}', {'v': '\u2066$_appVersion\u2069'}),
                           style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10.5),
                         ),
                       ),

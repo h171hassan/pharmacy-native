@@ -111,7 +111,9 @@ jobs:
             }
           }
           Write-Host "VC++ runtime copied: $($copied -join ', ')"
-          foreach ($must in @("MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll")) {
+          # الستة كلهم لازم يكونوا في الحزمة: الـReadme بيقول ستة، والتحقق هنا
+          # يخلي الكلام ده صح مش وعد.
+          foreach ($must in $needed) {
             if (-not (Test-Path (Join-Path $out $must))) { throw "مكتبة VC++ مطلوبة ومش موجودة: $must" }
           }
 
@@ -145,7 +147,11 @@ jobs:
 
           $versionLine = Get-Content pubspec.yaml | Where-Object { $_ -match '^version:' } | Select-Object -First 1
           $version = ($versionLine -replace '^version:\s*','').Trim()
-          $zipName = "pharmacy-native-windows-$version.zip"
+          # اسم الملف بنفس شكل اسم APK: NAME-CODE بشرطة واحدة. النسخة الكاملة
+          # (NAME+CODE) بتتبعت للسيرفر كبيانات، مش بتدخل في اسم الملف.
+          $namePart = ($version -split '\+')[0]
+          $codePart = if ($version -match '\+') { ($version -split '\+')[1] } else { '0' }
+          $zipName = "pharmacy-native-windows-$namePart-$codePart.zip"
           Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
           Compress-Archive -Path "$out\*" -DestinationPath $zipName -Force
           "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

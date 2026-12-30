@@ -84,6 +84,7 @@ class AppSettings {
 
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
+  static const _kServerMigrated = 'pharm_server_host_migrated';
   static const _kTenant = 'pharm_tenant_slug';
   static const _kDeviceName = 'pharm_device_name';
   static const _kSession = 'pharm_session_cookie';
@@ -123,9 +124,17 @@ class AppSettings {
       final raw = p.getString(_kUser);
       if (raw != null) user = (jsonDecode(raw) as Map).cast<String, dynamic>();
     } catch (_) {}
-    // عنوان السيرفر في مكان واحد: لو المحفوظ عنوان قديم بنحدّثه للعنوان الحالي.
+    // عنوان السيرفر في مكان واحد: أي عنوان محفوظ مش هو العنوان الرسمي بيتبدّل
+    // بالرسمي مرة واحدة على الجهاز (كده الأجهزة اللي عليها عنوان قديم بتترحّل
+    // من غير ما يبقى في التطبيق عنوان تاني مكتوب). بعد كده العنوان المحفوظ
+    // بيفضل زي ما هو، عشان عنوان كتبه المالك بنفسه ما يتمسحش مع كل فتح.
     final savedUrl = p.getString(_kServerUrl) ?? '';
-    final serverUrl = AppConfig.migrate(savedUrl);
+    var serverUrl = savedUrl.trim();
+    if (!(p.getBool(_kServerMigrated) ?? false)) {
+      serverUrl = AppConfig.migrate(savedUrl);
+      await p.setBool(_kServerMigrated, true);
+    }
+    if (serverUrl.trim().isEmpty) serverUrl = AppConfig.baseUrl;
     if (serverUrl != savedUrl) await p.setString(_kServerUrl, serverUrl);
     return AppSettings(
       installId: installId,

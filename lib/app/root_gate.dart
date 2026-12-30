@@ -541,12 +541,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
-  /// دخول المالك العام من صفحة الدخول: عنوان السيرفر + بريد + كلمة مرور.
+  /// دخول المالك العام من صفحة الدخول: عنوان السيرفر + بريد + كلمة مرور أو PIN.
   /// من غير مفتاح ترخيص ومن غير جهاز مفعّل، ومن غير ربط بصيدلية.
   Future<void> _ownerLogin({
     required String serverUrl,
     required String email,
     required String password,
+    required String pin,
   }) async {
     final url = serverUrl.trim();
     if (url.isEmpty) {
@@ -555,10 +556,21 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     await _settings.saveServer(url: url, tenant: '', device: _settings.deviceName);
     _rebuildApi();
     try {
-      await _api.loginPassword(email: email, password: password);
+      // نفس مسار دخول الصيدلية: PIN بيروح لـ/api/login/pin، وكلمة المرور
+      // لـ/api/login. قبل كده كان بيعتت password فاضية والـPIN يتجاهل.
+      if (pin.isNotEmpty) {
+        await _api.loginPin(email: email, pin: pin);
+      } else {
+        await _api.loginPassword(email: email, password: password);
+      }
     } on ApiException catch (e) {
       if (e.status == 401) {
-        throw ApiException(tr('البريد أو كلمة المرور غير صحيحة'), code: e.code, status: e.status, data: e.data);
+        throw ApiException(
+          pin.isNotEmpty ? tr('البريد أو PIN غير صحيح') : tr('البريد أو كلمة المرور غير صحيحة'),
+          code: e.code,
+          status: e.status,
+          data: e.data,
+        );
       }
       rethrow;
     }
@@ -631,6 +643,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           license: _license,
           initialOwnerMode: _ownerMode,
           ownerPending: _ownerPending,
+          initialServerUrl: _settings.serverUrl,
           onOwnerLogin: _ownerLogin,
           offlineNote: _sessionExpired
               ? tr('انتهت الجلسة — سجّل الدخول تاني')

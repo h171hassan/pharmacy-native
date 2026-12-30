@@ -1,6 +1,9 @@
 /// إعدادات ثابتة على مستوى التطبيق.
 ///
-/// عنوان السيرفر في مكان واحد بس. عشان تنقل السيرفر:
+/// عنوان السيرفر في مكان واحد بس — عنوان الإنتاج. مفيش أي عنوان تاني مكتوب
+/// في التطبيق: أي عنوان محفوظ على جهاز قديم بيتحوّل للعنوان الرسمي قبل أي طلب.
+///
+/// عشان تنقل السيرفر:
 ///   flutter build apk --release --dart-define=SERVER_URL=https://new-host.example
 /// أو غيّر `_defaultBaseUrl` هنا وبس.
 class AppConfig {
@@ -14,26 +17,21 @@ class AppConfig {
   static const String baseUrl =
       String.fromEnvironment('SERVER_URL', defaultValue: _defaultBaseUrl);
 
-  /// عناوين قديمة اتخزنت على أجهزة قبل كده.
-  ///
-  /// لو الجهاز محفوظ عليه واحد منها، بنحدّثه للعنوان الحالي تلقائيًا عند التشغيل؛
-  /// أي عنوان تاني (سيرفر خاص بالعميل مثلًا) بنسيبه زي ما هو.
-  static const List<String> legacyBaseUrls = [
-    _defaultBaseUrl,
-    // العنوان القديم — الأجهزة المفعلّة عليه بتترحّل للعنوان الحالي تلقائيًا.
-    'https://pharmacy-system.medicalstore-pharmacy.workers.dev',
-  ];
+  /// العنوان من غير مسافات ولا سلاش في الآخر — للمقارنة.
+  static String normalize(String url) =>
+      url.trim().replaceAll(RegExp(r'/+$'), '');
 
-  /// هل العنوان ده قديم ومحتاج تحديث؟
+  /// هل العنوان ده محتاج يتبدّل بالعنوان الرسمي؟
+  ///
+  /// الفاضي محتاج، وأي حاجة مش مطابقة للعنوان الرسمي محتاجة. مفيش قايمة
+  /// عناوين قديمة في الكود: العنوان الرسمي هو المرجع الوحيد.
   static bool isLegacy(String url) {
-    final value = url.trim().replaceAll(RegExp(r'/+$'), '');
+    final value = normalize(url);
     if (value.isEmpty) return true;
-    for (final old in legacyBaseUrls) {
-      if (value == old.replaceAll(RegExp(r'/+$'), '')) return true;
-    }
-    return false;
+    return value != normalize(baseUrl);
   }
 
-  /// العنوان اللي التطبيق يستخدمه بدل العنوان المحفوظ (لو قديم).
-  static String migrate(String savedUrl) => isLegacy(savedUrl) ? baseUrl : savedUrl.trim();
+  /// العنوان اللي التطبيق يستخدمه بدل العنوان المحفوظ (لو مش هو الرسمي).
+  static String migrate(String savedUrl) =>
+      isLegacy(savedUrl) ? baseUrl : normalize(savedUrl);
 }

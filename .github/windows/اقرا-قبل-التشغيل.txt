@@ -28,7 +28,8 @@ Properties → Digital Signatures، وقارن البصمة.
 - اللي موقّع فعلًا: `pharmacy_native.exe` وكل ملفات `DLL` بتاعة التطبيق جوه
   الـZIP — كلهم بنفس شهادتنا الخاصة، والتوقيع عليه Timestamp من جهة توقيت
   عامة (فبيفضل صالح حتى بعد انتهاء صلاحية الشهادة).
-- ملفات `MSVCP140.dll` و`VCRUNTIME140*.dll` (مكتبات Visual C++) موقّعة من
+- ملفات `MSVCP140.dll` و`VCRUNTIME140.dll` و`VCRUNTIME140_1.dll` و`MSVCP140_1.dll`
+  و`MSVCP140_2.dll` و`CONCRT140.dll` (مكتبات Visual C++) موقّعة من
   **مايكروسوفت** مش مننا — دي بتتوزّع مع التطبيق زي ما مايكروسوفت بتسمح.
 - اللي مش موقّع: ملفات بيانات التطبيق جوه مجلد `data` (زي `app.so`) — دي مش
   ملفات تنفيذية لويندوز (مش PE)، والتوقيع مش بينطبق عليها.
@@ -39,8 +40,9 @@ Properties → Digital Signatures، وقارن البصمة.
 -------------------
 - pharmacy_native.exe — البرنامج.
 - ملفات DLL بتاعة Flutter والبرنامج (كلها موقّعة).
-- مكتبات Visual C++ (MSVCP140.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll)
-  مضمّنة، فمش محتاج تنزّل أي حاجة على ويندوز نظيف.
+- مكتبات Visual C++ الستة (MSVCP140.dll, MSVCP140_1.dll, MSVCP140_2.dll,
+  VCRUNTIME140.dll, VCRUNTIME140_1.dll, CONCRT140.dll) مضمّنة، فمش محتاج تنزّل
+  أي حاجة على ويندوز نظيف.
 - مجلد data — ملفات البرنامج الداخلية.
 - الملف ده.
 
@@ -48,14 +50,3 @@ Properties → Digital Signatures، وقارن البصمة.
 ----------------------
 - فكّ ضغط الـZIP كله في مجلد واحد، وشغّل من جوه المجلد (مش من جوه الـZIP).
 - لو ظهرت رسالة عن ملف DLL ناقص، ابعتلنا صورة الشاشة — غالبًا فك الضغط ناقص.
-
-------------------------------------------------------------------------
-English summary
-------------------------------------------------------------------------
-This build is signed with an in-house self-signed certificate, so Windows may
-show SmartScreen the first time. Click "More info" then "Run anyway". You do
-not need to install any certificate. The exe and every DLL are signed with
-the same certificate (with an RFC3161 timestamp); files under data/ are not
-Windows executables and are not signed. The VC++ runtime is bundled. Removing
-the SmartScreen warning requires a paid trusted code-signing certificate,
-which we decided not to buy.

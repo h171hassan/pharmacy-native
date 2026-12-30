@@ -21,10 +21,17 @@ jobs:
         id: ver
         run: |
           set -e
-          BASE=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | cut -d+ -f1 | tr -d '\r')
-          [ -z "$BASE" ] && BASE="0.1.0"
-          NAME="${BASE}"
-          CODE=$(( 4000 + ${{ github.run_number }} ))
+          # رقم واحد للنسخة في مكان واحد: pubspec.yaml (version: NAME+CODE).
+          # نفس الرقم هو versionName/versionCode على أندرويد وbuild number على
+          # ويندوز — مفيش 4000+run_number تاني، فالنسختين بيعرضوا نفس الرقم.
+          VERSION=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | tr -d '\r')
+          [ -z "$VERSION" ] && VERSION="0.1.0+1"
+          NAME="${VERSION%%+*}"
+          CODE="${VERSION#*+}"
+          if [ "$CODE" = "$VERSION" ] || ! echo "$CODE" | grep -Eq '^[0-9]+$'; then
+            echo "pubspec.yaml version لازم تكون NAME+CODE برقم بناء صحيح: $VERSION" >&2
+            exit 1
+          fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Building versionName=$NAME versionCode=$CODE"
