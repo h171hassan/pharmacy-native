@@ -81,13 +81,20 @@ jobs:
           Copy-Item (Join-Path $env:RUNNER_TEMP "PharmacyNative.cer") -Destination $out -Force
           Copy-Item ".github\windows\*" -Destination $out -Force
           Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
-          Compress-Archive -Path "$out\*" -DestinationPath "pharmacy-native-windows.zip" -Force
-          Write-Host "zip size: $((Get-Item 'pharmacy-native-windows.zip').Length)"
+          # اسم الملف برقم النسخة (1.21.38+4103) — زي نسخة أندرويد.
+          $vLine = Get-Content pubspec.yaml | Where-Object { $_ -match '^version:' } | Select-Object -First 1
+          $ver = ($vLine -replace '^version:\s*','').Trim()
+          $verName = ($ver -split '\+')[0]
+          $verCode = if ($ver -match '\+') { ($ver -split '\+')[1] } else { '0' }
+          $zipName = "pharmacy-native-windows-$verName-$verCode.zip"
+          Compress-Archive -Path "$out\*" -DestinationPath $zipName -Force
+          "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "zip: $zipName size: $((Get-Item $zipName).Length)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: pharmacy-native-windows
-          path: pharmacy-native-windows.zip
+          path: pharmacy-native-windows-*.zip
           if-no-files-found: error
 
       - name: Publish Windows ZIP to pharmacy server
@@ -103,7 +110,7 @@ jobs:
           $responsePath = Join-Path $env:RUNNER_TEMP "pharmacy-upload-windows.json"
           $status = & curl.exe -sS -o $responsePath -w "%{http_code}" -X POST `
             -H "Authorization: Bearer $token" `
-            -F "file=@pharmacy-native-windows.zip" `
+            -F "file=@$env:ZIP_NAME" `
             -F "platform=windows" `
             -F "version=$version" `
             -F "notes=CI build" `
