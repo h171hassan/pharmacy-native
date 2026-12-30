@@ -41,7 +41,7 @@ void main() {
 
   test('اسم الجهاز: مطلوب وبحد ٦٠ حرف', () {
     expect(InputRules.deviceNameError('كاشير الفرع الرئيسي'), isNull);
-    expect(InputRules.deviceNameError(''), isNotNull);
+    expect(InputRules.deviceNameError(''), contains('أدخل اسم الجهاز'));
     expect(InputRules.deviceNameError('x' * 61), isNotNull);
     expect(InputRules.deviceNameError('x' * 60), isNull);
   });

@@ -74,12 +74,43 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "signtool verify فشل" }
           Write-Host "OK — التوقيع اتأكد (thumbprint + verify /pa)"
 
-      - name: حزم الناتج كامل (exe + dll + data) + الشهادة العامة + خطوات التشغيل
+      - name: حزم الناتج (exe + dll + data) + مكتبات VC++ + الشهادة العامة + خطوات التشغيل
         shell: pwsh
         run: |
           $out = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $out)) { throw "مجلد الناتج مش موجود: $out" }
+
+          # ١) ملفات بناء مش بتاعة العميل: مكتبات الربط والرموز والتصحيح.
+          $junk = Get-ChildItem $out -Recurse -File -Include *.lib,*.exp,*.pdb,*.ilk,*.obj
+          foreach ($f in $junk) { Remove-Item $f.FullName -Force }
+          Write-Host "build files removed: $($junk.Count)"
+          # مسح أي نسخة تانية من ملفات البناء جوه data لو موجودة.
+          Get-ChildItem (Join-Path $out "data") -Recurse -File -Include *.lib,*.exp -ErrorAction SilentlyContinue |
+            ForEach-Object { Remove-Item $_.FullName -Force }
+
+          # ٢) مكتبات Visual C++ مضمّنة: من غيرها التطبيق مش بيفتح على ويندوز نظيف.
+          $crtDirs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "\\x64\\" }
+          $needed = @("MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "MSVCP140_1.dll", "MSVCP140_2.dll", "CONCRT140.dll")
+          $copied = @()
+          foreach ($dll in $needed) {
+            $src = $crtDirs | ForEach-Object { Get-ChildItem $_.FullName -Filter $dll -File -ErrorAction SilentlyContinue } | Select-Object -First 1
+            if ($src) {
+              Copy-Item $src.FullName -Destination $out -Force
+              $copied += $dll
+            }
+          }
+          Write-Host "VC++ runtime copied: $($copied -join ', ')"
+          foreach ($must in @("MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll")) {
+            if (-not (Test-Path (Join-Path $out $must))) { throw "مكتبة VC++ مطلوبة ومش موجودة: $must" }
+          }
+
+          # ٣) الشهادة العامة + ملف التشغيل، بنسخة ASCII كمان عشان الأسماء
+          # العربية بتتشوّه في بعض أدوات فك الضغط.
           Copy-Item (Join-Path $env:RUNNER_TEMP "PharmacyNative.cer") -Destination $out -Force
-          Copy-Item ".github\windows\*" -Destination $out -Force
+          Copy-Item ".github\windows\اقرا-قبل-التشغيل.txt" -Destination (Join-Path $out "اقرا-قبل-التشغيل.txt") -Force
+          Copy-Item ".github\windows\اقرا-قبل-التشغيل.txt" -Destination (Join-Path $out "READ-ME.txt") -Force
+
           Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
           Compress-Archive -Path "$out\*" -DestinationPath "pharmacy-native-windows.zip" -Force
           Write-Host "zip size: $((Get-Item 'pharmacy-native-windows.zip').Length)"

@@ -11,7 +11,7 @@ class InputRules {
   /// مخططات تانية (ftp:// مثلًا) ومفيش نص حر زي «not a url».
   static String? serverUrlError(String raw) {
     final text = raw.trim();
-    if (text.isEmpty) return tr('اكتب عنوان الخادم');
+    if (text.isEmpty) return tr('أدخل عنوان الخادم');
     if (text.contains(' ')) return tr('عنوان الخادم مينفعش يكون فيه مسافات');
     final uri = Uri.tryParse(text);
     if (uri == null) return tr('عنوان الخادم مش صالح');
@@ -62,7 +62,7 @@ class InputRules {
   static const int deviceNameMax = 60;
   static String? deviceNameError(String raw) {
     final text = raw.trim();
-    if (text.isEmpty) return tr('اكتب اسم الجهاز/المكان');
+    if (text.isEmpty) return tr('أدخل اسم الجهاز/المكان');
     if (text.length > deviceNameMax) {
       return trf('اسم الجهاز أطول من {n} حرف', {'n': '$deviceNameMax'});
     }

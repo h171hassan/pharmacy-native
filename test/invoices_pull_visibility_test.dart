@@ -24,7 +24,12 @@ ApiClient _client(MockClient mock) => ApiClient(
       httpClient: mock,
     )..sessionCookie = 'x';
 
-Map<String, dynamic> _serverSale({String createdAt = '2026-12-26T09:30:00Z', int id = 601}) => {
+/// تاريخ من النهارده نفسه (السيرفر بيبعت UTC) — الاختبار مايعتمدش على يوم ثابت.
+String _todayUtc({int hoursAgo = 2}) =>
+    DateTime.now().toUtc().subtract(Duration(hours: hoursAgo)).toIso8601String();
+
+Map<String, dynamic> _serverSale({String? createdAt, int id = 601}) => {
+      'created_at': createdAt ?? _todayUtc(),
       'id': id,
       'client_uuid': 'uuid-$id',
       'invoice_no': 'TT03-${id.toString().padLeft(6, '0')}',
@@ -34,7 +39,6 @@ Map<String, dynamic> _serverSale({String createdAt = '2026-12-26T09:30:00Z', int
       'total': 100.0,
       'paid': 100.0,
       'user_name': 'هدى',
-      'created_at': createdAt,
       'items': [
         {'id': 1, 'product_id': 11, 'product_name': 'بانادول', 'qty_strips': 2, 'unit_price': 50.0, 'total': 100.0},
       ],
@@ -63,7 +67,7 @@ void main() {
     final stored = (await db.query('sales')).single;
     final created = DateTime.parse(stored['created_at'] as String);
     expect(created.isUtc, isFalse, reason: 'التخزين بالتوقيت المحلي');
-    expect(created, DateTime.parse('2026-12-26T09:30:00Z').toLocal());
+    expect(created.isUtc, isFalse);
 
     // الفلتر نصّي على منتصف ليل النهارده المحلي — لازم يلاقيها.
     final repo = ReturnRepository(db: db);

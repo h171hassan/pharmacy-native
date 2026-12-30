@@ -61,6 +61,7 @@ const Map<String, String> kEnglishStrings = {
 
   // ===== التفعيل =====
   'أدخل اسم الجهاز/المكان': 'Enter the device/place name',
+  'أدخل عنوان الخادم': 'Enter the server address',
   'اختار الصيدلية الأول': 'Choose the pharmacy first',
   'كود الصيدلية غير صحيح — اختار الصيدلية من القائمة تاني.':
       'Pharmacy code is not valid — choose the pharmacy from the list again.',
@@ -399,7 +400,6 @@ const Map<String, String> kEnglishStrings = {
   'فيه فواتير بتاريخ أقدم — اضغط «كل الفواتير» لعرضها': 'There are older invoices — tap "All invoices" to show them',
   'عرض كل الفواتير': 'Show all invoices',
   'تحديث من السيرفر': 'Refresh from server',
-  'اكتب عنوان الخادم': 'Enter the server address',
   'عنوان الخادم مينفعش يكون فيه مسافات': 'The server address cannot contain spaces',
   'عنوان الخادم مش صالح': 'The server address is not valid',
   'عنوان الخادم لازم يبدأ بـ https:// أو http://': 'The server address must start with https:// or http://',
@@ -408,9 +408,11 @@ const Map<String, String> kEnglishStrings = {
   'البريد مينفعش يكون فيه مسافات': 'The email cannot contain spaces',
   'البريد مش صالح': 'The email is not valid',
   'الـPIN أرقام بس': 'The PIN must be digits only',
-  'اكتب اسم الجهاز/المكان': 'Enter the device/place name',
   'اسم الجهاز أطول من {n} حرف': 'The device name is longer than {n} characters',
   'تغيير الصيدلية': 'Change pharmacy',
+  'متسجل — هيفتح لك بعد الدخول': 'Saved — opens after sign-in',
+  'طلب الربط اتسجل على الجهاز. أول ما تسجّل الدخول هتفتح لك شاشة ربط تليجرام.': 'The link request is saved on this device. Once you sign in, the Telegram link screen opens for you.',
+
 
   'تعذر السحب من السيرفر: {error}': 'Could not pull from server: {error}',
   'تم السحب من السيرفر: {count} فاتورة': 'Pulled from server: {count} invoice(s)',

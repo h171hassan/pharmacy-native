@@ -77,6 +77,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
   bool _showAdvanced = false;
   bool _manualSlug = false;
   bool _obscureKey = true;
+
+  /// طلب ربط تليجرام اتسجل من شاشة التفعيل (الربط نفسه بعد الدخول).
+  bool _telegramPending = false;
   String? _error;
 
   /// آخر محاولة تفعيل (محلي/سيرفر) — بتظهر تحت الزرار وفي «تفاصيل التشخيص».
@@ -464,11 +467,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       Icon(Icons.fingerprint, size: 15, color: PharmColors.mutedOf(context)),
                       const SizedBox(width: 6),
                       Flexible(
+                        // معرّف التثبيت طويل (UUID) — كان بيتقص بـellipsis في
+                        // RTL. بقى بيلتف على أكتر من سطر والأرقام LTR.
                         child: Text(
                           trf('معرّف التثبيت: {id}', {'id': widget.settings.installId}),
                           textDirection: TextDirection.ltr,
-                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11),
-                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.left,
+                          softWrap: true,
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10.5, height: 1.5),
                         ),
                       ),
                     ],
@@ -526,13 +532,23 @@ class _ActivationScreenState extends State<ActivationScreen> {
             onPressed: () async {
               await widget.settings.setTelegramLinkPending(true);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(tr('تمام. أول ما تدخل هيفتح لك شاشة ربط تليجرام.'))),
-              );
+              setState(() => _telegramPending = true);
             },
-            icon: const Icon(Icons.link_rounded, size: 17),
-            label: Text(tr('اربط تليجرام'), style: const TextStyle(fontSize: 12.5)),
+            icon: Icon(_telegramPending ? Icons.check_circle_outline : Icons.link_rounded, size: 17),
+            label: Text(
+                _telegramPending
+                    ? tr('متسجل — هيفتح لك بعد الدخول')
+                    : tr('اربط تليجرام'),
+                style: const TextStyle(fontSize: 12.5)),
           ),
+          if (_telegramPending)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                tr('طلب الربط اتسجل على الجهاز. أول ما تسجّل الدخول هتفتح لك شاشة ربط تليجرام.'),
+                style: TextStyle(fontSize: 11.5, color: PharmColors.primaryOf(context)),
+              ),
+            ),
         ],
       ),
     );
