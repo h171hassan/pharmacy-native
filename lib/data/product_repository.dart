@@ -69,6 +69,61 @@ class ProductRepository {
     }
   }
 
+  /// تأكيد حالة الصنف من السيرفر نفسه — بيتنده لما العلم المحلي يقول «اتشال».
+  ///
+  /// العلم المحلي (`on_server`) ممكن يبقى قديم أو غلط (سحب ناقص/صنف اتوقف على
+  /// جهاز تاني)، فممنوع نمنع صرف صنف موجود بسبب علم محلي. بيرجع:
+  /// `on` (السيرفر شايفه مفعّل واتصلح محليًا) · `inactive` (متوقف على السيرفر)
+  /// · `missing` (مش موجود عند السيرفر) · `unknown` (مفيش اتصال).
+  Future<String> verifyOnServer(int productId) async {
+    final db = await _db;
+    if (db == null) return 'unknown';
+    List<Map<String, Object?>> rows;
+    try {
+      rows = await db.query('products',
+          columns: ['server_id', 'barcode', 'name'], where: 'id = ?', whereArgs: [productId], limit: 1);
+    } catch (_) {
+      return 'unknown';
+    }
+    if (rows.isEmpty) return 'missing';
+    final serverId = (rows.first['server_id'] as num?)?.toInt();
+    final barcode = (rows.first['barcode'] ?? '').toString().trim();
+    final name = (rows.first['name'] ?? '').toString().trim();
+    final ApiClient client;
+    try {
+      client = api ?? await ApiClient.fromSettings();
+    } catch (_) {
+      return 'unknown';
+    }
+    try {
+      final res = await client.raw('GET', '/api/products', query: {
+        'all': '1',
+        'include_inactive': '1',
+        if (barcode.isNotEmpty) 'q': barcode,
+        if (barcode.isEmpty && name.isNotEmpty) 'q': name,
+      });
+      final list = (res['rows'] as List?) ?? (res['products'] as List?) ?? const [];
+      for (final raw in list) {
+        if (raw is! Map) continue;
+        final id = (raw['id'] as num?)?.toInt();
+        final active = raw['active'];
+        final isActive = active == null || active == 1 || active == '1' || active == true;
+        final matches = serverId != null
+            ? id == serverId
+            : (barcode.isNotEmpty
+                ? (raw['barcode'] ?? '').toString().trim() == barcode
+                : (raw['name'] ?? '').toString().trim() == name);
+        if (!matches) continue;
+        if (!isActive) return 'inactive';
+        await db.update('products', {'on_server': 1}, where: 'id = ?', whereArgs: [productId]);
+        return 'on';
+      }
+      return 'missing';
+    } catch (_) {
+      return 'unknown';
+    }
+  }
+
   Future<Database?> get _db async => _injected ?? await LocalDb.instance();
 
   /// بدائل الصنف من السيرفر (نفس المادة الفعالة). بترجّع الصفوف جاهزة بالرصيد

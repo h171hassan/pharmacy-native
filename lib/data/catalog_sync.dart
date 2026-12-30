@@ -151,6 +151,10 @@ class CatalogSync {
       // القائمة الكاملة من /api/products — bootstrap بيرجّع المفعّل بس (وبعض
       // الحقول ناقصة)، فبنستخدمه كخطة بديلة لو المسار الكامل فشل.
       var productRows = _asList(boot['products']) ?? const <dynamic>[];
+      // هل الليستة دي جاية من /api/products نفسه؟ bootstrap بيرجّع عيّنة بس،
+      // فلو مسار الأصناف رجع فاضي (200 بـrows فاضية) الليستة بتفضل عيّنة —
+      // وممنوع نعلّم باقي الكتالوج «اتشال» بسبب عيّنة ناقصة.
+      var productsFromApi = false;
       String? productsError;
       // الطلبات الأربعة بتتبعت مع بعض — السحب بيخلص في زمن أطول طلب بدل
       // مجموع الطلبات كلها.
@@ -183,7 +187,10 @@ class CatalogSync {
             _asList(full['products']) ??
             _asList(full['data']) ??
             _asList(full['items']);
-        if (rows != null && rows.isNotEmpty) productRows = rows;
+        if (rows != null && rows.isNotEmpty) {
+          productRows = rows;
+          productsFromApi = true;
+        }
       } catch (e) {
         productsError = '$e';
       }
@@ -191,8 +198,10 @@ class CatalogSync {
       final incrementalProducts = sinceProducts != null;
       // هل الليستة دي كتالوج كامل من /api/products؟ ساعتها بس نعلّم
       // الأصناف اللي مش موجودة فيها إنها اتشالت من السيرفر.
-      final fullCatalog =
-          !incrementalProducts && productsError == null && productRows.isNotEmpty;
+      final fullCatalog = !incrementalProducts &&
+          productsError == null &&
+          productsFromApi &&
+          productRows.isNotEmpty;
       final products = await _upsertProducts(db, productRows,
           pruneMissing: fullCatalog, serverWinsNumbers: serverWinsNumbers);
       var deleted = 0;

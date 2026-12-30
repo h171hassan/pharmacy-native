@@ -819,10 +819,23 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
 
   Future<void> _add(ProductRow row, {SellUnit unit = SellUnit.box}) async {
     final p = row.product;
-    // الصنف اللي اتشال من كتالوج السيرفر مش بيتضاف — السيرفر هيرفض الفاتورة.
-    final state = p.id == null ? 'on' : await widget.products.serverState(p.id!);
+    // الصنف اللي السيرفر شايفه متوقف/مش موجود مش بيتضاف — السيرفر هيرفض
+    // الفاتورة. العلم المحلي مش دليل كافي: لو بيقول «اتشال» بنسأل السيرفر
+    // نفسه قبل ما نمنع، عشان صنف موجود ومفعّل ما يتقفلش بسبب علم قديم.
+    var state = p.id == null ? 'on' : await widget.products.serverState(p.id!);
     if (!mounted) return;
     if (state == 'removed') {
+      state = await widget.products.verifyOnServer(p.id!);
+      if (!mounted) return;
+    }
+    if (state == 'inactive') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('{name}: الصنف متوقف على السيرفر — مش بيتصرف.', {'name': p.name})),
+        backgroundColor: PharmColors.dangerOf(context),
+      ));
+      return;
+    }
+    if (state == 'removed' || state == 'missing') {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(trf('{name}: الصنف مش على السيرفر — اعمل تحديث للأصناف', {'name': p.name})),
         backgroundColor: PharmColors.dangerOf(context),

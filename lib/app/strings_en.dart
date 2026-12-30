@@ -106,6 +106,7 @@ const Map<String, String> kEnglishStrings = {
   'التنبيهات': 'Alerts',
   'تحديث': 'Refresh',
   'فاتورة لم تُحفظ': 'Invoice not saved',
+  '{name}: الصنف متوقف على السيرفر — مش بيتصرف.': '{name}: this item is disabled on the server and cannot be sold.',
   '{name}: الصنف مش على السيرفر — اعمل تحديث للأصناف':
       '{name}: this product is not on the server — refresh the products',
   'الصنف لسه ما اترفعش للسيرفر — الفاتورة هتترفض لو اتبعتت قبل ما الصنف يتزامن.':

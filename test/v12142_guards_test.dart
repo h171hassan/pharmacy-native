@@ -169,7 +169,11 @@ void main() {
     test('رقم واحد للنسخة: pubspec هو المصدر', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       final line = pubspec.split('\n').firstWhere((l) => l.startsWith('version:'));
-      expect(line.trim(), 'version: 1.21.42+4101');
+      final value = line.split(':')[1].trim();
+      // NAME+CODE — والاتنين بيتستخدموا زي ما هما على أندرويد وويندوز.
+      expect(RegExp(r'^\d+\.\d+\.\d+\+\d+$').hasMatch(value), isTrue, reason: value);
+      final code = int.parse(value.split('+')[1]);
+      expect(code, greaterThan(4101), reason: 'رقم البناء لازم يزيد عن v1.21.42');
     });
 
     test('أندرويد مبيحسبش رقم تاني (4000 + run_number اتشال)', () {

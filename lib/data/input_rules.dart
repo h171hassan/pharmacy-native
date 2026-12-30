@@ -64,6 +64,13 @@ class InputRules {
   /// كود الصيدلية (slug) وبحث الصيدلية — نفس الحدود على كل المنصات.
   static const int slugMax = 48;
   static const int searchMax = 60;
+
+  /// البريد الإلكتروني: أقصى طول نظري للعنوان (RFC 5321) — كان ويندوز
+  /// بيقبل ٣٠٠ حرف في الخانة ويكتبهم على السيرفر.
+  static const int emailMax = 254;
+
+  /// عنوان الطرف (عميل/مورد) — حد عملي يمنع اللصق الغلط مش نص طويل.
+  static const int addressMax = 200;
   static String? deviceNameError(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return tr('أدخل اسم الجهاز/المكان');

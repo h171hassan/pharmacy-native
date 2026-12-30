@@ -263,6 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     textDirection: TextDirection.ltr,
+                    inputFormatters: [LengthLimitingTextInputFormatter(InputRules.emailMax)],
                     autofillHints: const [AutofillHints.username],
                     // خطأ المحاولة السابقة بيتشال أول ما المستخدم يعدّل النص.
                     onChanged: (_) {

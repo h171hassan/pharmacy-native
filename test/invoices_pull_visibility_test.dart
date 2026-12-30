@@ -25,8 +25,20 @@ ApiClient _client(MockClient mock) => ApiClient(
     )..sessionCookie = 'x';
 
 /// تاريخ من النهارده نفسه (السيرفر بيبعت UTC) — الاختبار مايعتمدش على يوم ثابت.
-String _todayUtc({int hoursAgo = 2}) =>
-    DateTime.now().toUtc().subtract(Duration(hours: hoursAgo)).toIso8601String();
+/// وقت داخل «النهارده» المحلي **دايمًا**.
+///
+/// قبل كده كان «ساعتين قبل دلوقتي»، وبعد منتصف الليل كان بيروح للأمس فالفلتر
+/// «النهارده» يبقى فاضي والاختبار يفشل — وده كان هيوقع أي بناء بيتعمل بين
+/// ١٢ و٢ بالليل. لو الوقت الحالي قريب من منتصف الليل بناخد وقت بعد المنُتصف
+/// بدقايق بدل ما نرجع ساعتين.
+String _todayUtc({int hoursAgo = 2}) {
+  final now = DateTime.now();
+  final sinceMidnight = now.difference(DateTime(now.year, now.month, now.day));
+  final back = sinceMidnight.inMinutes > hoursAgo * 60 + 10
+      ? Duration(hours: hoursAgo)
+      : Duration(minutes: (sinceMidnight.inMinutes - 5).clamp(0, 24 * 60));
+  return now.toUtc().subtract(back).toIso8601String();
+}
 
 Map<String, dynamic> _serverSale({String? createdAt, int id = 601}) => {
       'created_at': createdAt ?? _todayUtc(),

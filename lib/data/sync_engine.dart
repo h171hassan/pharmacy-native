@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
 import 'local_db.dart';
+import 'sale_repository.dart';
 import '../app/i18n.dart';
 
 /// نتيجة محاولة مزامنة واحدة.
@@ -123,8 +124,12 @@ class SyncEngine {
           );
           // فاتورة آجل اترفضت نهائيًا: لازم نرجّع رصيد العميل اللي زوّدناه محليًا،
           // وإلا الرصيد يفضل زايد على السيرفر والعميل يبان عليه دين مش موجود.
-          if (giveUp && entity == 'sale') {
+          if (giveUp && entity == 'sale' && localId != null) {
             await _revertCredit(db, payload);
+            // والفاتورة نفسها كانت بتفضل «مكتملة» على الجهاز: تتحسب في الوردية
+            // والتقارير والدرج والمخزون متخصوم، والسيرفر عمره ما شافها. دلوقتي
+            // بتتعلم rejected والكميات بترجع للتشغيلات (زي رفض لحظة الحفظ).
+            await SaleRepository(db: db).markRejected(localId, reason: e.message);
           }
           // مرتجع اترفض نهائيًا: المخزون اللي رجّعناه محليًا لازم يرجع يتخصم،
           // وإلا الجهاز يبقى فيه كمية مش موجودة على السيرفر.

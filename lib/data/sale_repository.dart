@@ -401,6 +401,12 @@ class SaleRepository {
               'qty': l.qty,
               'unit': l.unit.name,
               'units_per_box': l.unitsPerBox,
+              // وحدات القرص وفئة الصنف — بدونهم الفاتورة المعلّقة ترجع شرائط
+              // والقرص يتحول ١٠ شرائط، والعروض المرتبطة بالفئة ما تتطبقش.
+              'units_per_strip': l.unitsPerStrip,
+              'unit_label': l.unitLabel,
+              'category': l.category,
+              'available_strips': l.availableStrips,
               'discount': l.discount,
             }
         ],
@@ -429,8 +435,14 @@ class SaleRepository {
           name: (m['name'] ?? '').toString(),
           unitPrice: (m['unit_price'] as num).toDouble(),
           qty: (m['qty'] as num).toInt(),
-          unit: (m['unit'] ?? 'strip').toString() == 'box' ? SellUnit.box : SellUnit.strip,
+          // الوحدة بتترجع زي ما كانت (علبة/شريط/قرص) — قبل كده أي وحدة غير
+          // العلبة كانت ترجع شريط، فالقرص يتحول ١٠ شرائط بسعره الغلط.
+          unit: _unitFromName((m['unit'] ?? 'strip').toString()),
           unitsPerBox: (m['units_per_box'] as num?)?.toInt() ?? 1,
+          unitsPerStrip: (m['units_per_strip'] as num?)?.toInt() ?? 0,
+          unitLabel: (m['unit_label'] ?? '').toString(),
+          category: (m['category'] ?? '').toString(),
+          availableStrips: (m['available_strips'] as num?)?.toInt() ?? 0,
           discount: (m['discount'] as num?)?.toDouble() ?? 0,
         ));
       }
@@ -438,6 +450,14 @@ class SaleRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  /// اسم الوحدة المخزّن في cart_json → الوحدة نفسها (الافتراضي شريط).
+  static SellUnit _unitFromName(String name) {
+    for (final u in SellUnit.values) {
+      if (u.name == name) return u;
+    }
+    return SellUnit.strip;
   }
 
   Future<void> cancelHeld(int saleId) async {

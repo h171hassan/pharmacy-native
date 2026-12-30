@@ -3,6 +3,7 @@ import '../../app/i18n.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
+import '../../data/input_rules.dart';
 import '../../data/party_models.dart';
 import '../../data/party_repository.dart';
 import '../../widgets/common.dart';
@@ -418,7 +419,9 @@ class _CustomerSheetState extends State<_CustomerSheet> {
           ),
           const SizedBox(height: 12),
           FieldLabel(tr('العنوان')),
-          TextField(controller: _address),
+          TextField(controller: _address, inputFormatters: [
+            LengthLimitingTextInputFormatter(InputRules.addressMax)
+          ]),
           const SizedBox(height: 12),
           FieldLabel(tr('حد الائتمان (جنيه)')),
           TextField(
@@ -489,7 +492,9 @@ class _SupplierSheetState extends State<_SupplierSheet> {
           TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr),
           const SizedBox(height: 12),
           FieldLabel(tr('البريد')),
-          TextField(controller: _email, textDirection: TextDirection.ltr),
+          TextField(controller: _email, textDirection: TextDirection.ltr, inputFormatters: [
+            LengthLimitingTextInputFormatter(InputRules.emailMax)
+          ]),
           const SizedBox(height: 12),
           FieldLabel(tr('شروط البونص')),
           TextField(controller: _bonus, decoration: InputDecoration(hintText: tr('مثال: ١٠+١'))),
