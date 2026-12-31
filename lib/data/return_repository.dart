@@ -206,8 +206,20 @@ class ReturnRepository {
         ),
     };
     final result = <ReturnableLine>[];
+    // سطور متطابقة لنفس الصنف (فاتورة اتسحبت مرتين قبل الإصلاح) بتتعرض مرة
+    // واحدة — وإلا الشيت بيعرض الصنف مرتين والكمية تتحسب مرتين.
+    final seen = <String>{};
     for (final item in items) {
       final productId = (item['product_id'] as num).toInt();
+      final dedupeKey = [
+        productId,
+        ((item['qty_strips'] as num?)?.toDouble() ?? 0).toStringAsFixed(3),
+        ((item['price'] as num?)?.toDouble() ?? 0).toStringAsFixed(2),
+        (item['unit'] ?? '').toString(),
+        ((item['unit_factor'] as num?)?.toDouble() ?? 1).toStringAsFixed(3),
+        (item['batch_id'] ?? '').toString(),
+      ].join('|');
+      if (!seen.add(dedupeKey)) continue;
       final u = units[productId];
       result.add(ReturnableLine(
         productId: productId,

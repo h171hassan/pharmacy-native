@@ -240,6 +240,27 @@ class SalesSync {
     return count;
   }
 
+  Future<int> _dedupeItems(Database db, int saleId) async {
+    try {
+      return await db.rawDelete('''
+        DELETE FROM sale_items WHERE sale_id = ? AND id NOT IN (
+          SELECT a.id FROM sale_items a
+          WHERE a.sale_id = ? AND a.id = (
+            SELECT b.id FROM sale_items b
+            WHERE b.sale_id = a.sale_id AND b.product_id = a.product_id
+              AND ROUND(COALESCE(b.qty_strips,0),3) = ROUND(COALESCE(a.qty_strips,0),3)
+              AND ROUND(COALESCE(b.price,0),2) = ROUND(COALESCE(a.price,0),2)
+              AND COALESCE(b.unit,'') = COALESCE(a.unit,'')
+              AND COALESCE(b.batch_id,-1) = COALESCE(a.batch_id,-1)
+            ORDER BY (b.server_id IS NOT NULL) DESC, b.id ASC LIMIT 1
+          )
+        )
+      ''', [saleId, saleId]);
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// إدخال/تحديث فاتورة من صف السيرفر — بيرجّع (فاتورة؟ بند؟).
   Future<({int sale, int items})> _upsertSale(Database db, Map<String, dynamic> row) async {
     final serverId = _int(row['id']);
@@ -287,6 +308,12 @@ class SalesSync {
       added = 1;
     } else {
       localId = (existing.first['id'] as num).toInt();
+      // معلّقة اتقفلت محليًا (اتكملت واتصرفت أو اتلغت): السحب ما يرجّعهاش
+      // معلّقة تاني — من غير كده تفضل تظهر في قايمة المعلّقة للأبد.
+      final localStatus = (existing.first['status'] ?? '').toString();
+      if (localStatus == 'cancelled' && (payload['status'] ?? '').toString() == 'held') {
+        payload.remove('status');
+      }
       // الفاتورة المرفوعة من الجهاز ده: بنحدّث أرقامها الرسمية من السيرفر
       // (رقم الفاتورة والحالة والإجماليات) — من غير ما نلمس بنودها.
       await db.update('sales', payload, where: 'id = ?', whereArgs: [localId]);
@@ -319,12 +346,18 @@ class SalesSync {
         'discount': _num(item['discount']),
         'total': _num(item['total']),
       };
-      final existing = serverItemId == null
-          ? await db.query('sale_items',
-              where: 'sale_id = ? AND product_id = ?',
-              whereArgs: [localSaleId, payload['product_id']],
-              limit: 1)
+      var existing = serverItemId == null
+          ? const <Map<String, Object?>>[]
           : await db.query('sale_items', where: 'server_id = ?', whereArgs: [serverItemId], limit: 1);
+      if (existing.isEmpty) {
+        // سطر محلي اترفع من الجهاز ده (من غير server_id) — بنطابقه بالصنف
+        // والكمية بدل ما نضيف سطر تاني، وإلا الفاتورة يبقى فيها سطرين لنفس
+        // الصنف وشيت المرتجع يعرضه مرتين.
+        existing = await db.query('sale_items',
+            where: 'sale_id = ? AND product_id = ? AND ABS(COALESCE(qty_strips,0) - ?) < 0.001',
+            whereArgs: [localSaleId, payload['product_id'], payload['qty_strips']],
+            limit: 1);
+      }
       if (existing.isEmpty) {
         await db.insert('sale_items', payload);
       } else {
@@ -332,6 +365,9 @@ class SalesSync {
       }
       count++;
     }
+    // تنظيف التكرار: سطر محلي + سطر السحب المتطابقين بيتدموا في سطر واحد —
+    // بيفضل اللي عليه server_id عشان السحب ما يضيفهوش تاني.
+    await _dedupeItems(db, localSaleId);
     return count;
   }
 
