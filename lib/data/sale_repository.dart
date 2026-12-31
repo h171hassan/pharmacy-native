@@ -452,6 +452,95 @@ class SaleRepository {
     }
   }
 
+  /// فاتورة معلّقة → سلة جاهزة للاستكمال.
+  ///
+  /// المعلّقة المحلية عندها `cart_json`، لكن الفاتورة المعلّقة اللي **جاية من
+  /// السيرفر** (اتعلّقت على جهاز تاني) مالهاش `cart_json` — عندها سطور في
+  /// `sale_items` بس. قبل كده الاستكمال كان بيرجّع سلة فاضية فالفاتورة
+  /// «مبتتفتحش». دلوقتي بنبنيها من سطور الفاتورة نفسها.
+  Future<Cart?> cartForHeld(Map<String, Object?> row) async {
+    final local = cartFromHeld(row);
+    if (local != null && local.lines.isNotEmpty) return local;
+    final db = await _db;
+    if (db == null) return null;
+    final saleId = (row['id'] as num?)?.toInt();
+    if (saleId == null) return null;
+    final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+    if (items.isEmpty) return null;
+    final ids = items.map((i) => (i['product_id'] as num).toInt()).toSet().toList();
+    final products = ids.isEmpty
+        ? const <Map<String, Object?>>[]
+        : await db.query('products',
+            columns: ['id', 'units_per_box', 'tablets_per_strip', 'category'],
+            where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+            whereArgs: ids);
+    final byId = {for (final p in products) (p['id'] as num).toInt(): p};
+    final lines = <CartLine>[];
+    for (final item in items) {
+      final productId = (item['product_id'] as num).toInt();
+      final strips = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+      if (strips <= 0) continue;
+      final unit = _unitFromName((item['unit'] ?? 'strip').toString());
+      final factor = (item['unit_factor'] as num?)?.toDouble() ?? 1;
+      final priceStrip = (item['price'] as num?)?.toDouble() ?? 0;
+      final qty = (item['qty'] as num?)?.toInt() ??
+          (factor > 0 ? (strips / factor).round() : strips.round());
+      final p = byId[productId];
+      lines.add(CartLine(
+        productId: productId,
+        name: (item['product_name'] ?? '').toString(),
+        // سعر الوحدة المختارة = سعر الشريط × معامل الوحدة.
+        unitPrice: priceStrip * (factor > 0 ? factor : 1),
+        qty: qty <= 0 ? strips.round() : qty,
+        unit: unit,
+        unitsPerBox: (p?['units_per_box'] as num?)?.toInt() ?? 1,
+        unitsPerStrip: (p?['tablets_per_strip'] as num?)?.toInt() ?? 0,
+        category: (p?['category'] ?? '').toString(),
+        discount: (item['discount'] as num?)?.toDouble() ?? 0,
+      ));
+    }
+    if (lines.isEmpty) return null;
+    // خصم الفاتورة = الفرق بين مجموع السطور وإجمالي الفاتورة اللي السيرفر
+    // حفظه (السيرفر مرجع للأرقام). لو خصمنا عمود discount كمان، الخصم
+    // بيتحسب مرتين والإجمالي يطلع أقل من اللي على السيرفر.
+    final gross = lines.fold<double>(0, (a, l) => a + l.total);
+    final rowTotal = (row['total'] as num?)?.toDouble();
+    final invoiceDiscount =
+        rowTotal != null && gross - rowTotal > 0.005 ? Cart.round2(gross - rowTotal) : 0.0;
+    return Cart(lines: lines, invoiceDiscount: invoiceDiscount);
+  }
+
+  /// بعد استكمال فاتورة معلّقة: المعلّقة القديمة بتتقفل (مش تتساب معلّقة
+  /// للأبد وتظهر تاني في القايمة). لو كانت متزامنة، الإلغاء بيتبعت للسيرفر
+  /// من نفس طابور المزامنة.
+  Future<void> closeHeldAfterResume(int saleId) => _closeHeld(saleId, tr('اتكملت على الجهاز'));
+
+  /// إغلاق معلّقة: بتخرج من قايمة المعلّقة، ولو كانت متزامنة الإلغاء بيتبعت
+  /// للسيرفر (من غير كده السحب بيرجّعها معلّقة تاني وتفضل تظهر للأبد).
+  Future<void> _closeHeld(int saleId, String reason) async {
+    final db = await _db;
+    if (db == null) return;
+    try {
+      final rows = await db.query('sales', columns: ['server_id'], where: 'id = ?', whereArgs: [saleId], limit: 1);
+      if (rows.isEmpty) return;
+      final serverId = (rows.first['server_id'] as num?)?.toInt();
+      await db.update('sales', {'status': 'cancelled'}, where: 'id = ?', whereArgs: [saleId]);
+      if (serverId != null) {
+        await db.insert('outbox', {
+          'entity': 'sale_cancel',
+          'op': 'cancel',
+          'local_id': saleId,
+          'payload': jsonEncode({'sale_id': serverId, 'reason': reason}),
+          'status': 'pending',
+          'attempts': 0,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      }
+    } catch (_) {
+      // القاعدة مش متاحة — المعلّقة تفضل زي ما هي.
+    }
+  }
+
   /// اسم الوحدة المخزّن في cart_json → الوحدة نفسها (الافتراضي شريط).
   static SellUnit _unitFromName(String name) {
     for (final u in SellUnit.values) {
@@ -460,11 +549,9 @@ class SaleRepository {
     return SellUnit.strip;
   }
 
-  Future<void> cancelHeld(int saleId) async {
-    final db = await _db;
-    if (db == null) return;
-    await db.update('sales', {'status': 'cancelled'}, where: 'id = ?', whereArgs: [saleId]);
-  }
+  /// حذف فاتورة معلّقة من القايمة: بتتقفل محليًا، ولو كانت متزامنة (جاية من
+  /// السيرفر أو اترفعت) الإلغاء بيتبعت للسيرفر كمان.
+  Future<void> cancelHeld(int saleId) => _closeHeld(saleId, tr('اتلغت من قايمة المعلّقة'));
 
   /// فواتير اليوم (للعرض السريع في الكاشير).
   Future<List<Map<String, Object?>>> todaySales({DateTime? now}) async {

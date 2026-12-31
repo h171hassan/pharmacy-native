@@ -7,6 +7,7 @@ import 'local_db.dart';
 import 'pharmacy_code.dart';
 import 'product_models.dart';
 import 'stock_math.dart';
+import 'sync_cursor.dart';
 
 import 'auto_sync.dart';
 
@@ -121,6 +122,29 @@ class ProductRepository {
       return 'missing';
     } catch (_) {
       return 'unknown';
+    }
+  }
+
+  /// السيرفر أكّد إن الصنف مش موجود خالص → بيتشال من قايمة الأصناف محليًا.
+  /// بنعمل ده وقت البيع نفسه كمان (مش بس مع السحب) عشان الصنف ما يفضلش ظاهر
+  /// برصيده ومستحيل يتباع لحد ما حد يفتكر يعمل تحديث للأصناف.
+  Future<void> hideLocally(int productId) async {
+    final db = await _db;
+    if (db == null) return;
+    try {
+      await db.update('products', {'is_active': 0, 'on_server': 0},
+          where: 'id = ?', whereArgs: [productId]);
+    } catch (_) {
+      // عمود ناقص في قاعدة قديمة — بنكمل.
+    }
+    // السحب التفاضلي مايعرفش إن الصنف اتمسح من السيرفر (المسح بيتم بـDELETE
+    // نهائي من غير سطر في sync_changes)، فبنسقط مؤشر الأصناف عشان السحب الجاي
+    // يبقى كامل ويشيل باقي الأصناف الشبح بنفسه.
+    try {
+      final client = await ApiClient.fromSettings();
+      await SyncCursor.clearKind(db, 'products', tenant: client.tenantSlug);
+    } catch (_) {
+      // مفيش إعدادات/قاعدة — مش مشكلة، الصنف نفسه اتشال خلاص.
     }
   }
 

@@ -132,6 +132,10 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
   static const _browsePage = 30;
   bool _searching = false;
   int _heldCount = 0;
+
+  /// الفاتورة المعلّقة اللي اتفتحت للاستكمال — بتتقفل بعد ما الفاتورة
+  /// الجديدة تتحفظ، عشان ما تفضلش معلّقة للأبد وتظهر تاني في القايمة.
+  int? _resumedHeldId;
   Map<int, ({double box, double strip})> _branchPrices = const {};
   List<Offer> _offers = const [];
   PricingSettings _pricing = const PricingSettings();
@@ -835,12 +839,30 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       ));
       return;
     }
-    if (state == 'removed' || state == 'missing') {
+    if (state == 'missing') {
+      // السيرفر اتأكد إن الصنف مش موجود خالص: بنشيله من قايمة الأصناف على طول
+      // بدل ما يفضل ظاهر برصيده ومستحيل يتباع، والرسالة تقول السبب.
+      await widget.products.hideLocally(p.id!);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(trf('{name}: الصنف مش على السيرفر — اعمل تحديث للأصناف', {'name': p.name})),
+        content: Text(trf(
+            '{name}: الصنف مش موجود على السيرفر — اتشال من قايمة الأصناف. راجع الأصناف على السيرفر.',
+            {'name': p.name})),
         backgroundColor: PharmColors.dangerOf(context),
       ));
+      if (_browseDone) _loadBrowse(reset: true);
       return;
+    }
+    if (state == 'removed') {
+      // العلم المحلي بيقول «اتشال» بس السيرفر مش متاح للتأكيد (نت مقطوع):
+      // مش بنمنع البيع بسبب علم قديم — بنحذّر بس. لو الصنف فعلًا مش موجود
+      // الفاتورة هتترفض عند المزامنة برسالة واضحة.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf(
+            '{name}: مش قادر أتأكد من السيرفر دلوقتي — الصنف هيتصرف، ولو مش موجود على السيرفر الفاتورة هتترفض عند المزامنة.',
+            {'name': p.name})),
+        backgroundColor: PharmColors.warnOf(context),
+      ));
     }
     if (state == 'unsynced') {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -954,6 +976,12 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       }
       // الأرصدة اتغيرت بالبيع — القايمة تتحدث على طول.
       _refreshSoon(immediate: true);
+      final resumed = _resumedHeldId;
+      if (resumed != null) {
+        _resumedHeldId = null;
+        await widget.sales.closeHeldAfterResume(resumed);
+        _loadHeld();
+      }
       await _showReceipt(sale, result, state, receiptLines);
     } on SaleException catch (e) {
       if (!mounted) return;
@@ -1255,9 +1283,23 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextButton(
-                      onPressed: () {
-                        final cart = widget.sales.cartFromHeld(row);
-                        if (cart != null) setState(() => _cart = cart);
+                      onPressed: () async {
+                        // المعلّقة اللي جاية من السيرفر مالهاش cart_json — بتتبني
+                        // من سطور الفاتورة. قبل كده كانت بترجع سلة فاضية
+                        // فالمستخدم يدوس «استكمال» ومفيش فاتورة بتتفتح.
+                        final cart = await widget.sales.cartForHeld(row);
+                        if (!ctx.mounted) return;
+                        if (cart == null || cart.isEmpty) {
+                          Navigator.pop(ctx);
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(tr('الفاتورة المعلّقة دي مفيهاش أصناف — مش قادر أفتحها.'))));
+                          return;
+                        }
+                        setState(() {
+                          _cart = cart;
+                          _resumedHeldId = (row['id'] as num).toInt();
+                        });
                         Navigator.pop(ctx);
                       },
                       child: Text(tr('استكمال')),

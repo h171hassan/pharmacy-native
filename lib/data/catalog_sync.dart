@@ -435,8 +435,11 @@ class CatalogSync {
     if (pruneMissing && seenServerIds.isNotEmpty) {
       final placeholders = List.filled(seenServerIds.length, '?').join(',');
       try {
+        // الصنف اللي مش في الكتالوج الكامل = مش موجود على السيرفر: بيتعلّم
+        // محليًا «مش مفعّل» كمان عشان يختفي من الكاشير. قبل كده كان بيتعلّم
+        // on_server=0 بس، فالصنف يفضل ظاهر برصيده ومستحيل يتباع.
         await db.rawUpdate(
-          'UPDATE products SET on_server = 0 WHERE server_id IS NOT NULL '
+          'UPDATE products SET on_server = 0, is_active = 0 WHERE server_id IS NOT NULL '
           'AND server_id NOT IN ($placeholders)',
           seenServerIds.toList(),
         );

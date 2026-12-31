@@ -593,6 +593,14 @@ const Map<String, String> kEnglishStrings = {
   'نسخ': 'Copy',
   'طباعة': 'Print',
   'تمام': 'Done',
+  '{name}: الصنف مش موجود على السيرفر — اتشال من قايمة الأصناف. راجع الأصناف على السيرفر.':
+      '{name}: this item is not on the server, so it was removed from the item list. Check the items on the server.',
+  '{name}: مش قادر أتأكد من السيرفر دلوقتي — الصنف هيتصرف، ولو مش موجود على السيرفر الفاتورة هتترفض عند المزامنة.':
+      '{name}: could not confirm with the server right now. The item will be sold; if it is not on the server the invoice will be rejected when it syncs.',
+  'الفاتورة المعلّقة دي مفيهاش أصناف — مش قادر أفتحها.':
+      'This held invoice has no items, so it cannot be opened.',
+  'اتكملت على الجهاز': 'Resumed on this device',
+  'اتلغت من قايمة المعلّقة': 'Removed from the held list',
   'مفيش فواتير معلّقة': 'No held invoices',
   'الفواتير المعلّقة': 'Held invoices',
   'معلّقة': 'Held',
