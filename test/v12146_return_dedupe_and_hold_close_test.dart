@@ -209,6 +209,45 @@ void main() {
     expect(b['status'], 'partial_return', reason: 'مرتجع جزئي');
   });
 
+  test('إلغاء فاتورة على السيرفر بيوصل بالسحب التفاضلي (status=cancelled)', () async {
+    await localProduct();
+    final sale = await db.insert('sales', {
+      'server_id': 3137,
+      'invoice_no': 'DN02-000099',
+      'status': 'completed',
+      'total': 60,
+      'created_at': '2026-12-31T05:00:00.000',
+    });
+
+    final mock = MockClient((req) async => http.Response(
+        jsonEncode({
+          'ok': true,
+          'rows': [
+            saleRow(id: 3137, clientUuid: 'cu-x', status: 'cancelled', items: [
+              {
+                'id': 3372,
+                'product_id': 1009,
+                'product_name': 'أتورفاستاتين 20 مجم 30 قرص',
+                'qty_strips': 1,
+                'unit': 'strip',
+                'unit_factor': 1,
+                'qty_units': 1,
+                'unit_price': 60,
+                'total': 60,
+              }
+            ])
+          ],
+          'server_time': '2026-12-31T06:55:00Z',
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'}));
+
+    await SalesSync(api: client(mock), db: db).pull();
+
+    final row = (await db.query('sales', where: 'id = ?', whereArgs: [sale])).single;
+    expect(row['status'], 'cancelled', reason: 'الإلغاء لازم يوصل الأجهزة التانية');
+  });
+
   test('معلّقة مقفولة محليًا ما ترجعش معلّقة من السحب', () async {
     await localProduct();
     final sale = await db.insert('sales', {
