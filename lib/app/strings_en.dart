@@ -603,6 +603,7 @@ const Map<String, String> kEnglishStrings = {
   'السيرفر رفض الفاتورة — راجع الأصناف والأسعار': 'The server rejected this invoice — check the items and prices',
   'تعارض مع السيرفر — راجع الفاتورة قبل إعادة المحاولة': 'Conflict with the server — review the invoice before retrying',
   'محاولة فاشلة — هيتعاد تلقائي': 'Last attempt failed — it will retry automatically',
+  'اتلغت قبل المزامنة — مش هتترفع للسيرفر': 'Cancelled before syncing — it will not be uploaded',
   'مستنية المزامنة': 'Waiting to sync',
   'تحديث': 'Refresh',
   'في صنف في الفاتورة لسه ما اتزامنش — لازم الصنف يتزامن الأول':

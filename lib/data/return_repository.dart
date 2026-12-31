@@ -142,7 +142,12 @@ class ReturnRepository {
   Future<double> invoicesTotal({String query = '', bool todayOnly = false}) async {
     final db = await _db;
     if (db == null) return 0;
-    final where = <String>["s.status = 'completed'"];
+    // نفس الفلتر اللي القايمة بتعرضه (مكتملة/مرتجع جزئي/مرتجعة) وبعد خصم
+    // المرتجعات — قبل كده كان بيجمع «المكتملة» بس، فالإجمالي ماكانش بيطابق
+    // الصفوف المعروضة (441 مقابل صفوف فيها 879 و126 مرتجعة).
+    final where = <String>[
+      "s.status IN ('completed', 'partial_return', 'returned')"
+    ];
     final args = <Object?>[];
     if (todayOnly) {
       final now = DateTime.now();
@@ -154,7 +159,9 @@ class ReturnRepository {
       args.add('%${query.trim()}%');
     }
     final rows = await db.rawQuery(
-      'SELECT COALESCE(ROUND(SUM(s.total), 2), 0) AS t FROM sales s WHERE ${where.join(' AND ')}',
+      'SELECT COALESCE(ROUND(SUM(s.total - '
+      '(SELECT COALESCE(SUM(r.total), 0) FROM returns r WHERE r.sale_id = s.id)), 2), 0) AS t '
+      'FROM sales s WHERE ${where.join(' AND ')}',
       args.isEmpty ? null : args,
     );
     return (rows.first['t'] as num?)?.toDouble() ?? 0;

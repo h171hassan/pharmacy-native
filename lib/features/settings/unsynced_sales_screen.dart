@@ -46,6 +46,9 @@ class _UnsyncedSalesScreenState extends State<UnsyncedSalesScreen> {
 
   /// سبب الفشل بلغة مفهومة، مش نص خام من الطابور.
   String _reason(Map<String, Object?> row) {
+    if ((row['status'] ?? '').toString() == 'cancelled') {
+      return tr('اتلغت قبل المزامنة — مش هتترفع للسيرفر');
+    }
     final error = (row['last_error'] ?? '').toString().trim();
     final status = (row['outbox_status'] ?? '').toString();
     final attempts = (row['attempts'] as num?)?.toInt() ?? 0;

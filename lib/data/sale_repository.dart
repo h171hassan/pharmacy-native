@@ -567,7 +567,11 @@ class SaleRepository {
       FROM sales s
       LEFT JOIN outbox o ON o.local_id = s.id AND o.entity = 'sale'
       WHERE s.server_id IS NULL
-        AND COALESCE(s.status, '') NOT IN ('held', 'cancelled', 'rejected')
+        AND COALESCE(s.status, '') <> 'rejected'
+        -- المعلّقة مش فاتورة لسه؛ والملغاة بتظهر بس لو كان ليها سطر في الطابور
+        -- (اتلغت قبل ما تتزامن) عشان ما تختفيش من الاتنين في صمت.
+        AND (COALESCE(s.status, '') NOT IN ('held', 'cancelled')
+             OR (s.status = 'cancelled' AND o.id IS NOT NULL))
       ORDER BY s.created_at DESC
     ''');
   }
@@ -593,6 +597,58 @@ class SaleRepository {
     }
     await db.update('outbox', {'status': 'pending', 'attempts': 0, 'last_error': null},
         where: 'id = ?', whereArgs: [rows.first['id']]);
+  }
+
+  /// تنظيف «الفواتير الوهمية»: صفوف اتعملت كفاتورة معلّقة واتقفلت من غير ما
+  /// تتحوّل لفاتورة ولا تترفع للسيرفر — مالهاش رقم ولا سطور ولا سطر طابور.
+  ///
+  /// بيشيلها من القايمة نهائيًا بدل ما تفضل ظاهرة «ملغاة» من غير رقم. مفيش
+  /// أي أثر على المخزون أو الدرج: الصفوف دي عمرها ما خصمت مخزون ولا دخلت
+  /// حساب الوردية (الوردية بتجمع المكتملة بس)، وبنشترط إنها فاضية من السطور.
+  /// بيرجّع عدد الصفوف اللي اتشالت.
+  Future<int> purgePhantomSales() async {
+    final db = await _db;
+    if (db == null) return 0;
+    try {
+      return await db.rawDelete('''
+        DELETE FROM sales
+        WHERE server_id IS NULL
+          AND status = 'cancelled'
+          AND (invoice_no IS NULL OR TRIM(invoice_no) = '')
+          AND NOT EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = sales.id)
+          AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity = 'sale' AND o.local_id = sales.id)
+          AND NOT EXISTS (SELECT 1 FROM returns r WHERE r.sale_id = sales.id)
+      ''');
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// تكرار محلي: فاتورتين لسه ما اتزامنتش بنفس `client_uuid` أو نفس رقم
+  /// الفاتورة — بيفضل واحدة (اللي عليها server_id لو فيه) والتانية بتتشال لو
+  /// فاضية من السطور/المرتجعات/الطابور. بيرجّع عدد اللي اتشال.
+  Future<int> dedupeLocalSales() async {
+    final db = await _db;
+    if (db == null) return 0;
+    var removed = 0;
+    for (final key in ['client_uuid', 'invoice_no']) {
+      try {
+        removed += await db.rawDelete('''
+          DELETE FROM sales WHERE id IN (
+            SELECT a.id FROM sales a
+            WHERE COALESCE(a.$key, '') <> ''
+              AND a.id > (SELECT MIN(b.id) FROM sales b WHERE b.$key = a.$key)
+              AND a.server_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = a.id)
+              AND NOT EXISTS (SELECT 1 FROM returns r WHERE r.sale_id = a.id)
+              AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity = 'sale' AND o.local_id = a.id)
+          )
+        ''');
+      } catch (_) {
+        // عمود ناقص في قاعدة قديمة — بنكمّل.
+      }
+    }
+    return removed;
   }
 
   /// فواتير اليوم (للعرض السريع في الكاشير).

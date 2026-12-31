@@ -14,6 +14,7 @@ import 'dart:io';
 
 import '../data/auto_sync.dart';
 import '../data/config_cache.dart';
+import '../data/sale_repository.dart';
 import '../data/update_service.dart';
 import '../data/backup_service.dart';
 import 'authenticated_landing.dart';
@@ -133,6 +134,22 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     await _checkLicense();
   }
 
+  /// تنظيف محلي عند الفتح: صفوف فواتير وهمية (معلّقة اتقفلت من غير رقم/سطور/
+  /// طابور) وتكرار محلي (نفس client_uuid/رقم الفاتورة). مفيش أي أثر على
+  /// المخزون أو الدرج — الصفوف دي فاضية أصلًا.
+  Future<void> _cleanLocalSales() async {
+    try {
+      final repo = SaleRepository();
+      final phantoms = await repo.purgePhantomSales();
+      final dupes = await repo.dedupeLocalSales();
+      if (phantoms + dupes > 0) {
+        debugPrint('تنظيف محلي: $phantoms وهمية + $dupes مكررة');
+      }
+    } catch (_) {
+      // القاعدة مش متاحة — بنكمّل.
+    }
+  }
+
   /// نسخة السيرفر الجديدة = إجباري تحديث + مسح الكاش والإعدادات القديمة.
   ///
   /// بيرجّع true لو التطبيق اتقفل على شاشة التحديث. لو مفيش نت أو السيرفر مش
@@ -242,6 +259,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           } else {
             await ActiveBranch.save(restoredUser.branchId);
             if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
+            // صفوف فواتير وهمية (معلّقة اتقفلت من غير رقم/سطور/طابور) بتتشال.
+            unawaited(_cleanLocalSales());
             // المزامنة التلقائية لازم تشتغل برضه على الجلسة المستعادة — من
             // غير كده (أول فتح بعد ما التطبيق يتقفل) مفيش سحب فواتير ولا رفع
             // للطابور خالص، وده اللي كان بيخلي فواتير الأجهزة التانية ماتوصلش.
@@ -465,6 +484,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       } else {
         await LocalDb.logSession(user);
         if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
+        unawaited(_cleanLocalSales());
         await _pullCatalog();
         await ActiveBranch.save(user.branchId);
         AutoSync.instance.start(_api);
