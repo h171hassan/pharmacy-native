@@ -553,6 +553,48 @@ class SaleRepository {
   /// السيرفر أو اترفعت) الإلغاء بيتبعت للسيرفر كمان.
   Future<void> cancelHeld(int saleId) => _closeHeld(saleId, tr('اتلغت من قايمة المعلّقة'));
 
+  /// الفواتير اللي لسه ما اتزامنتش + سبب كل واحدة من طابور المزامنة.
+  ///
+  /// الفاتورة بتفضل `server_id = null` لو الطابور لسه ما بعتهاش أو السيرفر
+  /// رفضها. السبب بيتقري من `outbox.last_error` — من غير كده المستخدم بيشوف
+  /// «لسه ما اتزامنتش» ومش عارف ليه.
+  Future<List<Map<String, Object?>>> unsyncedSales() async {
+    final db = await _db;
+    if (db == null) return const [];
+    return db.rawQuery('''
+      SELECT s.id, s.invoice_no, s.total, s.created_at, s.status,
+             o.status AS outbox_status, o.last_error, o.attempts
+      FROM sales s
+      LEFT JOIN outbox o ON o.local_id = s.id AND o.entity = 'sale'
+      WHERE s.server_id IS NULL
+        AND COALESCE(s.status, '') NOT IN ('held', 'cancelled', 'rejected')
+      ORDER BY s.created_at DESC
+    ''');
+  }
+
+  /// إعادة محاولة فاتورة واحدة: سطر الطابور يرجع `pending` والفاتورة تتزامن
+  /// في أول مزامنة.
+  Future<void> retrySync(int saleId) async {
+    final db = await _db;
+    if (db == null) return;
+    final rows = await db.query('outbox',
+        columns: ['id'], where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId], limit: 1);
+    if (rows.isEmpty) {
+      // مفيش سطر في الطابور أصلًا — الفاتورة ما اترفعتش. بنعمل سطر جديد.
+      await db.insert('outbox', {
+        'entity': 'sale',
+        'op': 'create',
+        'local_id': saleId,
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return;
+    }
+    await db.update('outbox', {'status': 'pending', 'attempts': 0, 'last_error': null},
+        where: 'id = ?', whereArgs: [rows.first['id']]);
+  }
+
   /// فواتير اليوم (للعرض السريع في الكاشير).
   Future<List<Map<String, Object?>>> todaySales({DateTime? now}) async {
     final db = await _db;

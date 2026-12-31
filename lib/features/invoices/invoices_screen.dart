@@ -1,3 +1,4 @@
+import '../settings/unsynced_sales_screen.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -55,11 +56,36 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   double _total = 0;
   bool _todayOnly = true;
   bool _loading = true;
+  int _unsyncedCount = 0;
+
+  /// الفواتير اللي لسه ما اتزامنتش — العدد على أيقونة الشريط.
+  Future<void> _refreshUnsyncedCount() async {
+    final repo = widget.sales;
+    if (repo == null) return;
+    try {
+      final rows = await repo.unsyncedSales();
+      if (!mounted) return;
+      setState(() => _unsyncedCount = rows.length);
+    } catch (_) {
+      // مش مشكلة — الأيقونة تفضل من غير رقم.
+    }
+  }
+
+  Future<void> _openUnsynced() async {
+    final repo = widget.sales;
+    if (repo == null) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => UnsyncedSalesScreen(sales: repo),
+    ));
+    await _refreshUnsyncedCount();
+    _load();
+  }
 
   @override
   void initState() {
     super.initState();
     _load();
+    unawaited(_refreshUnsyncedCount());
     _loadReturnPolicy();
     // فتح الشاشة = سحب فوري للفواتير من السيرفر عشان فواتير الأجهزة التانية
     // تبان من غير ما نستنى الدورة، وبعد ما يخلص بنعيد القراءة من المحلي.
@@ -144,6 +170,17 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         // زر التحديث = سحب فعلي من السيرفر ثم إعادة قراءة المحلي، والنتيجة
         // بتظهر في رسالة قصيرة (عدد الفواتير أو نص خطأ السيرفر).
         actions: [
+          // الفواتير اللي ما اتزامنتش: العدد على الأيقونة، والضغط يفتح الشاشة
+          // اللي بتقول سبب كل فاتورة وتعيد المحاولة.
+          IconButton(
+            onPressed: _openUnsynced,
+            icon: Badge(
+              isLabelVisible: _unsyncedCount > 0,
+              label: Text('$_unsyncedCount'),
+              child: const Icon(Icons.cloud_off_outlined),
+            ),
+            tooltip: tr('الفواتير اللي ما اتزامنتش'),
+          ),
           IconButton(
             onPressed: _refreshing ? null : _refreshFromServer,
             icon: const Icon(Icons.refresh_rounded),

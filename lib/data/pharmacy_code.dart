@@ -36,15 +36,29 @@ class PharmacyCode {
   }
 
   /// حفظ الكود اللي رجع من السيرفر.
-  static Future<void> save(String? raw) async {
+  ///
+  /// بيتخزن كمان مربوط بالصيدلية (`pharmacy_code@slug`) عشان كود صيدلية قديمة
+  /// ما يفضلش يطلع في فواتير صيدلية تانية بعد تبديل الصيدلية (كان بيطلع MN01
+  /// لصيدلية DR: Eman).
+  static Future<void> save(String? raw, {String? tenant}) async {
     final code = normalize(raw);
     if (code.isEmpty) return;
     _cached = code;
     try {
       await LocalDb.set(_metaKey, code);
+      final slug = (tenant ?? '').trim();
+      if (slug.isNotEmpty) await LocalDb.set('$_metaKey@$slug', code);
     } catch (_) {
       // التخزين مش متاح (اختبارات) — الكاش كفاية.
     }
+  }
+
+  /// كود مخزون لصيدلية معيّنة (أو null).
+  static Future<String?> storedFor(String? tenant) async {
+    final slug = (tenant ?? '').trim();
+    if (slug.isEmpty) return null;
+    final code = normalize(await LocalDb.get('$_metaKey@$slug'));
+    return code.isEmpty ? null : code;
   }
 
   /// للاختبارات: تفريغ الكاش بين قاعدة وقاعدة.
@@ -111,7 +125,8 @@ class PharmacyCode {
         json;
     final rawCode = (tenant['code'] ?? tenant['pharmacy_code'] ?? '').toString();
     final prefix = (tenant['barcode_prefix'] ?? tenant['barcodePrefix'] ?? '').toString().trim();
-    if (rawCode.trim().isNotEmpty) await save(rawCode);
+    final slug = (tenant['slug'] ?? tenant['tenant_slug'] ?? '').toString().trim();
+    if (rawCode.trim().isNotEmpty) await save(rawCode, tenant: slug);
     if (prefix.isNotEmpty) {
       _prefixCached = prefix;
       try {

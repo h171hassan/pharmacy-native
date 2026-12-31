@@ -13,6 +13,7 @@ class SyncReport {
     this.pushed = 0,
     this.failed = 0,
     this.conflicts = 0,
+    this.deferred = 0,
     this.pending = 0,
     this.message,
   });
@@ -20,6 +21,9 @@ class SyncReport {
   final int pushed;
   final int failed;
   final int conflicts;
+
+  /// عمليات اتأجلت لأن صنف/عميل فيها لسه ما اترفعش (مش فشل نهائي).
+  final int deferred;
   final int pending;
   final String? message;
 
@@ -70,6 +74,7 @@ class SyncEngine {
     var pushed = 0;
     var failed = 0;
     var conflicts = 0;
+    var deferred = 0;
 
     for (final row in rows) {
       final id = row['id'] as int;
@@ -100,6 +105,12 @@ class SyncEngine {
           if (entity == 'sale_collect' && localId != null) {
             await _revertCollect(db, localId, payload);
           }
+        } else if (e.code == 'pending_deps') {
+          // تبعية ناقصة (صنف/عميل لسه ما اترفعش): بنسجل السبب وبنسيب باقي
+          // السطور تكمل — مش بنوقف الطابور كله.
+          await db.update('outbox', {'last_error': e.message}, where: 'id = ?', whereArgs: [id]);
+          deferred++;
+          continue;
         } else if (e.isNetwork) {
           // شبكة قطعت — نوقف المحاولة دلوقتي وأي سطر بعده يستنى دوره.
           await db.update('outbox', {'last_error': e.message}, where: 'id = ?', whereArgs: [id]);
@@ -158,6 +169,7 @@ class SyncEngine {
       pushed: pushed,
       failed: failed,
       conflicts: conflicts,
+      deferred: deferred,
       pending: pending,
       message: pending > 0
           ? trf('فاضل {count} عملية مستنية المزامنة', {'count': pending})
@@ -224,7 +236,12 @@ class SyncEngine {
         final item = Map<String, dynamic>.from((raw as Map).cast<String, dynamic>());
         final serverProduct = await serverProductId(item['local_product_id'] ?? item['product_id']);
         if (serverProduct == null) {
-          throw ApiException(tr('في صنف في الفاتورة لسه ما اتزامنش — الفاتورة هتتبعت بعديه'), code: 'network');
+          // مش مشكلة شبكة: صنف في الفاتورة نفسه لسه ما اترفعش. قبل كده كان
+          // بيتعامل كخطأ شبكة → الطابور كله يقف ويفضل يعيد المحاولة في صمت.
+          throw ApiException(
+            tr('في صنف في الفاتورة لسه ما اتزامنش — لازم الصنف يتزامن الأول'),
+            code: 'pending_deps',
+          );
         }
         item['product_id'] = serverProduct;
         item.remove('local_product_id');
@@ -238,7 +255,10 @@ class SyncEngine {
         if (rows.isNotEmpty) {
           final serverCustomer = (rows.first['server_id'] as num?)?.toInt();
           if (serverCustomer == null) {
-            throw ApiException(tr('العميل لسه ما اتزامنش — الفاتورة هتتبعت بعده'), code: 'network');
+            throw ApiException(
+            tr('العميل لسه ما اتزامنش — لازم العميل يتزامن الأول'),
+            code: 'pending_deps',
+          );
           }
           out['customer_id'] = serverCustomer;
         }

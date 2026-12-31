@@ -104,7 +104,6 @@ const Map<String, String> kEnglishStrings = {
 
   // ===== التنبيهات =====
   'التنبيهات': 'Alerts',
-  'تحديث': 'Refresh',
   'فاتورة لم تُحفظ': 'Invoice not saved',
   '{name}: الصنف متوقف على السيرفر — مش بيتصرف.': '{name}: this item is disabled on the server and cannot be sold.',
   '{name}: الصنف مش على السيرفر — اعمل تحديث للأصناف':
@@ -597,6 +596,19 @@ const Map<String, String> kEnglishStrings = {
       '{name}: this item is not on the server, so it was removed from the item list. Check the items on the server.',
   '{name}: مش قادر أتأكد من السيرفر دلوقتي — الصنف هيتصرف، ولو مش موجود على السيرفر الفاتورة هتترفض عند المزامنة.':
       '{name}: could not confirm with the server right now. The item will be sold; if it is not on the server the invoice will be rejected when it syncs.',
+  'الفواتير اللي ما اتزامنتش': 'Invoices not synced yet',
+  'كل الفواتير متزامنة — مفيش حاجة معلّقة': 'All invoices are synced — nothing pending',
+  '{n} فاتورة لسه ما وصلتش السيرفر': '{n} invoice(s) have not reached the server',
+  'حاول الكل تاني': 'Retry all',
+  'السيرفر رفض الفاتورة — راجع الأصناف والأسعار': 'The server rejected this invoice — check the items and prices',
+  'تعارض مع السيرفر — راجع الفاتورة قبل إعادة المحاولة': 'Conflict with the server — review the invoice before retrying',
+  'محاولة فاشلة — هيتعاد تلقائي': 'Last attempt failed — it will retry automatically',
+  'مستنية المزامنة': 'Waiting to sync',
+  'تحديث': 'Refresh',
+  'في صنف في الفاتورة لسه ما اتزامنش — لازم الصنف يتزامن الأول':
+      'An item on this invoice has not synced yet — the item must sync first',
+  'العميل لسه ما اتزامنش — لازم العميل يتزامن الأول':
+      'The customer has not synced yet — the customer must sync first',
   'لازم تحديث التطبيق': 'App update required',
   'النسخة اللي على الجهاز قديمة — لازم تحدّث قبل ما تكمل الشغل عشان ما تشتغلش بسلوك قديم.':
       'This copy of the app is out of date. Update before you continue so you are not working with old behaviour.',
