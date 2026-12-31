@@ -181,6 +181,32 @@ class UpdateService {
     }
   }
 
+  /// التحديث **الإجباري**: السيرفر عنده إصدار أحدث من اللي على الجهاز.
+  ///
+  /// مختلف عن `check()` (شريط اختياري بيتشال بـ«لاحقًا»): هنا مفيش تخطي —
+  /// التطبيق القديم بيسلوكه بإصدار قديم، فبيتقفل لحد ما يتحدّث.
+  /// بيرجّع null لو مفيش نت أو السيرفر مش عارف الإصدار (fail open — صيدلية
+  /// من غير نت لازم تقدر تشتغل).
+  Future<UpdateInfo?> required() async {
+    try {
+      final client = api ?? await ApiClient.fromSettings();
+      await ensureCurrentCode();
+      final res = await client.raw('GET', '/api/app/version');
+      final info = parsePayload(res, _os);
+      if (info == null) return null;
+      if (!shouldAnnounce(info.build, currentCode)) return null;
+      return UpdateInfo(
+        version: info.version,
+        build: info.build,
+        url: info.url,
+        notes: info.notes,
+        mandatory: true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// شكل الرد من `/api/app/version`:
   /// `{ok, android:{version, version_code, url, notes, configured}, windows:{...}}`
   static UpdateInfo? parsePayload(Map<String, dynamic> res, String os) {

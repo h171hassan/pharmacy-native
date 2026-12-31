@@ -13,8 +13,11 @@ import '../data/pharmacy_code.dart';
 import 'dart:io';
 
 import '../data/auto_sync.dart';
+import '../data/config_cache.dart';
+import '../data/update_service.dart';
 import '../data/backup_service.dart';
 import 'authenticated_landing.dart';
+import 'force_update_screen.dart';
 import 'app_prefs.dart';
 import 'i18n.dart';
 import '../data/catalog_sync.dart';
@@ -31,7 +34,7 @@ import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { boot, bootError, activation, login, home }
+enum _Stage { boot, bootError, activation, login, home, update }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -68,6 +71,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   /// وضع المالك قبل الدخول: الترخيص معروض بس مش محفوظ ومش «مفعّل».
   bool _ownerPending = false;
   String _versionLabel = '—';
+
+  /// التحديث الإجباري اللي التطبيق واقف عليه (لو فيه).
+  UpdateInfo? _forcedUpdate;
 
   @override
   void initState() {
@@ -122,7 +128,31 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         : SessionUser.fromUserJson(_settings.userJson!);
     _rebuildApi();
     _ready = true;
+    // إجباري: لو السيرفر عنده إصدار أحدث، التطبيق ما بيكملش قبل التحديث.
+    if (await _enforceLatestVersion()) return;
     await _checkLicense();
+  }
+
+  /// نسخة السيرفر الجديدة = إجباري تحديث + مسح الكاش والإعدادات القديمة.
+  ///
+  /// بيرجّع true لو التطبيق اتقفل على شاشة التحديث. لو مفيش نت أو السيرفر مش
+  /// راجع إصدار، بيرجّع false وبنكمل (صيدلية من غير نت لازم تشتغل).
+  Future<bool> _enforceLatestVersion() async {
+    try {
+      final forced = await UpdateService(api: _api).required();
+      if (forced != null) {
+        setState(() {
+          _forcedUpdate = forced;
+          _stage = _Stage.update;
+        });
+        return true;
+      }
+      // مفيش تحديث إجباري → نزامن إصدار الإعدادات (بيمسح الكاش القديم لو اتغيّر).
+      await ConfigCache.syncWithServer(_api);
+    } catch (_) {
+      // أي فشل هنا ما يمنعش الفتح.
+    }
+    return false;
   }
 
   void _rebuildApi() {
@@ -623,6 +653,20 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       );
     }
     switch (_stage) {
+      case _Stage.update:
+        final forced = _forcedUpdate;
+        if (forced == null) return const _BootScreen();
+        return ForceUpdateScreen(
+          info: forced,
+          currentLabel: _versionLabel,
+          onRetry: () async {
+            setState(() {
+              _forcedUpdate = null;
+              _stage = _Stage.boot;
+            });
+            await _start();
+          },
+        );
       case _Stage.boot:
         return const _BootScreen();
       case _Stage.bootError:

@@ -597,6 +597,14 @@ const Map<String, String> kEnglishStrings = {
       '{name}: this item is not on the server, so it was removed from the item list. Check the items on the server.',
   '{name}: مش قادر أتأكد من السيرفر دلوقتي — الصنف هيتصرف، ولو مش موجود على السيرفر الفاتورة هتترفض عند المزامنة.':
       '{name}: could not confirm with the server right now. The item will be sold; if it is not on the server the invoice will be rejected when it syncs.',
+  'لازم تحديث التطبيق': 'App update required',
+  'النسخة اللي على الجهاز قديمة — لازم تحدّث قبل ما تكمل الشغل عشان ما تشتغلش بسلوك قديم.':
+      'This copy of the app is out of date. Update before you continue so you are not working with old behaviour.',
+  'النسخة الجديدة': 'New version',
+  'نسخة جهازك': 'Your version',
+  'التغييرات': 'Changes',
+  'نزّل التحديث': 'Download the update',
+  'ثبّت التحديث وجرّب تاني': 'Installed it — try again',
   'الفاتورة المعلّقة دي مفيهاش أصناف — مش قادر أفتحها.':
       'This held invoice has no items, so it cannot be opened.',
   'اتكملت على الجهاز': 'Resumed on this device',
