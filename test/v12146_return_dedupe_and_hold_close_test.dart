@@ -149,6 +149,66 @@ void main() {
     expect(lines.single.soldStrips, 3, reason: 'المباع 3 شرائط مش 6');
   });
 
+  test('مرتجع اتسحب من السيرفر يغيّر حالة الفاتورة محليًا (كامل/جزئي)', () async {
+    await localProduct();
+    final full = await db.insert('sales', {
+      'server_id': 90,
+      'invoice_no': 'DN02-000090',
+      'status': 'completed',
+      'total': 126,
+      'created_at': '2026-12-31T05:00:00.000',
+    });
+    final part = await db.insert('sales', {
+      'server_id': 91,
+      'invoice_no': 'DN02-000091',
+      'status': 'completed',
+      'total': 126,
+      'created_at': '2026-12-31T05:10:00.000',
+    });
+
+    var call = 0;
+    final mock = MockClient((req) async {
+      call++;
+      return http.Response(
+          jsonEncode({
+            'ok': true,
+            'rows': <dynamic>[],
+            'returns': call == 1
+                ? [
+                    {
+                      'id': 500,
+                      'sale_id': 90,
+                      'code': 'RET-1',
+                      'total': 126.0,
+                      'created_at': '2026-12-31T06:00:00Z',
+                      'items': <dynamic>[],
+                    }
+                  ]
+                : [
+                    {
+                      'id': 501,
+                      'sale_id': 91,
+                      'code': 'RET-2',
+                      'total': 40.0,
+                      'created_at': '2026-12-31T06:05:00Z',
+                      'items': <dynamic>[],
+                    }
+                  ],
+            'server_time': '2026-12-31T06:10:00Z',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+
+    await SalesSync(api: client(mock), db: db).pull();
+    await SalesSync(api: client(mock), db: db).pull();
+
+    final a = (await db.query('sales', where: 'id = ?', whereArgs: [full])).single;
+    final b = (await db.query('sales', where: 'id = ?', whereArgs: [part])).single;
+    expect(a['status'], 'returned', reason: 'مرتجع بكامل الإجمالي');
+    expect(b['status'], 'partial_return', reason: 'مرتجع جزئي');
+  });
+
   test('معلّقة مقفولة محليًا ما ترجعش معلّقة من السحب', () async {
     await localProduct();
     final sale = await db.insert('sales', {

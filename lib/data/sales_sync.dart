@@ -235,6 +235,9 @@ class SalesSync {
           });
         }
       }
+      // حالة الفاتورة الأصلية بتتغير مع المرتجع (مرتجع كامل/جزئي)، والسحب
+      // ما بيجيبش تغيير الحالة لوحده — فبنحسبها من مجموع مرتجعات الفاتورة.
+      await _syncSaleStatusFromReturns(db, saleId);
       count++;
     }
     return count;
@@ -243,9 +246,9 @@ class SalesSync {
   Future<int> _dedupeItems(Database db, int saleId) async {
     try {
       return await db.rawDelete('''
-        DELETE FROM sale_items WHERE sale_id = ? AND id NOT IN (
+        DELETE FROM sale_items WHERE sale_id = ? AND product_id > 0 AND id NOT IN (
           SELECT a.id FROM sale_items a
-          WHERE a.sale_id = ? AND a.id = (
+          WHERE a.sale_id = ? AND a.product_id > 0 AND a.id = (
             SELECT b.id FROM sale_items b
             WHERE b.sale_id = a.sale_id AND b.product_id = a.product_id
               AND ROUND(COALESCE(b.qty_strips,0),3) = ROUND(COALESCE(a.qty_strips,0),3)
@@ -349,10 +352,11 @@ class SalesSync {
       var existing = serverItemId == null
           ? const <Map<String, Object?>>[]
           : await db.query('sale_items', where: 'server_id = ?', whereArgs: [serverItemId], limit: 1);
-      if (existing.isEmpty) {
+      if (existing.isEmpty && (payload['product_id'] as num? ?? 0) > 0) {
         // سطر محلي اترفع من الجهاز ده (من غير server_id) — بنطابقه بالصنف
         // والكمية بدل ما نضيف سطر تاني، وإلا الفاتورة يبقى فيها سطرين لنفس
-        // الصنف وشيت المرتجع يعرضه مرتين.
+        // الصنف وشيت المرتجع يعرضه مرتين. (product_id = 0 يعني الصنف مش
+        // موجود في كتالوج الجهاز — ساعتها مفيش مطابقة أصلًا.)
         existing = await db.query('sale_items',
             where: 'sale_id = ? AND product_id = ? AND ABS(COALESCE(qty_strips,0) - ?) < 0.001',
             whereArgs: [localSaleId, payload['product_id'], payload['qty_strips']],
@@ -369,6 +373,30 @@ class SalesSync {
     // بيفضل اللي عليه server_id عشان السحب ما يضيفهوش تاني.
     await _dedupeItems(db, localSaleId);
     return count;
+  }
+
+  /// حالة الفاتورة من مجموع مرتجعاتها: كامل → `returned`، جزء → `partial_return`.
+  /// بتتنده بعد سحب مرتجع، عشان جهاز تاني يشوف الفاتورة مرتجعة مش مكتملة.
+  Future<void> _syncSaleStatusFromReturns(Database db, int saleId) async {
+    try {
+      final sale = await db.query('sales',
+          columns: ['status', 'total'], where: 'id = ?', whereArgs: [saleId], limit: 1);
+      if (sale.isEmpty) return;
+      final cur = (sale.first['status'] ?? '').toString();
+      if (cur == 'cancelled' || cur == 'held') return;
+      final sum = await db.rawQuery(
+          'SELECT COALESCE(SUM(total),0) t FROM returns WHERE sale_id = ?', [saleId]);
+      final returned = (sum.first['t'] as num?)?.toDouble() ?? 0;
+      final total = (sale.first['total'] as num?)?.toDouble() ?? 0;
+      final next = returned <= 0.004
+          ? cur
+          : (total > 0 && returned + 0.005 >= total ? 'returned' : 'partial_return');
+      if (next != cur) {
+        await db.update('sales', {'status': next}, where: 'id = ?', whereArgs: [saleId]);
+      }
+    } catch (_) {
+      // القاعدة مش متاحة — بنكمّل.
+    }
   }
 
   /// بنود فاتورة جاية من جهاز تاني: بتتسحب مرة واحدة عند أول احتياج

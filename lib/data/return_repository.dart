@@ -219,7 +219,7 @@ class ReturnRepository {
         ((item['unit_factor'] as num?)?.toDouble() ?? 1).toStringAsFixed(3),
         (item['batch_id'] ?? '').toString(),
       ].join('|');
-      if (!seen.add(dedupeKey)) continue;
+      if (productId > 0 && !seen.add(dedupeKey)) continue;
       final u = units[productId];
       result.add(ReturnableLine(
         productId: productId,
