@@ -143,6 +143,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   bool _hasOlder = false;
 
   Future<void> _load() async {
+    // تنظيف صفوف المعلّقة اللي اتقفلت (مش فواتير) قبل القراءة — عشان ما
+    // تظهرش جنب فاتورة حقيقية بنفس المبلغ فيبان تكرار.
+    try {
+      await widget.sales?.purgePhantomSales();
+    } catch (_) {}
     setState(() => _loading = true);
     final rows = await widget.returns.invoices(query: _search.text, todayOnly: _todayOnly);
     final total = await widget.returns.invoicesTotal(query: _search.text, todayOnly: _todayOnly);

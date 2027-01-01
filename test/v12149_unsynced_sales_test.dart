@@ -180,6 +180,139 @@ void main() {
     expect(left.single['id'], first);
   });
 
+  test('صف معلّقة مقفولة (ملغاة من غير رقم) ما يظهرش في قايمة الفواتير', () async {
+    final repo = ReturnRepository(db: db);
+    final now = DateTime.now().toIso8601String();
+    // فاتورة حقيقية بنفس المبلغ + الصف الوهمي اللي كان بيبان تكرار.
+    final real = await db.insert('sales', {
+      'server_id': 3141,
+      'invoice_no': 'DN02-000045',
+      'status': 'completed',
+      'total': 114,
+      'created_at': now,
+    });
+    await db.insert('sales', {
+      'status': 'cancelled',
+      'total': 114,
+      'created_at': now,
+    });
+    // ملغاة حقيقية (ليها رقم) — لازم تفضل ظاهرة.
+    final cancelledReal = await db.insert('sales', {
+      'invoice_no': 'DN02-000046',
+      'status': 'cancelled',
+      'total': 50,
+      'created_at': now,
+    });
+
+    final rows = await repo.invoices(todayOnly: true);
+    final ids = rows.map((r) => (r.row['id'] as num).toInt()).toList();
+    expect(ids, contains(real));
+    expect(ids, contains(cancelledReal));
+    expect(rows.length, 2, reason: 'الصف من غير رقم مش فاتورة أصلًا');
+  });
+
+  test('إجمالي اليوم = 429 في سيناريو حسن (114 + 630−315)', () async {
+    final repo = ReturnRepository(db: db);
+    final now = DateTime.now().toIso8601String();
+    await db.insert('sales', {
+      'invoice_no': 'DN02-000045',
+      'status': 'completed',
+      'total': 114,
+      'created_at': now,
+    });
+    final partial = await db.insert('sales', {
+      'invoice_no': 'DN02-000044',
+      'status': 'partial_return',
+      'total': 630,
+      'created_at': now,
+    });
+    await db.insert('returns', {
+      'sale_id': partial,
+      'total': 315,
+      'created_at': now,
+    });
+    // الوهمي: ملغاة من غير رقم وبنفس مبلغ 114 — ممنوع تأثر على الإجمالي.
+    await db.insert('sales', {'status': 'cancelled', 'total': 114, 'created_at': now});
+
+    expect(await repo.invoicesTotal(todayOnly: true), 429);
+  });
+
+  test('إعادة إرسال فاتورة بعد فشل الشبكة ما بتعملش فاتورة تانية', () async {
+    // الفاتورة المحلية جاهزة والصنف متزامن.
+    final pid = await db.insert('products', {
+      'name': 'صنف',
+      'price_strip': 10,
+      'is_active': 1,
+      'server_id': 5001,
+    });
+    final saleId = await db.insert('sales', {
+      'invoice_no': 'MN01-000030',
+      'client_uuid': 'cu-retry',
+      'status': 'completed',
+      'total': 10,
+      'created_at': '2027-01-01T10:00:00.000',
+    });
+    await db.insert('sale_items', {
+      'sale_id': saleId,
+      'product_id': pid,
+      'product_name': 'صنف',
+      'qty_strips': 1,
+      'unit': 'strip',
+      'unit_factor': 1,
+      'qty': 1,
+      'price': 10,
+      'total': 10,
+    });
+    await db.insert('outbox', {
+      'entity': 'sale',
+      'op': 'create',
+      'local_id': saleId,
+      'payload': jsonEncode({
+        'client_uuid': 'cu-retry',
+        'total': 10,
+        'items': [
+          {'local_product_id': pid, 'qty_strips': 1, 'unit_price': 10, 'total': 10}
+        ],
+      }),
+      'status': 'pending',
+      'attempts': 0,
+      'created_at': '2027-01-01T10:00:00.000',
+    });
+
+    var posts = 0;
+    var online = false;
+    final api = ApiClient(
+      baseUrl: 'https://example.test',
+      deviceId: 'dev-1',
+      tenantSlug: 'tt03',
+      httpClient: MockClient((req) async {
+        if (req.url.path == '/api/checkout') {
+          if (!online) throw Exception('الشبكة قطعت');
+          posts++;
+          return http.Response(jsonEncode({'ok': true, 'id': 9999, 'code': 'DN02-000999', 'total': 10}),
+              200, headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
+    // محاولة أولى والنت مقطوع: الفاتورة تفضل في الطابور.
+    await SyncEngine(api: api, db: db).push();
+    var row = (await db.query('sales', where: 'id = ?', whereArgs: [saleId])).single;
+    expect(row['server_id'], isNull);
+    expect((await db.query('outbox')).single['status'], 'pending');
+
+    // النت رجع: محاولة تانية تنجح — فاتورة واحدة بس على السيرفر.
+    online = true;
+    await SyncEngine(api: api, db: db).push();
+    row = (await db.query('sales', where: 'id = ?', whereArgs: [saleId])).single;
+    expect(row['server_id'], 9999);
+    expect(row['invoice_no'], 'DN02-000999');
+    expect(posts, 1, reason: 'طلب واحد ناجح — مفيش إرسال مكرر');
+    expect((await db.query('sales')).length, 1, reason: 'فاتورة واحدة محليًا');
+    expect((await db.query('outbox')).single['status'], 'done');
+  });
+
   test('إعادة المحاولة بترجّع سطر الطابور pending وتصفّر المحاولات', () async {
     final saleId = await unsyncedSale(error: 'خطأ قديم', status: 'failed');
     await SaleRepository(db: db).retrySync(saleId);

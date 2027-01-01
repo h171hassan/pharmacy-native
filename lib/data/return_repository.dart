@@ -113,7 +113,12 @@ class ReturnRepository {
   Future<List<InvoiceRow>> invoices({String query = '', bool todayOnly = false}) async {
     final db = await _db;
     if (db == null) return const [];
-    final where = <String>[];
+    // صفوف مش فواتير: معلّقة اتقفلت من غير رقم فاتورة (مالهاش سطور ولا
+    // طابور). كانت بتظهر «ملغاة» جنب فاتورة حقيقية بنفس المبلغ فيبان
+    // تكرار — وهي مش فاتورة أصلًا.
+    final where = <String>[
+      "(status <> 'cancelled' OR COALESCE(TRIM(invoice_no), '') <> '')"
+    ];
     final args = <Object?>[];
     if (todayOnly) {
       final now = DateTime.now();
